@@ -30,9 +30,12 @@ import { projectService } from '@/services/projectService';
 import { useAuth } from '@/hooks/useAuth';
 import { useGetOrganizationHierarchyQuery } from '@/store/api/organizationApiSlice';
 import { useCreateTaskRealMutation } from '@/store/api/projectApiSlice';
+import { useGetTeamsQuery } from '@/store/api/teamsApiSlice';
 import { EmployeeWorkloadCard } from '@/components/projects/EmployeeWorkloadCard';
+import { ISSUE_TYPE_CONFIG, IssueTypeBadge } from '@/components/projects/IssueTypeBadge';
 import type { Department, DepartmentMember } from '@/types/department';
 import type { ProjectPhase } from '@/types/phase';
+import type { ProjectTask } from '@/types/project';
 
 const { TextArea } = Input;
 
@@ -41,6 +44,9 @@ interface SmartTaskCreateModalProps {
   projectId: number;
   projectKey?: string;
   phases?: ProjectPhase[];
+  tasks?: ProjectTask[];
+  defaultParentTaskId?: number;
+  defaultIssueType?: string;
   onClose: () => void;
   onSuccess: () => void;
 }
@@ -50,14 +56,19 @@ export const SmartTaskCreateModal: React.FC<SmartTaskCreateModalProps> = ({
   projectId,
   projectKey = 'PRJ',
   phases = [],
+  tasks = [],
+  defaultParentTaskId,
+  defaultIssueType = 'task',
   onClose,
   onSuccess,
 }) => {
   const { user } = useAuth();
   const { data: hierarchyData } = useGetOrganizationHierarchyQuery();
+  const { data: allTeams = [] } = useGetTeamsQuery();
   const [createTaskReal, { isLoading: isCreatingTask }] = useCreateTaskRealMutation();
   const [currentStep, setCurrentStep] = useState(0);
   const [form] = Form.useForm();
+  const selectedIssueType = Form.useWatch('type', form) || defaultIssueType || 'task';
 
   // Selections
   const [departments, setDepartments] = useState<Department[]>([]);
@@ -127,7 +138,8 @@ export const SmartTaskCreateModal: React.FC<SmartTaskCreateModalProps> = ({
         await createTaskReal({
           task_title: values.title,
           task_description: values.description || values.title,
-          task_type: values.type || 'task',
+          task_type: values.type || defaultIssueType || 'task',
+          parent_task_id: values.parentTaskId || defaultParentTaskId || null,
           priority: values.priority || 'Medium',
           task_status: 'Pending',
           start_date: startDateStr,
@@ -138,6 +150,12 @@ export const SmartTaskCreateModal: React.FC<SmartTaskCreateModalProps> = ({
           department_id: selectedDeptId || selectedAssignee?.departmentId,
           reporting_manager_id: selectedAssignee?.reportingManagerId,
           dept_head_id: deptHead?.userId,
+          labels: values.labels || [],
+          team_ids: values.teamIds || [],
+          assignee_ids: [
+            selectedAssignee?.userId || (user?.id as number) || 1,
+            ...(Array.isArray(values.collaboratorIds) ? values.collaboratorIds : []),
+          ],
         }).unwrap();
       } catch (apiErr) {
         console.warn('Backend task create notice (persisting locally):', apiErr);
@@ -417,10 +435,59 @@ export const SmartTaskCreateModal: React.FC<SmartTaskCreateModalProps> = ({
 
       {/* STEP 2: Task Details */}
       {currentStep === 2 && (
-        <Form form={form} layout="vertical" initialValues={{ priority: 'Medium', type: 'task' }}>
+        <Form
+          form={form}
+          layout="vertical"
+          initialValues={{
+            priority: 'Medium',
+            type: defaultIssueType || 'task',
+            parentTaskId: defaultParentTaskId,
+          }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+            <Form.Item name="type" label="Issue Type">
+              <Select
+                onChange={() => {
+                  form.setFieldValue('parentTaskId', undefined);
+                }}>
+                {(['epic', 'story', 'task', 'bug', 'subtask'] as const).map((it) => (
+                  <Select.Option key={it} value={it}>
+                    <Space size={6}>
+                      <IssueTypeBadge type={it} compact />
+                      <span>{ISSUE_TYPE_CONFIG[it].label}</span>
+                    </Space>
+                  </Select.Option>
+                ))}
+              </Select>
+            </Form.Item>
+
+            <Form.Item name="parentTaskId" label="Parent Issue (Optional)">
+              <Select
+                allowClear
+                showSearch
+                optionFilterProp="label"
+                disabled={(ISSUE_TYPE_CONFIG[selectedIssueType]?.allowedParents || []).length === 0}
+                placeholder={
+                  (ISSUE_TYPE_CONFIG[selectedIssueType]?.allowedParents || []).length === 0
+                    ? 'Top-level issue (no parent)'
+                    : `Select parent (${(ISSUE_TYPE_CONFIG[selectedIssueType]?.allowedParents || []).map((p) => p.toUpperCase()).join(' / ')})`
+                }
+                options={tasks
+                  .filter((t) =>
+                    (ISSUE_TYPE_CONFIG[selectedIssueType]?.allowedParents || []).includes(
+                      String(t.type || 'task').toLowerCase() as never
+                    )
+                  )
+                  .map((t) => ({
+                    value: t.id,
+                    label: `${t.issueKey || `${projectKey}-${t.keyNumber}`} — ${t.title}`,
+                  }))}
+              />
+            </Form.Item>
+          </div>
+
           <Form.Item
             name="title"
-            label="Task Title"
+            label="Issue Summary / Title"
             rules={[{ required: true, message: 'Please enter a task title' }]}>
             <Input placeholder="e.g. Implement OAuth2 client credentials grant" />
           </Form.Item>
@@ -463,8 +530,8 @@ export const SmartTaskCreateModal: React.FC<SmartTaskCreateModalProps> = ({
               <DatePicker.RangePicker style={{ width: '100%' }} />
             </Form.Item>
 
-            <Form.Item name="collaboratorIds" label="Additional Collaborators">
-              <Select mode="multiple" placeholder="Select co-workers..." allowClear>
+            <Form.Item name="collaboratorIds" label="Additional Assignees">
+              <Select mode="multiple" placeholder="Select co-assignees..." allowClear>
                 {deptMembers
                   .filter((m) => m.userId !== selectedAssignee?.userId)
                   .map((m) => (
@@ -473,6 +540,22 @@ export const SmartTaskCreateModal: React.FC<SmartTaskCreateModalProps> = ({
                     </Select.Option>
                   ))}
               </Select>
+            </Form.Item>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+            <Form.Item name="teamIds" label="Assign Teams (Optional)">
+              <Select mode="multiple" placeholder="Select teams..." allowClear>
+                {allTeams.map((tm) => (
+                  <Select.Option key={tm.id} value={tm.id}>
+                    {tm.name} ({tm.member_count} members)
+                  </Select.Option>
+                ))}
+              </Select>
+            </Form.Item>
+
+            <Form.Item name="labels" label="Labels">
+              <Select mode="tags" placeholder="Add labels (e.g. frontend, api)..." allowClear />
             </Form.Item>
           </div>
         </Form>

@@ -1,8 +1,9 @@
 import { useMemo } from 'react';
 import type { Project, Milestone, ProjectTask, Sprint, ProjectDocument } from '@/types/project';
-import { Plus, FileText, Activity as ActivityIcon, CheckCircle2, Clock } from 'lucide-react';
+import { Plus, FileText, Activity as ActivityIcon, CheckCircle2, Clock, Users, Layers } from 'lucide-react';
 import { Card, Row, Col, Progress, Tag, Button, Avatar } from 'antd';
-import { useGetProjectActivityQuery } from '@/store/api/projectApiSlice';
+import { useGetProjectActivityQuery, useGetProjectTeamsQuery } from '@/store/api/projectApiSlice';
+import { IssueTypeBadge } from '@/components/projects/IssueTypeBadge';
 
 interface OverviewTabProps {
   project: Project;
@@ -24,6 +25,16 @@ export function OverviewTab({
   onAddTask,
 }: OverviewTabProps) {
   const { data: activities = [] } = useGetProjectActivityQuery({ id: project.id, limit: 6 });
+  const { data: projectTeams = [] } = useGetProjectTeamsQuery(project.id);
+
+  const issueCounts = useMemo(() => {
+    const counts: Record<string, number> = { epic: 0, story: 0, task: 0, bug: 0, subtask: 0 };
+    tasks.forEach((t) => {
+      const k = String(t.type || 'task').toLowerCase();
+      counts[k] = (counts[k] || 0) + 1;
+    });
+    return counts;
+  }, [tasks]);
 
   const openTasks = useMemo(
     () => tasks.filter((t) => t.status !== 'Done' && t.status !== 'Completed'),
@@ -194,8 +205,87 @@ export function OverviewTab({
         </Card>
       </Col>
 
-      {/* Right Column: Documents + Activity */}
+      {/* Right Column: Issue Breakdown + Teams + Documents + Activity */}
       <Col xs={24} lg={8} className="space-y-5">
+        {/* Issue Breakdown Card */}
+        <Card
+          className="rounded-2xl border-border-subtle bg-card shadow-xs"
+          styles={{ body: { padding: '20px' } }}>
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="text-sm font-black text-foreground flex items-center gap-1.5 m-0">
+              <Layers size={14} className="text-primary" /> Issue Breakdown
+            </h3>
+            <Button
+              type="link"
+              size="small"
+              onClick={() => onTabChange('list')}
+              className="text-xs p-0">
+              Hierarchy
+            </Button>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            {(['epic', 'story', 'task', 'bug', 'subtask'] as const).map((typeKey) => (
+              <div
+                key={typeKey}
+                className="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-surface-subtle/60 border border-border-subtle">
+                <IssueTypeBadge type={typeKey} />
+                <span className="text-xs font-black text-foreground">{issueCounts[typeKey] || 0}</span>
+              </div>
+            ))}
+          </div>
+        </Card>
+
+        {/* Assigned Teams Card */}
+        <Card
+          className="rounded-2xl border-border-subtle bg-card shadow-xs"
+          styles={{ body: { padding: '20px' } }}>
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="text-sm font-black text-foreground flex items-center gap-1.5 m-0">
+              <Users size={14} className="text-primary" /> Project Teams ({projectTeams.length})
+            </h3>
+            <Button
+              type="link"
+              size="small"
+              onClick={() => onTabChange('team')}
+              className="text-xs p-0">
+              Manage
+            </Button>
+          </div>
+          {projectTeams.length === 0 ? (
+            <p className="text-xs text-muted m-0">No teams assigned to this project yet.</p>
+          ) : (
+            <div className="space-y-2">
+              {projectTeams.map((team) => {
+                const tName = String(team.team_name || team.name || 'Team');
+                const tColor = String(team.team_color || team.color || '#6366f1');
+                const leadName = team.team_lead_name ? String(team.team_lead_name) : null;
+                const memberCount = Number(team.member_count ?? 0);
+                return (
+                  <div
+                    key={String(team.id ?? team.team_id)}
+                    className="flex items-center justify-between p-2 rounded-xl bg-surface-subtle/60 border border-border-subtle text-xs">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className="w-2.5 h-2.5 rounded-full shrink-0"
+                        style={{ backgroundColor: tColor }}
+                      />
+                      <div className="min-w-0">
+                        <div className="font-bold text-foreground truncate">{tName}</div>
+                        {leadName && (
+                          <div className="text-[10px] text-muted truncate">Lead: {leadName}</div>
+                        )}
+                      </div>
+                    </div>
+                    <Tag bordered={false} className="text-[10px] m-0 bg-surface-elevated text-muted">
+                      {memberCount} members
+                    </Tag>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </Card>
+
         {/* Documents Summary Card */}
         <Card
           className="rounded-2xl border-border-subtle bg-card shadow-xs"

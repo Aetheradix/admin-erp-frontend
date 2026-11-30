@@ -1,13 +1,14 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import type { Project, Milestone, ProjectTask } from '@/types/project';
 import type { ProjectPhase } from '@/types/phase';
 import type { TaskStatus } from '@/types/taskStatus';
-import { Target, ShieldCheck, Layers, Sparkles, Plus, AlertTriangle, CornerDownRight } from 'lucide-react';
-import { Table, Card, Radio, Select, Tag, Space, Button, Modal, Input, message } from 'antd';
+import { Target, ShieldCheck, Layers, Sparkles, Plus, AlertTriangle, CornerDownRight, GitBranch, Search, Users } from 'lucide-react';
+import { Table, Card, Radio, Select, Tag, Space, Button, Modal, Input, message, Progress, Tooltip } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { projectService } from '@/services/projectService';
 import { SmartTaskCreateModal } from '../modals/SmartTaskCreateModal';
 import { TaskDrawer } from '@/components/projects/TaskDrawer';
+import { IssueTypeBadge, ISSUE_TYPE_CONFIG } from '@/components/projects/IssueTypeBadge';
 import { useUpdateTaskRealMutation } from '@/store/api/projectApiSlice';
 
 interface ListTabProps {
@@ -25,14 +26,71 @@ export function ListTab({
   phases = [],
   onTasksUpdated = () => {},
 }: ListTabProps) {
-  const [groupBy, setGroupBy] = useState<'phase' | 'milestone'>('phase');
+  const [groupBy, setGroupBy] = useState<'hierarchy' | 'phase' | 'milestone'>('hierarchy');
   const [selectedTask, setSelectedTask] = useState<ProjectTask | null>(null);
   const [showSmartCreate, setShowSmartCreate] = useState(false);
+  const [createChildContext, setCreateChildContext] = useState<{ parentId?: number; defaultType?: string }>({});
   const [blockingTarget, setBlockingTarget] = useState<{ task: ProjectTask; status: string } | null>(null);
   const [blockedReasonInput, setBlockedReasonInput] = useState('');
+  const [searchText, setSearchText] = useState('');
+  const [typeFilter, setTypeFilter] = useState<string>('all');
+  const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [priorityFilter, setPriorityFilter] = useState<string>('all');
+  const [assigneeFilter, setAssigneeFilter] = useState<string>('all');
   const [updateTaskReal] = useUpdateTaskRealMutation();
 
   const statuses: TaskStatus[] = projectService.getTaskStatuses(project.id);
+
+  const uniqueAssignees = useMemo(() => {
+    const map = new Map<number, string>();
+    tasks.forEach((t) => {
+      if (t.assignedToId && t.assignedToName) map.set(t.assignedToId, t.assignedToName);
+      t.assignees?.forEach((a) => map.set(a.user_id, a.username));
+    });
+    return Array.from(map.entries()).map(([id, name]) => ({ value: String(id), label: name }));
+  }, [tasks]);
+
+  const filteredTasks = useMemo(() => {
+    return tasks.filter((t) => {
+      if (searchText.trim()) {
+        const q = searchText.toLowerCase();
+        const keyMatch = (t.issueKey || `${project.key}-${t.keyNumber}`).toLowerCase().includes(q);
+        const titleMatch = t.title.toLowerCase().includes(q);
+        if (!keyMatch && !titleMatch) return false;
+      }
+      if (typeFilter !== 'all' && String(t.type || 'task').toLowerCase() !== typeFilter) return false;
+      if (statusFilter !== 'all' && t.status !== statusFilter) return false;
+      if (priorityFilter !== 'all' && t.priority !== priorityFilter) return false;
+      if (assigneeFilter !== 'all') {
+        const uid = Number(assigneeFilter);
+        const matchesPrimary = t.assignedToId === uid || t.assigneeIds?.includes(uid);
+        const matchesMulti = t.assignees?.some((a) => a.user_id === uid);
+        if (!matchesPrimary && !matchesMulti) return false;
+      }
+      return true;
+    });
+  }, [tasks, searchText, typeFilter, statusFilter, priorityFilter, assigneeFilter, project.key]);
+
+  type TreeTaskRow = ProjectTask & { children?: TreeTaskRow[] };
+
+  const hierarchyTree = useMemo((): TreeTaskRow[] => {
+    const map = new Map<number, TreeTaskRow>();
+    filteredTasks.forEach((t) => map.set(t.id, { ...t, children: [] }));
+    const roots: TreeTaskRow[] = [];
+    map.forEach((node) => {
+      if (node.parentTaskId && map.has(node.parentTaskId)) {
+        map.get(node.parentTaskId)!.children!.push(node);
+      } else {
+        roots.push(node);
+      }
+    });
+    const cleanEmptyChildren = (nodes: TreeTaskRow[]): TreeTaskRow[] =>
+      nodes.map((n) => ({
+        ...n,
+        children: n.children && n.children.length > 0 ? cleanEmptyChildren(n.children) : undefined,
+      }));
+    return cleanEmptyChildren(roots);
+  }, [filteredTasks]);
 
   const handleStatusChange = async (task: ProjectTask, newStatus: string, reason?: string) => {
     if (newStatus === 'Blocked' && !reason?.trim()) {
@@ -86,11 +144,11 @@ export function ListTab({
         title: p.name,
         subtitle: `${p.startDate || ''} → ${p.endDate || ''} • Lead: ${p.ownerName || 'Lead'}`,
         color: p.color,
-        tasks: tasks.filter((t) => t.phaseId === p.id),
+        tasks: filteredTasks.filter((t) => t.phaseId === p.id),
       });
     });
 
-    const unassignedPhaseTasks = tasks.filter((t) => !t.phaseId);
+    const unassignedPhaseTasks = filteredTasks.filter((t) => !t.phaseId);
     if (unassignedPhaseTasks.length > 0) {
       groups.push({
         id: 'unassigned-phase',
@@ -99,17 +157,17 @@ export function ListTab({
         tasks: unassignedPhaseTasks,
       });
     }
-  } else {
+  } else if (groupBy === 'milestone') {
     milestones.forEach((m) => {
       groups.push({
         id: `milestone-${m.id}`,
         title: m.name,
         subtitle: `Target: ${m.targetDate}${m.requiresSignoff ? ' • Requires Sign-off' : ''}`,
-        tasks: tasks.filter((t) => t.milestoneId === m.id),
+        tasks: filteredTasks.filter((t) => t.milestoneId === m.id),
       });
     });
 
-    const unassignedMilestoneTasks = tasks.filter((t) => !t.milestoneId);
+    const unassignedMilestoneTasks = filteredTasks.filter((t) => !t.milestoneId);
     if (unassignedMilestoneTasks.length > 0) {
       groups.push({
         id: 'unassigned-milestone',
@@ -122,37 +180,85 @@ export function ListTab({
 
   const tableColumns: ColumnsType<ProjectTask> = [
     {
-      title: 'Key',
+      title: 'Issue',
       key: 'key',
-      width: 100,
+      width: 145,
       render: (_, record) => (
-        <span className="font-mono font-bold text-primary text-xs">
-          {project.key}-{record.keyNumber}
-        </span>
+        <Space size={6}>
+          <IssueTypeBadge type={record.type} compact />
+          <span className="font-mono font-bold text-primary text-xs">
+            {record.issueKey || `${project.key}-${record.keyNumber}`}
+          </span>
+        </Space>
       ),
     },
     {
       title: 'Title',
       key: 'title',
-      render: (_, record) => (
-        <Space direction="vertical" size={2} className={record.parentTaskId ? 'pl-5' : ''}>
-          <span className="font-semibold text-xs text-foreground hover:text-primary transition-colors flex items-center gap-1">
-            {record.parentTaskId && <CornerDownRight size={12} className="text-muted shrink-0" />}
-            {record.title}
-          </span>
-          {record.status === 'Blocked' && record.remark && (
-            <Tag color="error" className="text-[10px] m-0 flex items-center gap-1 w-max">
-              <AlertTriangle size={10} /> {record.remark}
-            </Tag>
-          )}
-          {record.phaseId && groupBy !== 'phase' && (
-            <Tag bordered={false} className="text-[10px] m-0 bg-surface-elevated text-muted">
-              <Sparkles size={9} className="text-primary inline mr-1" />
-              {phases.find((p) => p.id === record.phaseId)?.name}
-            </Tag>
-          )}
-        </Space>
-      ),
+      render: (_, record) => {
+        const cfg = ISSUE_TYPE_CONFIG[String(record.type || 'task').toLowerCase()];
+        const canAddChild = (cfg?.allowedChildren?.length || 0) > 0;
+        const childCount = record.childCount || 0;
+        return (
+          <Space direction="vertical" size={2}>
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="font-semibold text-xs text-foreground hover:text-primary transition-colors flex items-center gap-1">
+                {record.parentTaskId && groupBy !== 'hierarchy' && (
+                  <CornerDownRight size={12} className="text-muted shrink-0" />
+                )}
+                {record.title}
+              </span>
+              {record.labels && record.labels.slice(0, 2).map((lbl) => (
+                <Tag key={lbl} className="text-[10px] m-0 rounded">{lbl}</Tag>
+              ))}
+              {canAddChild && (
+                <Tooltip title={`Add ${cfg.allowedChildren.map((c) => c.toUpperCase()).join(' / ')}`}>
+                  <Button
+                    type="text"
+                    size="small"
+                    icon={<Plus size={11} />}
+                    className="h-5 px-1.5 text-[10px] text-primary hover:bg-primary/10"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setCreateChildContext({
+                        parentId: record.id,
+                        defaultType: cfg.allowedChildren[0],
+                      });
+                      setShowSmartCreate(true);
+                    }}
+                  >
+                    Child
+                  </Button>
+                </Tooltip>
+              )}
+            </div>
+            {childCount > 0 && (
+              <div className="flex items-center gap-2 w-48">
+                <Progress
+                  percent={record.progress ?? Math.round(((record.completedChildCount || 0) / childCount) * 100)}
+                  size="small"
+                  showInfo={false}
+                  className="m-0 flex-1"
+                />
+                <span className="text-[10px] text-muted">
+                  {record.completedChildCount || 0}/{childCount}
+                </span>
+              </div>
+            )}
+            {record.status === 'Blocked' && record.remark && (
+              <Tag color="error" className="text-[10px] m-0 flex items-center gap-1 w-max">
+                <AlertTriangle size={10} /> {record.remark}
+              </Tag>
+            )}
+            {record.phaseId && groupBy !== 'phase' && (
+              <Tag bordered={false} className="text-[10px] m-0 bg-surface-elevated text-muted">
+                <Sparkles size={9} className="text-primary inline mr-1" />
+                {phases.find((p) => p.id === record.phaseId)?.name}
+              </Tag>
+            )}
+          </Space>
+        );
+      },
     },
     {
       title: 'Priority',
@@ -168,13 +274,24 @@ export function ListTab({
       ),
     },
     {
-      title: 'Assignee',
+      title: 'Assignee / Teams',
       key: 'assignee',
-      width: 160,
+      width: 190,
       render: (_, record) => (
-        <span className="text-xs text-muted">
-          {record.assigneeNames?.join(', ') || 'Unassigned'}
-        </span>
+        <div className="space-y-1">
+          <span className="text-xs text-muted block truncate">
+            {record.assigneeNames?.join(', ') || 'Unassigned'}
+          </span>
+          {record.assignedTeams && record.assignedTeams.length > 0 && (
+            <div className="flex flex-wrap gap-1">
+              {record.assignedTeams.map((tm) => (
+                <Tag key={tm.team_id} color="blue" className="m-0 text-[10px] inline-flex items-center gap-1">
+                  <Users size={9} /> {tm.team_name}
+                </Tag>
+              ))}
+            </div>
+          )}
+        </div>
       ),
     },
     {
@@ -221,16 +338,22 @@ export function ListTab({
   ];
 
   return (
-    <div className="space-y-6">
-      {/* Grouping Toggle Control */}
-      <div className="flex items-center justify-between pb-3 border-b border-border-subtle">
-        <Space align="center">
-          <span className="text-xs font-semibold text-muted">Group By:</span>
+    <div className="space-y-4">
+      {/* Grouping & Filter Controls */}
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-border-subtle">
+        <Space align="center" wrap>
+          <span className="text-xs font-semibold text-muted">View:</span>
           <Radio.Group
             value={groupBy}
             onChange={(e) => setGroupBy(e.target.value)}
             buttonStyle="solid"
             size="small">
+            <Radio.Button value="hierarchy">
+              <Space orientation="horizontal" size={4}>
+                <GitBranch size={12} />
+                <span>Issue Hierarchy</span>
+              </Space>
+            </Radio.Button>
             <Radio.Button value="phase">
               <Space orientation="horizontal" size={4}>
                 <Layers size={12} />
@@ -246,76 +369,160 @@ export function ListTab({
           </Radio.Group>
         </Space>
 
-        <Space>
+        <Space wrap>
           <Button
             type="primary"
             icon={<Plus size={13} />}
-            onClick={() => setShowSmartCreate(true)}
+            onClick={() => {
+              setCreateChildContext({});
+              setShowSmartCreate(true);
+            }}
             className="rounded-xl font-bold text-xs h-8">
-            Assign Task
+            Create Issue
           </Button>
-          <span className="text-xs text-muted font-semibold">Total: {tasks.length} tasks</span>
+          <span className="text-xs text-muted font-semibold">
+            {filteredTasks.length} / {tasks.length} issues
+          </span>
         </Space>
       </div>
 
-      {/* Render Groups with Ant Design Table */}
-      {groups.map((group) => {
-        const completedCount = group.tasks.filter((t) => t.status === 'Done').length;
+      {/* Jira-Style Search & Filter Bar */}
+      <div className="flex flex-wrap items-center gap-2">
+        <Input
+          allowClear
+          prefix={<Search size={13} className="text-muted" />}
+          placeholder="Search by key or title..."
+          value={searchText}
+          onChange={(e) => setSearchText(e.target.value)}
+          className="w-56 text-xs"
+          size="small"
+        />
+        <Select
+          size="small"
+          value={typeFilter}
+          onChange={setTypeFilter}
+          className="w-32 text-xs"
+          options={[
+            { value: 'all', label: 'All Types' },
+            { value: 'epic', label: 'Epic' },
+            { value: 'story', label: 'Story' },
+            { value: 'task', label: 'Task' },
+            { value: 'bug', label: 'Bug' },
+            { value: 'subtask', label: 'Subtask' },
+          ]}
+        />
+        <Select
+          size="small"
+          value={statusFilter}
+          onChange={setStatusFilter}
+          className="w-36 text-xs"
+          options={[
+            { value: 'all', label: 'All Statuses' },
+            ...statuses.map((s) => ({ value: s.name, label: s.name })),
+          ]}
+        />
+        <Select
+          size="small"
+          value={priorityFilter}
+          onChange={setPriorityFilter}
+          className="w-32 text-xs"
+          options={[
+            { value: 'all', label: 'All Priorities' },
+            { value: 'High', label: 'High' },
+            { value: 'Medium', label: 'Medium' },
+            { value: 'Low', label: 'Low' },
+          ]}
+        />
+        <Select
+          size="small"
+          value={assigneeFilter}
+          onChange={setAssigneeFilter}
+          className="w-40 text-xs"
+          options={[
+            { value: 'all', label: 'All Assignees' },
+            ...uniqueAssignees,
+          ]}
+        />
+      </div>
 
-        return (
-          <Card
-            key={group.id}
-            className="rounded-2xl border-border-subtle bg-surface-subtle overflow-hidden shadow-xs"
-            styles={{ body: { padding: 0 } }}>
-            {/* Group Header */}
-            <div className="p-4 bg-surface-elevated/40 border-b border-border-subtle flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <Space size={10}>
-                {groupBy === 'phase' ? (
-                  <span
-                    className="w-3 h-3 rounded-full inline-block shrink-0"
-                    style={{ backgroundColor: group.color || '#3b82f6' }}
-                  />
-                ) : (
-                  <Target size={16} className="text-primary shrink-0" />
-                )}
+      {/* Hierarchy View (Expandable/Collapsible Tree Table) */}
+      {groupBy === 'hierarchy' ? (
+        <Card
+          className="rounded-2xl border-border-subtle bg-surface-subtle overflow-hidden shadow-xs"
+          styles={{ body: { padding: 0 } }}>
+          <Table
+            dataSource={hierarchyTree}
+            columns={tableColumns}
+            rowKey="id"
+            pagination={false}
+            size="middle"
+            expandable={{ defaultExpandAllRows: true }}
+            onRow={(record) => ({
+              onClick: () => setSelectedTask(record),
+              className: 'cursor-pointer hover:bg-surface-elevated transition-colors',
+            })}
+          />
+        </Card>
+      ) : (
+        /* Render Groups with Ant Design Table */
+        groups.map((group) => {
+          const completedCount = group.tasks.filter((t) => t.status === 'Done').length;
 
-                <div>
-                  <Space size={8}>
-                    <span className="text-xs font-black text-foreground">{group.title}</span>
-                    {group.subtitle?.includes('Sign-off') && (
-                      <Tag
-                        color="purple"
-                        className="text-[10px] font-bold flex items-center gap-1 m-0">
-                        <ShieldCheck size={11} /> Requires Sign-off
-                      </Tag>
-                    )}
-                  </Space>
-                  {group.subtitle && (
-                    <span className="text-[11px] text-muted block">{group.subtitle}</span>
+          return (
+            <Card
+              key={group.id}
+              className="rounded-2xl border-border-subtle bg-surface-subtle overflow-hidden shadow-xs"
+              styles={{ body: { padding: 0 } }}>
+              {/* Group Header */}
+              <div className="p-4 bg-surface-elevated/40 border-b border-border-subtle flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <Space size={10}>
+                  {groupBy === 'phase' ? (
+                    <span
+                      className="w-3 h-3 rounded-full inline-block shrink-0"
+                      style={{ backgroundColor: group.color || '#3b82f6' }}
+                    />
+                  ) : (
+                    <Target size={16} className="text-primary shrink-0" />
                   )}
-                </div>
-              </Space>
 
-              <Tag color="default" className="font-bold text-xs m-0">
-                {completedCount} / {group.tasks.length} Done
-              </Tag>
-            </div>
+                  <div>
+                    <Space size={8}>
+                      <span className="text-xs font-black text-foreground">{group.title}</span>
+                      {group.subtitle?.includes('Sign-off') && (
+                        <Tag
+                          color="purple"
+                          className="text-[10px] font-bold flex items-center gap-1 m-0">
+                          <ShieldCheck size={11} /> Requires Sign-off
+                        </Tag>
+                      )}
+                    </Space>
+                    {group.subtitle && (
+                      <span className="text-[11px] text-muted block">{group.subtitle}</span>
+                    )}
+                  </div>
+                </Space>
 
-            {/* Ant Design Task Table */}
-            <Table
-              dataSource={group.tasks}
-              columns={tableColumns}
-              rowKey="id"
-              pagination={false}
-              size="middle"
-              onRow={(record) => ({
-                onClick: () => setSelectedTask(record),
-                className: 'cursor-pointer hover:bg-surface-elevated transition-colors',
-              })}
-            />
-          </Card>
-        );
-      })}
+                <Tag color="default" className="font-bold text-xs m-0">
+                  {completedCount} / {group.tasks.length} Done
+                </Tag>
+              </div>
+
+              {/* Ant Design Task Table */}
+              <Table
+                dataSource={group.tasks}
+                columns={tableColumns}
+                rowKey="id"
+                pagination={false}
+                size="middle"
+                onRow={(record) => ({
+                  onClick: () => setSelectedTask(record),
+                  className: 'cursor-pointer hover:bg-surface-elevated transition-colors',
+                })}
+              />
+            </Card>
+          );
+        })
+      )}
 
       {/* Right-Side Task Detail Drawer */}
       <TaskDrawer
@@ -339,7 +546,13 @@ export function ListTab({
         projectId={project.id}
         projectKey={project.key}
         phases={phases}
-        onClose={() => setShowSmartCreate(false)}
+        tasks={tasks}
+        defaultParentTaskId={createChildContext.parentId}
+        defaultIssueType={createChildContext.defaultType}
+        onClose={() => {
+          setShowSmartCreate(false);
+          setCreateChildContext({});
+        }}
         onSuccess={onTasksUpdated}
       />
 

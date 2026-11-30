@@ -3,6 +3,7 @@ import type { Project, Milestone, ProjectTask, Dependency } from '@/types/projec
 import { Zap, Link2, Trash2 } from 'lucide-react';
 import { Card, Radio, Checkbox, Space, Button, Modal, Form, Select, Input, Tag, message } from 'antd';
 import { useCreateDependencyMutation, useDeleteDependencyMutation } from '@/store/api/projectApiSlice';
+import { IssueTypeBadge } from '@/components/projects/IssueTypeBadge';
 
 interface TimelineTabProps {
   project: Project;
@@ -124,13 +125,16 @@ export function TimelineTab({ project, milestones, tasks, dependencies, onUpdate
               const isCrit = showCriticalPath && task.isCritical;
               return (
                 <div key={task.id} className="h-12 px-4 flex items-center justify-between text-xs">
-                  <div className="min-w-0 pr-2">
-                    <span className="font-mono text-[10px] font-bold text-primary mr-2">
-                      {project.key}-{task.keyNumber}
-                    </span>
-                    <span className="font-semibold text-foreground truncate block">
-                      {task.title}
-                    </span>
+                  <div className="min-w-0 pr-2 flex items-center gap-2">
+                    <IssueTypeBadge type={task.type || 'task'} compact />
+                    <div className="min-w-0">
+                      <span className="font-mono text-[10px] font-bold text-primary mr-2">
+                        {task.issueKey || `${project.key}-${task.keyNumber}`}
+                      </span>
+                      <span className="font-semibold text-foreground truncate block">
+                        {task.title}
+                      </span>
+                    </div>
                   </div>
                   {isCrit && (
                     <span className="shrink-0 px-1.5 py-0.5 rounded text-[9px] font-bold bg-rose-500/15 text-rose-500 uppercase">

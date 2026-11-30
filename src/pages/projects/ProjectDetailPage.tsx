@@ -180,16 +180,35 @@ function mapBackendTaskToProjectTask(bt: BackendTask, _projectKey: string = 'PRJ
     id: bt.task_id,
     projectId: bt.project_id || 0,
     keyNumber: bt.task_id,
+    issueKey: bt.issue_key || `${_projectKey}-${bt.task_id}`,
     title: bt.task_title,
     description: bt.task_description || '',
     type: (bt.task_type as ProjectTask['type']) || 'task',
     priority: (bt.priority as ProjectTask['priority']) || 'Medium',
     status: mappedStatus,
-    assigneeIds: [assigneeId],
-    assigneeNames: [assigneeName],
+    labels: bt.labels || [],
+    progress: bt.progress ?? 0,
+    assigneeIds: bt.assignees?.length
+      ? bt.assignees.map((a) => a.user_id)
+      : [assigneeId],
+    assigneeNames: bt.assignees?.length
+      ? bt.assignees.map((a) => a.username)
+      : [assigneeName],
+    assignees: bt.assignees || [],
+    teamId: bt.team_id ?? null,
+    teamName: bt.team_name || undefined,
+    assignedTeams: bt.assigned_teams || [],
+    parentTaskTitle: bt.parent_task_title || undefined,
+    parentIssueKey: bt.parent_issue_key || undefined,
+    parentTaskType: (bt.parent_task_type as ProjectTask['type']) || undefined,
+    childCount: bt.child_count ?? 0,
+    completedChildCount: bt.completed_child_count ?? 0,
+    commentCount: bt.comment_count ?? 0,
+    attachmentCount: bt.attachment_count ?? 0,
     durationDays: bt.duration || 1,
     estimatePoints: bt.estimate_points ?? 1,
     estimateMinutes: Math.round((bt.estimate_hours ?? 1) * 60),
+    actualMinutes: Math.round((bt.actual_hours ?? 0) * 60),
     remainingMinutes: Math.round((bt.remaining_hours ?? bt.estimate_hours ?? 1) * 60),
     billable: bt.is_billable !== undefined ? Boolean(bt.is_billable) : true,
     milestoneId: bt.milestone_id ?? undefined,
@@ -700,6 +719,7 @@ export function ProjectDetailPage() {
         projectId={project.id}
         projectKey={project.key}
         phases={phases}
+        tasks={tasks}
         onClose={() => setShowSmartTaskModal(false)}
         onSuccess={() => {
           setShowSmartTaskModal(false);

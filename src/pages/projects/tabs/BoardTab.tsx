@@ -2,12 +2,13 @@ import { useState } from 'react';
 import type { Project, ProjectTask, Milestone } from '@/types/project';
 import type { ProjectPhase } from '@/types/phase';
 import type { TaskStatus } from '@/types/taskStatus';
-import { Clock, SlidersHorizontal, Plus, Sparkles, CheckSquare, AlertTriangle } from 'lucide-react';
-import { Button, Select, Tag, Card, Input, Badge, Radio, Space, Modal, message } from 'antd';
+import { Clock, SlidersHorizontal, Plus, Sparkles, CheckSquare, AlertTriangle, Users } from 'lucide-react';
+import { Button, Select, Tag, Card, Input, Badge, Radio, Space, Modal, message, Tooltip, Avatar } from 'antd';
 import { projectService } from '@/services/projectService';
 import { StatusSettingsModal } from '../modals/StatusSettingsModal';
 import { SmartTaskCreateModal } from '../modals/SmartTaskCreateModal';
 import { TaskDrawer } from '@/components/projects/TaskDrawer';
+import { IssueTypeBadge } from '@/components/projects/IssueTypeBadge';
 import { useCreateTaskRealMutation, useUpdateTaskRealMutation } from '@/store/api/projectApiSlice';
 
 interface BoardTabProps {
@@ -261,10 +262,14 @@ export function BoardTab({
                             borderRadius: '12px',
                           },
                         }}>
+                        {/* Top row: Issue type badge + Key + Priority */}
                         <div className="flex items-center justify-between mb-1.5">
-                          <span className="text-[10px] font-mono font-bold text-primary">
-                            {project.key}-{task.keyNumber}
-                          </span>
+                          <div className="flex items-center gap-1.5">
+                            <IssueTypeBadge type={task.type || 'task'} compact />
+                            <span className="text-[10px] font-mono font-bold text-primary">
+                              {task.issueKey || `${project.key}-${task.keyNumber}`}
+                            </span>
+                          </div>
                           <Tag
                             color={
                               task.priority === 'High'
@@ -286,6 +291,25 @@ export function BoardTab({
                           <div className="mb-2 px-2 py-1 rounded bg-red-500/10 border border-red-500/20 text-[10px] text-red-500 flex items-center gap-1">
                             <AlertTriangle size={10} className="shrink-0" />
                             <span className="truncate">{task.remark}</span>
+                          </div>
+                        )}
+
+                        {/* Labels */}
+                        {task.labels && task.labels.length > 0 && (
+                          <div className="flex flex-wrap gap-1 mb-2">
+                            {task.labels.slice(0, 3).map((label) => (
+                              <Tag
+                                key={label}
+                                bordered={false}
+                                className="text-[9px] font-semibold m-0 bg-primary/10 text-primary px-1.5 py-0 leading-4">
+                                {label}
+                              </Tag>
+                            ))}
+                            {task.labels.length > 3 && (
+                              <Tag bordered={false} className="text-[9px] m-0 bg-surface-elevated text-muted px-1.5 py-0 leading-4">
+                                +{task.labels.length - 3}
+                              </Tag>
+                            )}
                           </div>
                         )}
 
@@ -312,6 +336,32 @@ export function BoardTab({
                                 {task.subtasks.filter((s) => s.status === 'Done').length}/
                                 {task.subtasks.length}
                               </span>
+                            )}
+                            {/* Multi-assignees avatars */}
+                            {task.assignees && task.assignees.length > 0 && (
+                              <Avatar.Group
+                                max={{ count: 2, style: { fontSize: 9, width: 18, height: 18, lineHeight: '18px' } }}
+                                size={18}>
+                                {task.assignees.map((a) => (
+                                  <Tooltip key={a.user_id} title={a.username}>
+                                    <Avatar
+                                      size={18}
+                                      src={a.image_url || undefined}
+                                      style={{ fontSize: 9, backgroundColor: 'var(--primary)' }}>
+                                      {(a.username || '?')[0].toUpperCase()}
+                                    </Avatar>
+                                  </Tooltip>
+                                ))}
+                              </Avatar.Group>
+                            )}
+                            {/* Team badge */}
+                            {task.teamName && (
+                              <Tooltip title={`Team: ${task.teamName}`}>
+                                <span className="flex items-center gap-0.5 text-[9px] text-muted bg-surface-elevated px-1 rounded">
+                                  <Users size={9} />
+                                  {task.teamName.slice(0, 8)}
+                                </span>
+                              </Tooltip>
                             )}
                           </div>
 
