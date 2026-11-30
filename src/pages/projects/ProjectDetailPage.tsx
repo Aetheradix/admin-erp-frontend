@@ -161,17 +161,12 @@ function mapBackendTaskToProjectTask(bt: BackendTask, _projectKey: string = 'PRJ
   if (raw === 'Completed' || raw === 'Done') mappedStatus = 'Done';
   else if (raw === 'On-Going' || raw === 'In Progress' || raw === 'In-Progress')
     mappedStatus = 'In Progress';
-  else if (
-    raw === 'In Review' ||
-    raw === 'In-Review' ||
-    raw === 'QA' ||
-    raw === 'In QA' ||
-    raw === 'Testing'
-  )
-    mappedStatus = 'In Review';
+  else if (raw === 'In Review' || raw === 'In-Review') mappedStatus = 'In Review';
+  else if (raw === 'QA' || raw === 'In QA') mappedStatus = 'QA';
   else if (raw === 'Blocked') mappedStatus = 'Blocked';
   else if (raw === 'Cancelled') mappedStatus = 'Cancelled';
-  else mappedStatus = 'To Do';
+  else if (!raw || raw === 'Pending' || raw === 'To Do') mappedStatus = 'To Do';
+  else mappedStatus = raw;
 
   const assigneeId = bt.allocated_to || 1;
   const assigneeName = bt.allocated_to_name || 'Unassigned';

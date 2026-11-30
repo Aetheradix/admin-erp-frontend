@@ -27,7 +27,11 @@ export function ListTab({
   onTasksUpdated = () => {},
 }: ListTabProps) {
   const [groupBy, setGroupBy] = useState<'hierarchy' | 'phase' | 'milestone'>('hierarchy');
-  const [selectedTask, setSelectedTask] = useState<ProjectTask | null>(null);
+  const [selectedTaskId, setSelectedTaskId] = useState<number | null>(null);
+  const selectedTask = useMemo(
+    () => (selectedTaskId != null ? tasks.find((t) => t.id === selectedTaskId) ?? null : null),
+    [tasks, selectedTaskId]
+  );
   const [showSmartCreate, setShowSmartCreate] = useState(false);
   const [createChildContext, setCreateChildContext] = useState<{ parentId?: number; defaultType?: string }>({});
   const [blockingTarget, setBlockingTarget] = useState<{ task: ProjectTask; status: string } | null>(null);
@@ -102,13 +106,15 @@ export function ListTab({
       const backendStatus =
         newStatus === 'Done' || newStatus === 'Completed'
           ? 'Completed'
-          : newStatus === 'In Review' || newStatus === 'QA'
+          : newStatus === 'In Review'
             ? 'In Review'
             : newStatus === 'Blocked'
               ? 'Blocked'
               : newStatus === 'In Progress'
                 ? 'In Progress'
-                : 'Pending';
+                : newStatus === 'To Do' || newStatus === 'Pending'
+                  ? 'Pending'
+                  : newStatus;
       await updateTaskReal({
         id: task.id,
         data: {
@@ -458,7 +464,7 @@ export function ListTab({
             size="middle"
             expandable={{ defaultExpandAllRows: true }}
             onRow={(record) => ({
-              onClick: () => setSelectedTask(record),
+              onClick: () => setSelectedTaskId(record.id),
               className: 'cursor-pointer hover:bg-surface-elevated transition-colors',
             })}
           />
@@ -515,7 +521,7 @@ export function ListTab({
                 pagination={false}
                 size="middle"
                 onRow={(record) => ({
-                  onClick: () => setSelectedTask(record),
+                  onClick: () => setSelectedTaskId(record.id),
                   className: 'cursor-pointer hover:bg-surface-elevated transition-colors',
                 })}
               />
@@ -528,15 +534,9 @@ export function ListTab({
       <TaskDrawer
         task={selectedTask}
         open={Boolean(selectedTask)}
-        onClose={() => setSelectedTask(null)}
+        onClose={() => setSelectedTaskId(null)}
         onTaskUpdated={() => {
           onTasksUpdated();
-          if (selectedTask) {
-            const fresh = projectService
-              .getProjectTasks(project.id)
-              .find((t) => t.id === selectedTask.id);
-            if (fresh) setSelectedTask(fresh);
-          }
         }}
       />
 

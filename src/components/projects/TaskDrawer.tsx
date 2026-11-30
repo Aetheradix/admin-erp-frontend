@@ -65,13 +65,15 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({ task, open, onClose, onT
       const backendStatus =
         newStatus === 'Done' || newStatus === 'Completed'
           ? 'Completed'
-          : newStatus === 'In Review' || newStatus === 'QA'
+          : newStatus === 'In Review'
             ? 'In Review'
             : newStatus === 'Blocked'
               ? 'Blocked'
               : newStatus === 'In Progress'
                 ? 'In Progress'
-                : 'Pending';
+                : newStatus === 'To Do' || newStatus === 'Pending'
+                  ? 'Pending'
+                  : newStatus;
       await updateTaskMutation({ id: task.id, data: { task_status: backendStatus } }).unwrap();
     } catch {
       // offline fallback
@@ -185,13 +187,13 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({ task, open, onClose, onT
               value={currentStatus}
               onChange={handleStatusChange}
               className="w-32"
-              options={[
-                { value: 'To Do', label: 'To Do' },
-                { value: 'In Progress', label: 'In Progress' },
-                { value: 'In Review', label: 'In Review' },
-                { value: 'Blocked', label: 'Blocked' },
-                { value: 'Done', label: 'Done' },
-              ]}
+              options={(() => {
+                const wfStatuses = projectService.getTaskStatuses(task.projectId ?? undefined);
+                const names = wfStatuses.map((s) => s.name);
+                if (!names.includes('Blocked')) names.push('Blocked');
+                if (currentStatus && !names.includes(currentStatus)) names.unshift(currentStatus);
+                return names.map((name) => ({ value: name, label: name }));
+              })()}
             />
             <Select
               size="small"

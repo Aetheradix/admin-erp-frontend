@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import type { Project, ProjectTask, Milestone } from '@/types/project';
 import type { ProjectPhase } from '@/types/phase';
 import type { TaskStatus } from '@/types/taskStatus';
@@ -30,7 +30,11 @@ export function BoardTab({
   const [filterPhase, setFilterPhase] = useState<string>('all');
   const [showStatusSettings, setShowStatusSettings] = useState(false);
   const [showSmartCreate, setShowSmartCreate] = useState(false);
-  const [selectedTask, setSelectedTask] = useState<ProjectTask | null>(null);
+  const [selectedTaskId, setSelectedTaskId] = useState<number | null>(null);
+  const selectedTask = useMemo(
+    () => (selectedTaskId != null ? tasks.find((t) => t.id === selectedTaskId) ?? null : null),
+    [tasks, selectedTaskId]
+  );
   const [blockingTarget, setBlockingTarget] = useState<{ task: ProjectTask; status: string } | null>(null);
   const [blockedReasonInput, setBlockedReasonInput] = useState('');
 
@@ -59,13 +63,15 @@ export function BoardTab({
       const backendStatus =
         newStatus === 'Done' || newStatus === 'Completed'
           ? 'Completed'
-          : newStatus === 'In Review' || newStatus === 'QA'
+          : newStatus === 'In Review'
             ? 'In Review'
             : newStatus === 'Blocked'
               ? 'Blocked'
               : newStatus === 'In Progress'
                 ? 'In Progress'
-                : 'Pending';
+                : newStatus === 'To Do' || newStatus === 'Pending'
+                  ? 'Pending'
+                  : newStatus;
       await updateTaskReal({
         id: task.id,
         data: {
@@ -91,13 +97,15 @@ export function BoardTab({
       const backendStatus =
         statusName === 'Done' || statusName === 'Completed'
           ? 'Completed'
-          : statusName === 'In Review' || statusName === 'QA'
+          : statusName === 'In Review'
             ? 'In Review'
             : statusName === 'Blocked'
               ? 'Blocked'
               : statusName === 'In Progress'
                 ? 'In Progress'
-                : 'Pending';
+                : statusName === 'To Do' || statusName === 'Pending'
+                  ? 'Pending'
+                  : statusName;
       await createTaskReal({
         task_title: quickTitle.trim(),
         task_description: quickTitle.trim(),
@@ -253,7 +261,7 @@ export function BoardTab({
                       <Card
                         key={task.id}
                         hoverable
-                        onClick={() => setSelectedTask(task)}
+                        onClick={() => setSelectedTaskId(task.id)}
                         className="rounded-xl border-border-subtle bg-background shadow-xs hover:border-primary/50 transition-all cursor-pointer group"
                         styles={{
                           body: {
@@ -411,15 +419,9 @@ export function BoardTab({
       <TaskDrawer
         task={selectedTask}
         open={Boolean(selectedTask)}
-        onClose={() => setSelectedTask(null)}
+        onClose={() => setSelectedTaskId(null)}
         onTaskUpdated={() => {
           onTasksUpdated();
-          if (selectedTask) {
-            const fresh = projectService
-              .getProjectTasks(project.id)
-              .find((t) => t.id === selectedTask.id);
-            if (fresh) setSelectedTask(fresh);
-          }
         }}
       />
 
