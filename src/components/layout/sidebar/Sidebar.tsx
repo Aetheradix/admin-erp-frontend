@@ -6,6 +6,7 @@ import { useAuth } from '../../../hooks/useAuth';
 import { navItems, type NavItem as NavItemType } from '@/config/navItems';
 import { Button } from '@/components/ui/primitives/Button';
 import { usePendingUsers } from '@/pages/settings/hooks/usePendingUsers';
+import { useGetDMConversationsQuery } from '@/store/api/chatSlice';
 import { SidebarLogo } from './SidebarLogo';
 import { NavSection } from './NavSection';
 import { SidebarFooter } from './SidebarFooter';
@@ -58,6 +59,13 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
   const navigate = useNavigate();
   const { pendingUsers } = usePendingUsers();
   const pendingUsersCount = pendingUsers.length;
+  const { data: dmConversations = [] } = useGetDMConversationsQuery(undefined, {
+    skip: !user?.id,
+  });
+  const totalUnreadMessages = useMemo(
+    () => dmConversations.reduce((sum, c) => sum + (c.unreadCount || 0), 0),
+    [dmConversations]
+  );
 
   const [isMobile, setIsMobile] = useState(window.innerWidth < 1024);
 
@@ -262,6 +270,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
       if (isSuperAdminUser) {
         return {
           ...item,
+          badge: item.path === '/channels' ? totalUnreadMessages : item.badge,
           children: item.children?.map((child) => ({
             ...child,
             badge: child.path === '/org/approvals' ? pendingUsersCount : undefined,
@@ -291,6 +300,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
 
       return {
         ...item,
+        badge: item.path === '/channels' ? totalUnreadMessages : item.badge,
       };
     })
     .filter((item) => {
