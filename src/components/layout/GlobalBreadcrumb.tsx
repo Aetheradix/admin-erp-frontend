@@ -62,7 +62,7 @@ const EXACT_ROUTE_LABELS: Record<string, string> = {
   '/guest-pass': 'Guest Pass',
   '/careers': 'Careers',
   '/rulebook': 'Rulebook',
-  '/channels': 'Channels',
+  '/channels': 'Messages',
   '/analytics': 'Analytics',
   '/analytics/reports': 'Reports',
   '/settings': 'Settings',

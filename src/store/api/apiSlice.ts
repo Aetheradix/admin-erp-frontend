@@ -87,6 +87,8 @@ export const apiSlice = createApi({
     'Inventory',
     'Channels',
     'ChatMessages',
+    'DMConversations',
+    'DMMessages',
     'SystemAuditLogs',
     'SystemInvitations',
     'InvoiceAuditLogs',

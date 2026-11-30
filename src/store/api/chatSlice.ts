@@ -1,91 +1,306 @@
 import { apiSlice } from './apiSlice';
+import type {
+  Channel,
+  ChannelMember,
+  ChannelType,
+  ChatMessage,
+  ChatUser,
+  CreateChannelPayload,
+  CreateDMConversationPayload,
+  CreateDMConversationResponse,
+  DeleteDMMessagePayload,
+  DMConversation,
+  DMLastMessagePreview,
+  DMMessage,
+  DMMessagesPage,
+  DMMessageType,
+  EditDMMessagePayload,
+  EditDMMessageResult,
+  GetDMMessagesParams,
+  MessageAttachment,
+  MessageReaction,
+  SendDMMessagePayload,
+  SendMessagePayload,
+} from '@/types/chat';
 
-// ─── Types ─────────────────────────────────────────────────────────────────────
+export type {
+  Channel,
+  ChannelMember,
+  ChannelType,
+  ChatMessage,
+  ChatUser,
+  CreateChannelPayload,
+  CreateDMConversationPayload,
+  CreateDMConversationResponse,
+  DeleteDMMessagePayload,
+  DMConversation,
+  DMLastMessagePreview,
+  DMMessage,
+  DMMessagesPage,
+  DMMessageType,
+  EditDMMessagePayload,
+  EditDMMessageResult,
+  GetDMMessagesParams,
+  MessageAttachment,
+  MessageReaction,
+  SendDMMessagePayload,
+  SendMessagePayload,
+};
 
-export type ChannelType = 'public' | 'private' | 'direct' | 'project';
+// ─── Response Mappers (Backend snake_case -> Frontend camelCase) ─────────────
 
-export interface ChannelMember {
-  id: number;
-  name: string;
-  avatar?: string;
-  role?: string;
-  isOnline?: boolean;
-  designation?: string;
-}
+type RawRecord = Record<string, unknown>;
 
-export interface Channel {
-  id: number;
-  name: string;
-  description?: string;
-  type: ChannelType;
-  icon?: string;
-  color?: string;
-  members: ChannelMember[];
-  memberCount: number;
-  lastMessage?: ChatMessage;
-  lastActivity?: string;
-  unreadCount?: number;
-  createdBy?: number;
-  createdAt: string;
-  isPinned?: boolean;
-  projectId?: number;
-}
+const toNumber = (val: unknown, fallback = 0): number => {
+  const num = Number(val);
+  return Number.isFinite(num) ? num : fallback;
+};
 
-export interface MessageReaction {
-  emoji: string;
-  count: number;
-  users: number[];
-}
+const mapChatUser = (raw: RawRecord | null | undefined): ChatUser => ({
+  id: toNumber(raw?.id ?? raw?.user_id),
+  username: String(raw?.username ?? raw?.name ?? 'Unknown'),
+  email: raw?.email ? String(raw.email) : undefined,
+  avatar: raw?.avatar ? String(raw.avatar) : raw?.image_url ? String(raw.image_url) : null,
+  designation: raw?.designation ? String(raw.designation) : null,
+  isOnline: typeof raw?.isOnline === 'boolean' ? raw.isOnline : undefined,
+});
 
-export interface MessageAttachment {
-  id: number;
-  name: string;
-  url: string;
-  size: number;
-  type: string;
-  mimeType: string;
-}
+const mapDMConversation = (raw: RawRecord): DMConversation => {
+  const rawParticipants = Array.isArray(raw.participants)
+    ? (raw.participants as RawRecord[])
+    : [];
+  const rawRecipient =
+    raw.recipient && typeof raw.recipient === 'object' ? (raw.recipient as RawRecord) : null;
+  const rawLastMsg =
+    raw.last_message && typeof raw.last_message === 'object'
+      ? (raw.last_message as RawRecord)
+      : raw.lastMessage && typeof raw.lastMessage === 'object'
+        ? (raw.lastMessage as RawRecord)
+        : null;
 
-export interface ChatMessage {
-  id: number;
-  channelId: number;
-  senderId: number;
-  senderName: string;
-  senderAvatar?: string;
-  senderDesignation?: string;
-  content: string;
-  type: 'text' | 'file' | 'image' | 'system';
-  attachments?: MessageAttachment[];
-  reactions?: MessageReaction[];
-  replyTo?: number;
-  replyToMessage?: ChatMessage;
-  isEdited?: boolean;
-  isPinned?: boolean;
-  createdAt: string;
-  updatedAt?: string;
-}
+  return {
+    id: toNumber(raw.id),
+    type: 'dm',
+    createdAt: String(raw.created_at ?? raw.createdAt ?? new Date().toISOString()),
+    updatedAt: String(raw.updated_at ?? raw.updatedAt ?? raw.created_at ?? new Date().toISOString()),
+    participants: rawParticipants.map((p) => mapChatUser(p)),
+    recipient: rawRecipient ? mapChatUser(rawRecipient) : null,
+    lastMessage: rawLastMsg
+      ? {
+          id: toNumber(rawLastMsg.id),
+          content: String(rawLastMsg.content ?? ''),
+          type: (rawLastMsg.type as DMMessageType) || 'text',
+          senderId: toNumber(rawLastMsg.sender_id ?? rawLastMsg.senderId),
+          createdAt: String(rawLastMsg.created_at ?? rawLastMsg.createdAt ?? ''),
+        }
+      : null,
+    unreadCount: toNumber(raw.unread_count ?? raw.unreadCount, 0),
+  };
+};
 
-export interface CreateChannelPayload {
-  name: string;
-  description?: string;
-  type: ChannelType;
-  memberIds: number[];
-  icon?: string;
-  color?: string;
-  projectId?: number;
-}
+const mapDMMessage = (raw: RawRecord): DMMessage => {
+  const senderObj =
+    raw.sender && typeof raw.sender === 'object' ? (raw.sender as RawRecord) : null;
+  const replyObj =
+    raw.reply_to && typeof raw.reply_to === 'object'
+      ? (raw.reply_to as RawRecord)
+      : raw.replyToMessage && typeof raw.replyToMessage === 'object'
+        ? (raw.replyToMessage as RawRecord)
+        : null;
 
-export interface SendMessagePayload {
-  channelId: number;
-  content: string;
-  replyTo?: number;
-}
+  const editedAt = raw.edited_at ?? raw.editedAt ?? null;
+
+  return {
+    id: toNumber(raw.id),
+    conversationId: toNumber(raw.conversation_id ?? raw.conversationId),
+    senderId: toNumber(raw.sender_id ?? raw.senderId ?? senderObj?.id),
+    senderName: String(
+      senderObj?.username ?? raw.sender_username ?? raw.senderName ?? 'Unknown'
+    ),
+    senderEmail: senderObj?.email ? String(senderObj.email) : undefined,
+    senderAvatar: senderObj?.avatar
+      ? String(senderObj.avatar)
+      : raw.senderAvatar
+        ? String(raw.senderAvatar)
+        : null,
+    senderDesignation: senderObj?.designation
+      ? String(senderObj.designation)
+      : raw.senderDesignation
+        ? String(raw.senderDesignation)
+        : undefined,
+    content: String(raw.content ?? ''),
+    type: (raw.type as DMMessageType) || 'text',
+    fileUrl: raw.file_url ? String(raw.file_url) : raw.fileUrl ? String(raw.fileUrl) : null,
+    isDeleted: Boolean(raw.is_deleted ?? raw.isDeleted),
+    isEdited: Boolean(editedAt || raw.isEdited),
+    editedAt: editedAt ? String(editedAt) : null,
+    createdAt: String(raw.created_at ?? raw.createdAt ?? new Date().toISOString()),
+    replyToId: replyObj ? toNumber(replyObj.id) : raw.reply_to_id ? toNumber(raw.reply_to_id) : null,
+    replyToMessage: replyObj
+      ? {
+          id: toNumber(replyObj.id),
+          content: String(replyObj.content ?? ''),
+          senderId: toNumber(replyObj.sender_id ?? replyObj.senderId),
+          senderName: String(
+            replyObj.sender_username ?? replyObj.senderName ?? 'Unknown'
+          ),
+        }
+      : null,
+  };
+};
 
 // ─── Slice ─────────────────────────────────────────────────────────────────────
 
 export const chatApiSlice = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
-    // Channels
+    // ─── Direct Messages (1-on-1) ────────────────────────────────────────────
+    getDMUsers: builder.query<ChatUser[], void>({
+      query: () => '/dm/users',
+      transformResponse: (response: unknown): ChatUser[] => {
+        const res = response as { users?: RawRecord[]; data?: RawRecord[] } | RawRecord[];
+        const list = Array.isArray(res)
+          ? res
+          : Array.isArray(res?.users)
+            ? res.users
+            : Array.isArray(res?.data)
+              ? res.data
+              : [];
+        return list.map((u) => mapChatUser(u));
+      },
+      providesTags: ['User'],
+    }),
+
+    getDMConversations: builder.query<DMConversation[], void>({
+      query: () => '/dm/conversations',
+      transformResponse: (response: unknown): DMConversation[] => {
+        const res = response as { conversations?: RawRecord[]; data?: RawRecord[] } | RawRecord[];
+        const list = Array.isArray(res)
+          ? res
+          : Array.isArray(res?.conversations)
+            ? res.conversations
+            : Array.isArray(res?.data)
+              ? res.data
+              : [];
+        return list.map(mapDMConversation);
+      },
+      providesTags: (result) =>
+        result
+          ? [
+              ...result.map((c) => ({ type: 'DMConversations' as const, id: c.id })),
+              { type: 'DMConversations', id: 'LIST' },
+            ]
+          : [{ type: 'DMConversations', id: 'LIST' }],
+    }),
+
+    createDMConversation: builder.mutation<
+      CreateDMConversationResponse,
+      CreateDMConversationPayload
+    >({
+      query: ({ targetUserId }) => ({
+        url: '/dm/conversations',
+        method: 'POST',
+        body: { targetUserId },
+      }),
+      transformResponse: (response: unknown): CreateDMConversationResponse => {
+        const res = response as { conversation?: RawRecord; isNew?: boolean };
+        return {
+          conversation: mapDMConversation((res?.conversation ?? res ?? {}) as RawRecord),
+          isNew: Boolean(res?.isNew),
+        };
+      },
+      invalidatesTags: [{ type: 'DMConversations', id: 'LIST' }],
+    }),
+
+    getDMMessages: builder.query<DMMessagesPage, GetDMMessagesParams>({
+      query: ({ conversationId, before, limit = 50 }) => {
+        const params = new URLSearchParams();
+        params.set('limit', String(limit));
+        if (before) params.set('before', String(before));
+        return `/dm/conversations/${conversationId}/messages?${params.toString()}`;
+      },
+      transformResponse: (response: unknown): DMMessagesPage => {
+        const res = response as {
+          messages?: RawRecord[];
+          hasMore?: boolean;
+          nextCursor?: number | null;
+        };
+        const rawMessages = Array.isArray(res?.messages) ? res.messages : [];
+        return {
+          messages: rawMessages.map(mapDMMessage),
+          hasMore: Boolean(res?.hasMore),
+          nextCursor: res?.nextCursor != null ? toNumber(res.nextCursor) : null,
+        };
+      },
+      providesTags: (_r, _e, { conversationId }) => [
+        { type: 'DMMessages', id: conversationId },
+      ],
+    }),
+
+    sendDMMessage: builder.mutation<DMMessage, SendDMMessagePayload>({
+      query: ({ conversationId, content, type = 'text', replyToId = null, fileUrl = null }) => ({
+        url: `/dm/conversations/${conversationId}/messages`,
+        method: 'POST',
+        body: {
+          content,
+          type,
+          reply_to_id: replyToId,
+          file_url: fileUrl,
+        },
+      }),
+      transformResponse: (response: unknown): DMMessage => {
+        const res = response as { message?: RawRecord };
+        return mapDMMessage((res?.message ?? res ?? {}) as RawRecord);
+      },
+      invalidatesTags: (_r, _e, { conversationId }) => [
+        { type: 'DMMessages', id: conversationId },
+        { type: 'DMConversations', id: 'LIST' },
+      ],
+    }),
+
+    editDMMessage: builder.mutation<EditDMMessageResult, EditDMMessagePayload>({
+      query: ({ id, conversationId, content }) => ({
+        url: `/dm/conversations/${conversationId}/messages/${id}`,
+        method: 'PATCH',
+        body: { content },
+      }),
+      transformResponse: (response: unknown, _meta, arg): EditDMMessageResult => {
+        const res = response as { message?: RawRecord };
+        const msg = res?.message;
+        return {
+          id: toNumber(msg?.id, arg.id),
+          content: String(msg?.content ?? arg.content),
+          editedAt: String(msg?.edited_at ?? new Date().toISOString()),
+        };
+      },
+      invalidatesTags: (_r, _e, { conversationId }) => [
+        { type: 'DMMessages', id: conversationId },
+        { type: 'DMConversations', id: 'LIST' },
+      ],
+    }),
+
+    deleteDMMessage: builder.mutation<void, DeleteDMMessagePayload>({
+      query: ({ id, conversationId }) => ({
+        url: `/dm/conversations/${conversationId}/messages/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: (_r, _e, { conversationId }) => [
+        { type: 'DMMessages', id: conversationId },
+        { type: 'DMConversations', id: 'LIST' },
+      ],
+    }),
+
+    markDMRead: builder.mutation<void, number>({
+      query: (conversationId) => ({
+        url: `/dm/conversations/${conversationId}/read`,
+        method: 'PATCH',
+      }),
+      invalidatesTags: (_r, _e, conversationId) => [
+        { type: 'DMConversations', id: conversationId },
+        { type: 'DMConversations', id: 'LIST' },
+      ],
+    }),
+
+    // ─── Legacy Channel Endpoints (kept for compatibility) ──────────────────
     getChannels: builder.query<Channel[], void>({
       query: () => '/channels/',
       providesTags: ['Channels'],
@@ -121,8 +336,6 @@ export const chatApiSlice = apiSlice.injectEndpoints({
       }),
       invalidatesTags: ['Channels'],
     }),
-
-    // Messages
     getMessages: builder.query<ChatMessage[], { channelId: number; page?: number }>({
       query: ({ channelId, page = 1 }) => `/channels/${channelId}/messages/?page=${page}`,
       providesTags: (_r, _e, { channelId }) => [{ type: 'ChatMessages', id: channelId }],
@@ -196,4 +409,14 @@ export const {
   useReactToMessageMutation,
   usePinMessageMutation,
   useMarkChannelReadMutation,
+  // DM hooks
+  useGetDMUsersQuery,
+  useGetDMConversationsQuery,
+  useCreateDMConversationMutation,
+  useGetDMMessagesQuery,
+  useLazyGetDMMessagesQuery,
+  useSendDMMessageMutation,
+  useEditDMMessageMutation,
+  useDeleteDMMessageMutation,
+  useMarkDMReadMutation,
 } = chatApiSlice;
