@@ -241,18 +241,15 @@ export function ProjectDetailPage() {
     projectId!,
     { skip: !projectId || isNaN(projectId) }
   );
-  const { data: backendSprints = [], refetch: refetchSprints } = useGetSprintsQuery(
-    projectId!,
-    { skip: !projectId || isNaN(projectId) }
-  );
-  const { data: backendDeps = [], refetch: refetchDeps } = useGetDependenciesQuery(
-    projectId!,
-    { skip: !projectId || isNaN(projectId) }
-  );
-  const { data: backendDocs = [], refetch: refetchDocs } = useGetProjectDocumentsQuery(
-    projectId!,
-    { skip: !projectId || isNaN(projectId) }
-  );
+  const { data: backendSprints = [], refetch: refetchSprints } = useGetSprintsQuery(projectId!, {
+    skip: !projectId || isNaN(projectId),
+  });
+  const { data: backendDeps = [], refetch: refetchDeps } = useGetDependenciesQuery(projectId!, {
+    skip: !projectId || isNaN(projectId),
+  });
+  const { data: backendDocs = [], refetch: refetchDocs } = useGetProjectDocumentsQuery(projectId!, {
+    skip: !projectId || isNaN(projectId),
+  });
   const { data: timeSetting } = useGetTimeSettingQuery();
   const timeTrackingEnabled = timeSetting?.enabled ?? true;
 
@@ -469,7 +466,11 @@ export function ProjectDetailPage() {
         </span>
       ),
       children: (
-        <DocumentsTab project={project} documents={effectiveDocuments} onDocumentsUpdated={loadData} />
+        <DocumentsTab
+          project={project}
+          documents={effectiveDocuments}
+          onDocumentsUpdated={loadData}
+        />
       ),
     },
     ...(isAdvancedMode

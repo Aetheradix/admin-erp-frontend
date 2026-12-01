@@ -2,7 +2,15 @@ import { useState } from 'react';
 import type { Project, Milestone, ProjectTask } from '@/types/project';
 import type { ProjectPhase } from '@/types/phase';
 import type { TaskStatus } from '@/types/taskStatus';
-import { Target, ShieldCheck, Layers, Sparkles, Plus, AlertTriangle, CornerDownRight } from 'lucide-react';
+import {
+  Target,
+  ShieldCheck,
+  Layers,
+  Sparkles,
+  Plus,
+  AlertTriangle,
+  CornerDownRight,
+} from 'lucide-react';
 import { Table, Card, Radio, Select, Tag, Space, Button, Modal, Input, message } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { projectService } from '@/services/projectService';
@@ -28,7 +36,10 @@ export function ListTab({
   const [groupBy, setGroupBy] = useState<'phase' | 'milestone'>('phase');
   const [selectedTask, setSelectedTask] = useState<ProjectTask | null>(null);
   const [showSmartCreate, setShowSmartCreate] = useState(false);
-  const [blockingTarget, setBlockingTarget] = useState<{ task: ProjectTask; status: string } | null>(null);
+  const [blockingTarget, setBlockingTarget] = useState<{
+    task: ProjectTask;
+    status: string;
+  } | null>(null);
   const [blockedReasonInput, setBlockedReasonInput] = useState('');
   const [updateTaskReal] = useUpdateTaskRealMutation();
 

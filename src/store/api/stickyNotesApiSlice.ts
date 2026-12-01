@@ -125,7 +125,10 @@ export const stickyNotesApiSlice = apiSlice.injectEndpoints({
         'data' in res && res.data ? res.data : (res as StickyNote),
       invalidatesTags: (_res, _err, { id, is_archived, is_pinned, project_id }) =>
         is_archived !== undefined || is_pinned !== undefined || project_id !== undefined
-          ? [{ type: 'StickyNotes', id: 'LIST' }, { type: 'StickyNotes', id }]
+          ? [
+              { type: 'StickyNotes', id: 'LIST' },
+              { type: 'StickyNotes', id },
+            ]
           : [{ type: 'StickyNotes', id }],
     }),
 

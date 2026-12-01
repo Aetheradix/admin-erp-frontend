@@ -66,9 +66,7 @@ const mapChatUser = (raw: RawRecord | null | undefined): ChatUser => ({
 });
 
 const mapDMConversation = (raw: RawRecord): DMConversation => {
-  const rawParticipants = Array.isArray(raw.participants)
-    ? (raw.participants as RawRecord[])
-    : [];
+  const rawParticipants = Array.isArray(raw.participants) ? (raw.participants as RawRecord[]) : [];
   const rawRecipient =
     raw.recipient && typeof raw.recipient === 'object' ? (raw.recipient as RawRecord) : null;
   const rawLastMsg =
@@ -82,7 +80,9 @@ const mapDMConversation = (raw: RawRecord): DMConversation => {
     id: toNumber(raw.id),
     type: 'dm',
     createdAt: String(raw.created_at ?? raw.createdAt ?? new Date().toISOString()),
-    updatedAt: String(raw.updated_at ?? raw.updatedAt ?? raw.created_at ?? new Date().toISOString()),
+    updatedAt: String(
+      raw.updated_at ?? raw.updatedAt ?? raw.created_at ?? new Date().toISOString()
+    ),
     participants: rawParticipants.map((p) => mapChatUser(p)),
     recipient: rawRecipient ? mapChatUser(rawRecipient) : null,
     lastMessage: rawLastMsg
@@ -99,8 +99,7 @@ const mapDMConversation = (raw: RawRecord): DMConversation => {
 };
 
 const mapDMMessage = (raw: RawRecord): DMMessage => {
-  const senderObj =
-    raw.sender && typeof raw.sender === 'object' ? (raw.sender as RawRecord) : null;
+  const senderObj = raw.sender && typeof raw.sender === 'object' ? (raw.sender as RawRecord) : null;
   const replyObj =
     raw.reply_to && typeof raw.reply_to === 'object'
       ? (raw.reply_to as RawRecord)
@@ -114,9 +113,7 @@ const mapDMMessage = (raw: RawRecord): DMMessage => {
     id: toNumber(raw.id),
     conversationId: toNumber(raw.conversation_id ?? raw.conversationId),
     senderId: toNumber(raw.sender_id ?? raw.senderId ?? senderObj?.id),
-    senderName: String(
-      senderObj?.username ?? raw.sender_username ?? raw.senderName ?? 'Unknown'
-    ),
+    senderName: String(senderObj?.username ?? raw.sender_username ?? raw.senderName ?? 'Unknown'),
     senderEmail: senderObj?.email ? String(senderObj.email) : undefined,
     senderAvatar: senderObj?.avatar
       ? String(senderObj.avatar)
@@ -135,15 +132,17 @@ const mapDMMessage = (raw: RawRecord): DMMessage => {
     isEdited: Boolean(editedAt || raw.isEdited),
     editedAt: editedAt ? String(editedAt) : null,
     createdAt: String(raw.created_at ?? raw.createdAt ?? new Date().toISOString()),
-    replyToId: replyObj ? toNumber(replyObj.id) : raw.reply_to_id ? toNumber(raw.reply_to_id) : null,
+    replyToId: replyObj
+      ? toNumber(replyObj.id)
+      : raw.reply_to_id
+        ? toNumber(raw.reply_to_id)
+        : null,
     replyToMessage: replyObj
       ? {
           id: toNumber(replyObj.id),
           content: String(replyObj.content ?? ''),
           senderId: toNumber(replyObj.sender_id ?? replyObj.senderId),
-          senderName: String(
-            replyObj.sender_username ?? replyObj.senderName ?? 'Unknown'
-          ),
+          senderName: String(replyObj.sender_username ?? replyObj.senderName ?? 'Unknown'),
         }
       : null,
   };
@@ -231,9 +230,7 @@ export const chatApiSlice = apiSlice.injectEndpoints({
           nextCursor: res?.nextCursor != null ? toNumber(res.nextCursor) : null,
         };
       },
-      providesTags: (_r, _e, { conversationId }) => [
-        { type: 'DMMessages', id: conversationId },
-      ],
+      providesTags: (_r, _e, { conversationId }) => [{ type: 'DMMessages', id: conversationId }],
     }),
 
     sendDMMessage: builder.mutation<DMMessage, SendDMMessagePayload>({

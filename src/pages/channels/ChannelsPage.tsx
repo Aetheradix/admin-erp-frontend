@@ -31,11 +31,7 @@ import {
   useDeleteDMMessageMutation,
   useMarkDMReadMutation,
 } from '@/store/api/chatSlice';
-import type {
-  ChatUser,
-  DMConversationSidebarItem,
-  DMMessage,
-} from '@/types/chat';
+import type { ChatUser, DMConversationSidebarItem, DMMessage } from '@/types/chat';
 import { resolveImageUrl } from '@/utils/imageUrl';
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
@@ -196,7 +192,13 @@ function ConversationListItem({ item, isActive, onClick }: ConversationListItemP
       }}>
       <UserAvatar name={item.name} avatar={item.avatar} size={38} isOnline={item.isOnline} />
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 6,
+          }}>
           <span
             style={{
               fontSize: 14,
@@ -380,11 +382,7 @@ function MessageBubble({ msg, isMine, showAvatar, onReply, onEdit, onDelete }: M
             <span
               style={{
                 fontSize: 10,
-                color: msg.isDeleted
-                  ? '#475569'
-                  : isMine
-                    ? 'rgba(255,255,255,0.65)'
-                    : '#64748b',
+                color: msg.isDeleted ? '#475569' : isMine ? 'rgba(255,255,255,0.65)' : '#64748b',
               }}>
               {isPending ? 'Sending…' : formatTime(msg.createdAt)}
             </span>
@@ -694,13 +692,11 @@ export default function ChannelsPage() {
   }, [initialConvId, activeConversationId]);
 
   // RTK Query
-  const {
-    data: apiConversations = [],
-    isLoading: isLoadingConversations,
-  } = useGetDMConversationsQuery(undefined, {
-    pollingInterval: 10000,
-    skipPollingIfUnfocused: true,
-  });
+  const { data: apiConversations = [], isLoading: isLoadingConversations } =
+    useGetDMConversationsQuery(undefined, {
+      pollingInterval: 10000,
+      skipPollingIfUnfocused: true,
+    });
 
   const {
     data: messagesPage,
@@ -1132,7 +1128,8 @@ export default function ChannelsPage() {
         {/* Conversation list */}
         <div style={{ flex: 1, overflowY: 'auto', padding: '6px 6px' }}>
           {isLoadingConversations ? (
-            <div style={{ textAlign: 'center', padding: '40px 16px', color: '#64748b', fontSize: 13 }}>
+            <div
+              style={{ textAlign: 'center', padding: '40px 16px', color: '#64748b', fontSize: 13 }}>
               Loading conversations…
             </div>
           ) : filteredDMs.length === 0 ? (
@@ -1142,7 +1139,10 @@ export default function ChannelsPage() {
                 padding: '40px 16px',
                 color: '#475569',
               }}>
-              <MessageSquare size={40} style={{ opacity: 0.3, marginBottom: 12, marginInline: 'auto' }} />
+              <MessageSquare
+                size={40}
+                style={{ opacity: 0.3, marginBottom: 12, marginInline: 'auto' }}
+              />
               <p style={{ fontSize: 14, margin: '0 0 4px' }}>
                 {dmSearch ? 'No matching conversations' : 'No conversations yet'}
               </p>
@@ -1299,7 +1299,13 @@ export default function ChannelsPage() {
               )}
 
               {isLoadingMessages ? (
-                <div style={{ textAlign: 'center', padding: '60px 20px', color: '#64748b', fontSize: 13 }}>
+                <div
+                  style={{
+                    textAlign: 'center',
+                    padding: '60px 20px',
+                    color: '#64748b',
+                    fontSize: 13,
+                  }}>
                   Loading messages…
                 </div>
               ) : messages.length === 0 ? (

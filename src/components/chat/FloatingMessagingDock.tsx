@@ -130,10 +130,7 @@ function DockAvatar({ name, avatar, size = 32, showOnline }: DockAvatarProps) {
 
 function getConversationRecipient(conv: DMConversation, myId: number): ChatUser | null {
   return (
-    conv.recipient ||
-    conv.participants.find((p) => p.id !== myId) ||
-    conv.participants[0] ||
-    null
+    conv.recipient || conv.participants.find((p) => p.id !== myId) || conv.participants[0] || null
   );
 }
 
@@ -284,8 +281,7 @@ export function FloatingMessagingDock() {
         const viewingOnFullPage =
           location.pathname === `/channels/${conv.id}` ||
           location.pathname.startsWith(`/channels/${conv.id}/`);
-        const viewingInMiniDock =
-          !isOnMessagesPage && openConvId === conv.id && !isMiniMinimized;
+        const viewingInMiniDock = !isOnMessagesPage && openConvId === conv.id && !isMiniMinimized;
 
         if (isIncoming && !viewingOnFullPage && !viewingInMiniDock) {
           newlyArrivedConvs.push({ conv, prevSeenId });

@@ -42,7 +42,9 @@ export function DocTemplatesPage() {
       setShowCreate(false);
       refetch();
     } catch (err: unknown) {
-      message.error((err as { data?: { message?: string } })?.data?.message || 'Failed to create template');
+      message.error(
+        (err as { data?: { message?: string } })?.data?.message || 'Failed to create template'
+      );
     }
   };
 

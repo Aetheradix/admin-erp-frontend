@@ -29,9 +29,7 @@ export const UserSelect: React.FC<UserSelectProps> = ({
 
   const options = useMemo(() => {
     const users = hierarchyData?.data?.flatUsers ?? [];
-    const filtered = departmentId
-      ? users.filter((u) => u.department_id === departmentId)
-      : users;
+    const filtered = departmentId ? users.filter((u) => u.department_id === departmentId) : users;
 
     return filtered.map((u) => {
       const name = u.username || u.email || `User ${u.id}`;
@@ -88,9 +86,7 @@ export const UserSelect: React.FC<UserSelectProps> = ({
               {o.initials || 'U'}
             </Avatar>
             <Space direction="vertical" size={0}>
-              <span className="text-xs font-semibold text-foreground leading-tight">
-                {o.label}
-              </span>
+              <span className="text-xs font-semibold text-foreground leading-tight">{o.label}</span>
               {(o.designation || o.department) && (
                 <span className="text-[10px] text-muted-foreground leading-tight">
                   {[o.designation, o.department].filter(Boolean).join(' · ')}

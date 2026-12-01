@@ -1,6 +1,20 @@
 import { useState, useMemo } from 'react';
 import { Clock, Plus, Send, Trash2 } from 'lucide-react';
-import { Card, Table, Button, Tag, Modal, Form, Input, Select, Checkbox, Popconfirm, Row, Col, message } from 'antd';
+import {
+  Card,
+  Table,
+  Button,
+  Tag,
+  Modal,
+  Form,
+  Input,
+  Select,
+  Checkbox,
+  Popconfirm,
+  Row,
+  Col,
+  message,
+} from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useAuth } from '@/hooks/useAuth';
 import {
@@ -33,9 +47,11 @@ export function MyTimePage() {
   const [form] = Form.useForm();
 
   const { data: projects = [] } = useGetRawProjectsQuery(undefined);
-  const { data: entries = [], isLoading, refetch } = useGetTimeEntriesQuery(
-    user?.id ? { user_id: Number(user.id) } : undefined
-  );
+  const {
+    data: entries = [],
+    isLoading,
+    refetch,
+  } = useGetTimeEntriesQuery(user?.id ? { user_id: Number(user.id) } : undefined);
   const { data: timesheets = [], refetch: refetchSheets } = useGetTimesheetsQuery(
     user?.id ? { user_id: Number(user.id) } : undefined
   );
@@ -82,7 +98,9 @@ export function MyTimePage() {
       setShowLogModal(false);
       refetch();
     } catch (err: unknown) {
-      message.error((err as { data?: { message?: string } })?.data?.message || 'Failed to log time');
+      message.error(
+        (err as { data?: { message?: string } })?.data?.message || 'Failed to log time'
+      );
     }
   };
 
@@ -115,14 +133,18 @@ export function MyTimePage() {
       dataIndex: 'hours',
       key: 'hours',
       width: 90,
-      render: (h: number) => <span className="font-bold text-xs">{Number(h || 0).toFixed(2)}h</span>,
+      render: (h: number) => (
+        <span className="font-bold text-xs">{Number(h || 0).toFixed(2)}h</span>
+      ),
     },
     {
       title: 'Billable',
       dataIndex: 'is_billable',
       key: 'is_billable',
       width: 90,
-      render: (b: number | boolean) => <Tag color={b ? 'cyan' : 'default'}>{b ? 'Billable' : 'Internal'}</Tag>,
+      render: (b: number | boolean) => (
+        <Tag color={b ? 'cyan' : 'default'}>{b ? 'Billable' : 'Internal'}</Tag>
+      ),
     },
     { title: 'Description', dataIndex: 'description', key: 'description' },
     {
@@ -151,7 +173,8 @@ export function MyTimePage() {
             <span>My Time & Weekly Timesheets</span>
           </h1>
           <p className="text-xs text-muted mt-0.5">
-            Track daily hours across projects and submit weekly timesheets ({week.start} → {week.end}).
+            Track daily hours across projects and submit weekly timesheets ({week.start} →{' '}
+            {week.end}).
           </p>
         </div>
 
@@ -175,36 +198,56 @@ export function MyTimePage() {
 
       <Row gutter={[12, 12]}>
         <Col xs={8}>
-          <Card className="rounded-xl border-border-subtle bg-card" styles={{ body: { padding: '16px' } }}>
+          <Card
+            className="rounded-xl border-border-subtle bg-card"
+            styles={{ body: { padding: '16px' } }}>
             <span className="text-xs text-muted block">This Week</span>
             <span className="text-2xl font-black">{summary.thisWeekHours.toFixed(2)} hrs</span>
           </Card>
         </Col>
         <Col xs={8}>
-          <Card className="rounded-xl border-border-subtle bg-card" styles={{ body: { padding: '16px' } }}>
+          <Card
+            className="rounded-xl border-border-subtle bg-card"
+            styles={{ body: { padding: '16px' } }}>
             <span className="text-xs text-muted block">Total Billable</span>
-            <span className="text-2xl font-black text-primary">{summary.billableHours.toFixed(2)} hrs</span>
+            <span className="text-2xl font-black text-primary">
+              {summary.billableHours.toFixed(2)} hrs
+            </span>
           </Card>
         </Col>
         <Col xs={8}>
-          <Card className="rounded-xl border-border-subtle bg-card" styles={{ body: { padding: '16px' } }}>
+          <Card
+            className="rounded-xl border-border-subtle bg-card"
+            styles={{ body: { padding: '16px' } }}>
             <span className="text-xs text-muted block">All Logged</span>
             <span className="text-2xl font-black">{summary.totalHours.toFixed(2)} hrs</span>
           </Card>
         </Col>
       </Row>
 
-      <Card title={<span className="text-sm font-black">My Time Entries</span>} className="rounded-2xl border-border-subtle bg-card shadow-xs">
-        <Table dataSource={entries} columns={columns} loading={isLoading} rowKey="id" pagination={{ pageSize: 10 }} size="middle" />
+      <Card
+        title={<span className="text-sm font-black">My Time Entries</span>}
+        className="rounded-2xl border-border-subtle bg-card shadow-xs">
+        <Table
+          dataSource={entries}
+          columns={columns}
+          loading={isLoading}
+          rowKey="id"
+          pagination={{ pageSize: 10 }}
+          size="middle"
+        />
       </Card>
 
       {timesheets.length > 0 && (
-        <Card title={<span className="text-sm font-black">Submitted Timesheets</span>} className="rounded-2xl border-border-subtle bg-card shadow-xs">
+        <Card
+          title={<span className="text-sm font-black">Submitted Timesheets</span>}
+          className="rounded-2xl border-border-subtle bg-card shadow-xs">
           <div className="divide-y divide-border-subtle">
             {timesheets.map((ts) => (
               <div key={ts.id} className="flex items-center justify-between py-2.5 text-xs">
                 <span className="font-mono">
-                  {String(ts.week_start_date).slice(0, 10)} → {String(ts.week_end_date).slice(0, 10)}
+                  {String(ts.week_start_date).slice(0, 10)} →{' '}
+                  {String(ts.week_end_date).slice(0, 10)}
                 </span>
                 <span className="font-bold">{Number(ts.total_hours || 0).toFixed(2)} hrs</span>
                 <Tag
@@ -224,12 +267,21 @@ export function MyTimePage() {
         </Card>
       )}
 
-      <Modal title="Log Time" open={showLogModal} onCancel={() => setShowLogModal(false)} footer={null} destroyOnClose>
+      <Modal
+        title="Log Time"
+        open={showLogModal}
+        onCancel={() => setShowLogModal(false)}
+        footer={null}
+        destroyOnClose>
         <Form
           form={form}
           layout="vertical"
           onFinish={handleCreate}
-          initialValues={{ date: new Date().toISOString().split('T')[0], hours: 1, is_billable: true }}>
+          initialValues={{
+            date: new Date().toISOString().split('T')[0],
+            hours: 1,
+            is_billable: true,
+          }}>
           <Form.Item name="project_id" label="Project">
             <Select
               allowClear

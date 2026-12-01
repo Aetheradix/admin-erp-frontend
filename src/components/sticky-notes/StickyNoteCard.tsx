@@ -522,7 +522,9 @@ export function StickyNoteCard({
               {saveState === 'error' && (
                 <button
                   type="button"
-                  onClick={() => persistUpdate({ title, content: lastContentRef.current, checklist })}
+                  onClick={() =>
+                    persistUpdate({ title, content: lastContentRef.current, checklist })
+                  }
                   className="text-red-600 font-semibold underline cursor-pointer">
                   Save failed · Retry
                 </button>

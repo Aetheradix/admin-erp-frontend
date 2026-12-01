@@ -193,4 +193,3 @@ export interface SendMessagePayload {
   content: string;
   replyTo?: number;
 }
-

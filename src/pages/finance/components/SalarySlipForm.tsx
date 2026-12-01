@@ -1274,7 +1274,9 @@ const SalarySlipForm = ({
     rawCycle: unknown,
     fallback: PayCycleOption = 'Monthly'
   ): PayCycleOption => {
-    const val = String(rawCycle || '').toLowerCase().trim();
+    const val = String(rawCycle || '')
+      .toLowerCase()
+      .trim();
     if (!val) return fallback;
     if (val.includes('bi')) return 'Bi-Weekly';
     if (val.includes('semi')) return 'Semi-Monthly';
@@ -1324,7 +1326,9 @@ const SalarySlipForm = ({
           { name: 'Basic Pay', amount: Number(slip?.basic_salary ?? slip?.basicSalary ?? 0) },
           {
             name: 'House Rent Allowance (HRA)',
-            amount: Number(slip?.house_rent_allowance ?? slip?.houseRentAllowance ?? slip?.hra ?? 0),
+            amount: Number(
+              slip?.house_rent_allowance ?? slip?.houseRentAllowance ?? slip?.hra ?? 0
+            ),
           },
           {
             name: 'Special Allowance',
@@ -1513,9 +1517,7 @@ const SalarySlipForm = ({
       const slipPaidDays = lastSlip.days_worked ?? lastSlip.paid_days ?? lastSlip.paidDays;
       const slipLopDays = lastSlip.leave_days ?? lastSlip.lop_days ?? lastSlip.lopDays;
 
-      const cleanedNote = String(
-        lastSlip.hr_note || lastSlip.hrNote || lastSlip.remarks || ''
-      )
+      const cleanedNote = String(lastSlip.hr_note || lastSlip.hrNote || lastSlip.remarks || '')
         .replace(/\[SLIP_NO:[^\]]*\]/gi, '')
         .replace(/\[SLIP_SEQ:[^\]]*\]/gi, '')
         .trim();
@@ -1531,7 +1533,14 @@ const SalarySlipForm = ({
         const yearVal = prev.monthYear?.split(' ')[1] || String(currentYear);
         const computedPeriod =
           slipCycle !== prev.payCycle
-            ? calculatePayPeriod(monthVal, yearVal, slipCycle, slipCyclePart, customStart, customEnd)
+            ? calculatePayPeriod(
+                monthVal,
+                yearVal,
+                slipCycle,
+                slipCyclePart,
+                customStart,
+                customEnd
+              )
             : prev.payPeriod;
 
         return {
@@ -1553,8 +1562,7 @@ const SalarySlipForm = ({
             slipPaidDays !== undefined && slipPaidDays !== null && Number(slipPaidDays) > 0
               ? Number(slipPaidDays)
               : prev.paidDays,
-          lopDays:
-            slipLopDays !== undefined && slipLopDays !== null ? Number(slipLopDays) : 0,
+          lopDays: slipLopDays !== undefined && slipLopDays !== null ? Number(slipLopDays) : 0,
           earnings: slipEarnings,
           deductions: slipDeductions,
           authorizedSignatory:
@@ -1751,7 +1759,10 @@ const SalarySlipForm = ({
         }
       }
 
-      if (compData && (compData.components || compData.basicSalaryMonthly || compData.basicSalary)) {
+      if (
+        compData &&
+        (compData.components || compData.basicSalaryMonthly || compData.basicSalary)
+      ) {
         const basicMonthly = Math.round(
           Number(
             compData.components?.basicSalary?.monthly ??

@@ -236,103 +236,99 @@ export function EventNotificationDropdown() {
                     Company Events ({events.length})
                   </div>
                 )}
-                {events.length > 0 ? (
-                  events.slice(0, 5).map((event: ERPEvent) => {
-                    const isMandatory = event.button_type === 'Mandatory';
-                    const isExternal = event.button_type === 'View Details';
+                {events.length > 0
+                  ? events.slice(0, 5).map((event: ERPEvent) => {
+                      const isMandatory = event.button_type === 'Mandatory';
+                      const isExternal = event.button_type === 'View Details';
 
-                    return (
-                      <div
-                        key={event.id}
-                        onClick={() => {
-                          setIsOpen(false);
-                          navigate('/events');
-                        }}
-                        className={`p-4 transition-colors cursor-pointer flex gap-3 group ${
-                          isMandatory
-                            ? 'bg-amber-500/5 hover:bg-amber-500/10'
-                            : 'hover:bg-surface-subtle/80'
-                        }`}>
+                      return (
                         <div
-                          className={`w-9 h-9 rounded-2xl flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform ${
+                          key={event.id}
+                          onClick={() => {
+                            setIsOpen(false);
+                            navigate('/events');
+                          }}
+                          className={`p-4 transition-colors cursor-pointer flex gap-3 group ${
                             isMandatory
-                              ? 'bg-amber-500/15 text-amber-600'
-                              : isExternal
-                                ? 'bg-sky-500/15 text-sky-600'
-                                : 'bg-primary/10 text-primary'
+                              ? 'bg-amber-500/5 hover:bg-amber-500/10'
+                              : 'hover:bg-surface-subtle/80'
                           }`}>
-                          {isMandatory ? (
-                            <AlertCircle size={16} />
-                          ) : isExternal ? (
-                            <ExternalLink size={15} />
-                          ) : (
-                            <Calendar size={16} />
-                          )}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center justify-between mb-1">
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className="text-[9px] font-black text-primary uppercase tracking-wider bg-primary/10 px-2 py-0.5 rounded-md">
-                                {event.category || 'Event'}
-                              </span>
-                              {isMandatory && (
-                                <span className="text-[9px] font-black uppercase tracking-wider bg-amber-500/20 text-amber-700 dark:text-amber-400 border border-amber-300 dark:border-amber-600 px-1.5 py-0.5 rounded-md flex items-center gap-0.5">
-                                  ⚠️ Mandatory
+                          <div
+                            className={`w-9 h-9 rounded-2xl flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform ${
+                              isMandatory
+                                ? 'bg-amber-500/15 text-amber-600'
+                                : isExternal
+                                  ? 'bg-sky-500/15 text-sky-600'
+                                  : 'bg-primary/10 text-primary'
+                            }`}>
+                            {isMandatory ? (
+                              <AlertCircle size={16} />
+                            ) : isExternal ? (
+                              <ExternalLink size={15} />
+                            ) : (
+                              <Calendar size={16} />
+                            )}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center justify-between mb-1">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="text-[9px] font-black text-primary uppercase tracking-wider bg-primary/10 px-2 py-0.5 rounded-md">
+                                  {event.category || 'Event'}
                                 </span>
-                              )}
-                              {isExternal && (
-                                <span className="text-[9px] font-black uppercase tracking-wider bg-sky-500/15 text-sky-600 border border-sky-300 px-1.5 py-0.5 rounded-md flex items-center gap-0.5">
-                                  Webinar / Link
+                                {isMandatory && (
+                                  <span className="text-[9px] font-black uppercase tracking-wider bg-amber-500/20 text-amber-700 dark:text-amber-400 border border-amber-300 dark:border-amber-600 px-1.5 py-0.5 rounded-md flex items-center gap-0.5">
+                                    ⚠️ Mandatory
+                                  </span>
+                                )}
+                                {isExternal && (
+                                  <span className="text-[9px] font-black uppercase tracking-wider bg-sky-500/15 text-sky-600 border border-sky-300 px-1.5 py-0.5 rounded-md flex items-center gap-0.5">
+                                    Webinar / Link
+                                  </span>
+                                )}
+                              </div>
+                              {event.date && (
+                                <span className="text-[10px] font-semibold text-muted">
+                                  {new Date(event.date).toLocaleDateString('en-US', {
+                                    month: 'short',
+                                    day: 'numeric',
+                                  })}
                                 </span>
                               )}
                             </div>
-                            {event.date && (
-                              <span className="text-[10px] font-semibold text-muted">
-                                {new Date(event.date).toLocaleDateString('en-US', {
-                                  month: 'short',
-                                  day: 'numeric',
-                                })}
-                              </span>
-                            )}
-                          </div>
-                          <h5 className="text-xs font-bold text-foreground truncate group-hover:text-primary transition-colors">
-                            {event.title}
-                          </h5>
-                          <div className="flex items-center gap-3 mt-1 text-[10px] text-muted">
-                            {event.time && (
-                              <span className="flex items-center gap-1">
-                                <Clock size={10} /> {event.time}
-                              </span>
-                            )}
-                            {event.location && (
-                              <span className="flex items-center gap-1 truncate">
-                                <MapPin size={10} /> {event.location}
-                              </span>
-                            )}
+                            <h5 className="text-xs font-bold text-foreground truncate group-hover:text-primary transition-colors">
+                              {event.title}
+                            </h5>
+                            <div className="flex items-center gap-3 mt-1 text-[10px] text-muted">
+                              {event.time && (
+                                <span className="flex items-center gap-1">
+                                  <Clock size={10} /> {event.time}
+                                </span>
+                              )}
+                              {event.location && (
+                                <span className="flex items-center gap-1 truncate">
+                                  <MapPin size={10} /> {event.location}
+                                </span>
+                              )}
+                            </div>
                           </div>
                         </div>
+                      );
+                    })
+                  : activeTab === 'events' && (
+                      <div className="p-8 text-center text-muted flex flex-col items-center gap-2">
+                        <CheckCheck size={24} className="text-muted/60" />
+                        <p className="text-xs font-medium">No upcoming company events</p>
                       </div>
-                    );
-                  })
-                ) : (
-                  activeTab === 'events' && (
-                    <div className="p-8 text-center text-muted flex flex-col items-center gap-2">
-                      <CheckCheck size={24} className="text-muted/60" />
-                      <p className="text-xs font-medium">No upcoming company events</p>
-                    </div>
-                  )
-                )}
+                    )}
               </div>
             )}
 
-            {activeTab === 'all' &&
-              unreadDMConversations.length === 0 &&
-              events.length === 0 && (
-                <div className="p-8 text-center text-muted flex flex-col items-center gap-2">
-                  <CheckCheck size={24} className="text-muted/60" />
-                  <p className="text-xs font-medium">All caught up! No new notifications</p>
-                </div>
-              )}
+            {activeTab === 'all' && unreadDMConversations.length === 0 && events.length === 0 && (
+              <div className="p-8 text-center text-muted flex flex-col items-center gap-2">
+                <CheckCheck size={24} className="text-muted/60" />
+                <p className="text-xs font-medium">All caught up! No new notifications</p>
+              </div>
+            )}
           </div>
 
           <div className="p-3 bg-surface-subtle border-t border-border-subtle flex items-center justify-around">

@@ -30,7 +30,10 @@ export function BoardTab({
   const [showStatusSettings, setShowStatusSettings] = useState(false);
   const [showSmartCreate, setShowSmartCreate] = useState(false);
   const [selectedTask, setSelectedTask] = useState<ProjectTask | null>(null);
-  const [blockingTarget, setBlockingTarget] = useState<{ task: ProjectTask; status: string } | null>(null);
+  const [blockingTarget, setBlockingTarget] = useState<{
+    task: ProjectTask;
+    status: string;
+  } | null>(null);
   const [blockedReasonInput, setBlockedReasonInput] = useState('');
 
   const [createTaskReal] = useCreateTaskRealMutation();
