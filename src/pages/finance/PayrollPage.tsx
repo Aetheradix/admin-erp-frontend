@@ -658,7 +658,25 @@ export default function PayrollPage() {
         });
       }
 
-      if (editingRecord) {
+      if (data.payrollType === 'Adjustment') {
+        message.loading({ content: 'Recording payroll adjustment...', key });
+        await createAdjustment({
+          userId: Number(data.userId || (data as any).user_id),
+          payrollType: 'adjustment',
+          adjustmentType: data.adjustmentType || 'wrong_rate',
+          adjustmentAmount: Number(data.adjustmentAmount || 0),
+          adjustmentReason: data.adjustmentReason || data.adjustmentNotes || 'Adjustment processed',
+          referencePeriod: data.referencePeriod || data.referencedPeriod || '',
+          referenceSalarySlipId: data.referenceSalarySlipId
+            ? Number(data.referenceSalarySlipId)
+            : undefined,
+          payFrequency: (data.payCycle || 'monthly').toLowerCase(),
+          month: (data as any).payPeriodMonth || (data as any).month || new Date().getMonth() + 1,
+          year: (data as any).payPeriodYear || (data as any).year || new Date().getFullYear(),
+          cycleNumber: data.cyclePart || 1,
+        }).unwrap();
+        message.success({ content: 'Adjustment recorded and processed successfully!', key });
+      } else if (editingRecord) {
         message.loading({ content: 'Updating salary slip...', key });
 
         // Optimistically update the record in state right away so table updates immediately!
@@ -757,7 +775,6 @@ export default function PayrollPage() {
           }
           await updateSalarySlip({ id: targetId, ...data }).unwrap();
           message.success({ content: 'Salary slip updated successfully!', key });
-          await Promise.all([refetchSlips(), refetchLogs()]);
           if (typeof window !== 'undefined') {
             window.dispatchEvent(
               new CustomEvent('payroll_data_updated', { detail: { id: targetId } })
@@ -773,24 +790,6 @@ export default function PayrollPage() {
           });
           throw apiErr;
         }
-      } else if (data.payrollType === 'Adjustment') {
-        message.loading({ content: 'Recording payroll adjustment...', key });
-        await createAdjustment({
-          userId: Number(data.userId || (data as any).user_id),
-          payrollType: 'adjustment',
-          adjustmentType: data.adjustmentType || 'wrong_rate',
-          adjustmentAmount: Number(data.adjustmentAmount || 0),
-          adjustmentReason: data.adjustmentReason || data.adjustmentNotes || 'Adjustment processed',
-          referencePeriod: data.referencePeriod || data.referencedPeriod || '',
-          referenceSalarySlipId: data.referenceSalarySlipId
-            ? Number(data.referenceSalarySlipId)
-            : undefined,
-          payFrequency: (data.payCycle || 'monthly').toLowerCase(),
-          month: (data as any).payPeriodMonth || (data as any).month || new Date().getMonth() + 1,
-          year: (data as any).payPeriodYear || (data as any).year || new Date().getFullYear(),
-          cycleNumber: data.cyclePart || 1,
-        }).unwrap();
-        message.success({ content: 'Adjustment recorded and processed successfully!', key });
       } else {
         message.loading({ content: 'Saving salary slip...', key });
         const res = await createSalarySlip(data as any).unwrap();
@@ -805,14 +804,18 @@ export default function PayrollPage() {
         }
         message.success({ content: 'Salary slip recorded successfully!', key });
       }
-      await Promise.all([refetchSlips(), refetchLogs(), refetchAdjustments()]);
+
+      // Close the form immediately once the save/update mutation succeeds
+      setShowSalarySlipForm(false);
+      setEditingRecord(null);
+
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('payroll_data_updated', { detail: {} }));
         localStorage.setItem('aether_payroll_last_update', String(Date.now()));
       }
 
-      setShowSalarySlipForm(false);
-      setEditingRecord(null);
+      // Refresh tables & logs in background without blocking modal dismissal
+      void Promise.allSettled([refetchSlips(), refetchLogs(), refetchAdjustments()]);
     } catch (error: any) {
       message.error({
         content: error?.data?.message || 'Failed to process payroll transaction.',

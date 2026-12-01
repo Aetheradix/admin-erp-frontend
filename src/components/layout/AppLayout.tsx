@@ -24,6 +24,7 @@ import {
 import EmployeeProfileCompletion from '@/pages/employee-profile/EmployeeProfileCompletion';
 import { NewUserWelcomeModal } from '@/components/ui/composed/NewUserWelcomeModal';
 import { StickyNotesManager } from '@/components/sticky-notes/StickyNotesManager';
+import { FloatingMessagingDock } from '@/components/chat/FloatingMessagingDock';
 
 function hexToRgb(hex: string) {
   const clean = hex.replace('#', '');
@@ -322,6 +323,8 @@ export default function AppLayout() {
       )}
       {/* Global Sticky Notes / Floating Quick Notes */}
       <StickyNotesManager />
+      {/* LinkedIn-style Persistent Side Messaging Dock & Live Arrival Notifications */}
+      <FloatingMessagingDock />
     </div>
   );
 }

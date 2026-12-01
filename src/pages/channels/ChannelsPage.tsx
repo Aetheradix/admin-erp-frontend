@@ -1,66 +1,61 @@
-import { useState, useRef, useEffect, useMemo } from 'react';
+import { useState, useRef, useEffect, useMemo, type CSSProperties, type ChangeEvent } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Hash,
-  Lock,
   MessageSquare,
-  Users,
-  Plus,
   Search,
   Send,
   Smile,
   Paperclip,
   Edit2,
   Trash2,
-  Pin,
   Reply,
   X,
-  Settings,
-  ChevronDown,
-  ChevronRight,
-  Globe,
-  UserPlus,
-  AtSign,
   Check,
   Copy,
-  Briefcase,
+  Plus,
+  RefreshCw,
+  ArrowUpCircle,
 } from 'lucide-react';
 import { message as antMessage } from 'antd';
 import { useAuth } from '@/hooks/useAuth';
+import { useUploadImageMutation } from '@/store/api/uploadSlice';
 import {
-  useGetChannelsQuery,
-  useCreateChannelMutation,
-  useGetMessagesQuery,
-  useSendMessageMutation,
-  useEditMessageMutation,
-  useDeleteMessageMutation,
-  useReactToMessageMutation,
-  usePinMessageMutation,
-  useMarkChannelReadMutation,
-  type Channel,
-  type ChatMessage,
-  type ChannelType,
+  useGetDMUsersQuery,
+  useGetDMConversationsQuery,
+  useCreateDMConversationMutation,
+  useGetDMMessagesQuery,
+  useLazyGetDMMessagesQuery,
+  useSendDMMessageMutation,
+  useEditDMMessageMutation,
+  useDeleteDMMessageMutation,
+  useMarkDMReadMutation,
 } from '@/store/api/chatSlice';
+import type { ChatUser, DMConversationSidebarItem, DMMessage } from '@/types/chat';
+import { resolveImageUrl } from '@/utils/imageUrl';
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
-const CHANNEL_COLORS: Record<ChannelType, string> = {
-  public: '#6366f1',
-  private: '#8b5cf6',
-  direct: '#06b6d4',
-  project: '#f59e0b',
-};
-
 const QUICK_EMOJIS = ['👍', '❤️', '😂', '🔥', '👏', '🎉', '🤔', '✅'];
 
-function formatTime(dateStr: string) {
+function getErrorMessage(err: unknown, fallback: string): string {
+  if (err && typeof err === 'object') {
+    const record = err as { data?: { message?: string }; message?: string };
+    if (record.data?.message) return record.data.message;
+    if (record.message) return record.message;
+  }
+  return fallback;
+}
+
+function formatTime(dateStr: string): string {
   const d = new Date(dateStr);
+  if (Number.isNaN(d.getTime())) return '';
   return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
-function formatDate(dateStr: string) {
+function formatDate(dateStr: string): string {
   const d = new Date(dateStr);
+  if (Number.isNaN(d.getTime())) return 'Today';
   const today = new Date();
   const yesterday = new Date(today);
   yesterday.setDate(today.getDate() - 1);
@@ -69,117 +64,195 @@ function formatDate(dateStr: string) {
   return d.toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' });
 }
 
-function getInitials(name: string) {
-  return name
-    .split(' ')
+function getInitials(name: string): string {
+  const cleaned = name.trim();
+  if (!cleaned) return 'U';
+  return cleaned
+    .split(/\s+/)
     .map((n) => n[0])
     .join('')
     .toUpperCase()
     .slice(0, 2);
 }
 
+function timeAgo(dateStr?: string): string {
+  if (!dateStr) return '';
+  const ts = new Date(dateStr).getTime();
+  if (Number.isNaN(ts)) return '';
+  const diff = Date.now() - ts;
+  const mins = Math.floor(diff / 60000);
+  if (mins < 1) return 'now';
+  if (mins < 60) return `${mins}m`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h`;
+  const days = Math.floor(hrs / 24);
+  return `${days}d`;
+}
+
 // ─── Sub-components ──────────────────────────────────────────────────────────
 
-interface AvatarProps {
+interface UserAvatarProps {
   name: string;
+  avatar?: string | null;
   size?: number;
   color?: string;
+  isOnline?: boolean;
 }
-function Avatar({ name, size = 32, color }: AvatarProps) {
-  const hue = (name.charCodeAt(0) * 37) % 360;
-  const bg = color || `hsl(${hue}, 65%, 50%)`;
+
+function UserAvatar({ name, avatar, size = 40, color, isOnline }: UserAvatarProps) {
+  const [imgFailed, setImgFailed] = useState(false);
+  const resolvedAvatar = avatar && !imgFailed ? resolveImageUrl(avatar) : '';
+  const firstCode = name.charCodeAt(0) || 65;
+  const secondCode = name.charCodeAt(1) || 0;
+  const hue = (firstCode * 37 + secondCode * 53) % 360;
+  const bg = color || `hsl(${hue}, 55%, 48%)`;
+
   return (
-    <div
-      style={{
-        width: size,
-        height: size,
-        borderRadius: '50%',
-        background: bg,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        color: '#fff',
-        fontWeight: 700,
-        fontSize: size * 0.36,
-        flexShrink: 0,
-        letterSpacing: '-0.5px',
-      }}>
-      {getInitials(name)}
+    <div style={{ position: 'relative', flexShrink: 0, width: size, height: size }}>
+      {resolvedAvatar ? (
+        <img
+          src={resolvedAvatar}
+          alt={name}
+          onError={() => setImgFailed(true)}
+          style={{
+            width: size,
+            height: size,
+            borderRadius: '50%',
+            objectFit: 'cover',
+            display: 'block',
+          }}
+        />
+      ) : (
+        <div
+          style={{
+            width: size,
+            height: size,
+            borderRadius: '50%',
+            background: bg,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            color: '#fff',
+            fontWeight: 700,
+            fontSize: size * 0.36,
+            letterSpacing: '-0.5px',
+          }}>
+          {getInitials(name)}
+        </div>
+      )}
+      {isOnline !== undefined && (
+        <div
+          style={{
+            position: 'absolute',
+            bottom: 0,
+            right: 0,
+            width: size * 0.28,
+            height: size * 0.28,
+            borderRadius: '50%',
+            background: isOnline ? '#22c55e' : '#64748b',
+            border: '2px solid #0d1526',
+          }}
+        />
+      )}
     </div>
   );
 }
 
-// ─── Channel List Item ───────────────────────────────────────────────────────
+// ─── DM Conversation List Item ────────────────────────────────────────────────
 
-interface ChannelItemProps {
-  channel: Channel;
+interface ConversationListItemProps {
+  item: DMConversationSidebarItem;
   isActive: boolean;
   onClick: () => void;
 }
-function ChannelItem({ channel, isActive, onClick }: ChannelItemProps) {
-  const icon =
-    channel.type === 'private' ? (
-      <Lock size={13} />
-    ) : channel.type === 'direct' ? (
-      <AtSign size={13} />
-    ) : channel.type === 'project' ? (
-      <Briefcase size={13} />
-    ) : (
-      <Hash size={13} />
-    );
 
+function ConversationListItem({ item, isActive, onClick }: ConversationListItemProps) {
   return (
     <button
-      id={`channel-item-${channel.id}`}
+      type="button"
       onClick={onClick}
       style={{
         width: '100%',
         display: 'flex',
         alignItems: 'center',
-        gap: 8,
-        padding: '6px 12px',
-        borderRadius: 8,
-        background: isActive ? 'rgba(99,102,241,0.15)' : 'transparent',
+        gap: 10,
+        padding: '10px 14px',
+        borderRadius: 10,
+        background: isActive ? 'rgba(99,102,241,0.14)' : 'transparent',
         border: 'none',
         cursor: 'pointer',
         textAlign: 'left',
         transition: 'background 0.15s',
-        color: isActive ? '#6366f1' : 'var(--text-secondary, #94a3b8)',
       }}
       onMouseEnter={(e) => {
-        if (!isActive) e.currentTarget.style.background = 'rgba(255,255,255,0.05)';
+        if (!isActive) e.currentTarget.style.background = 'rgba(255,255,255,0.04)';
       }}
       onMouseLeave={(e) => {
         if (!isActive) e.currentTarget.style.background = 'transparent';
       }}>
-      <span style={{ opacity: 0.7, flexShrink: 0 }}>{icon}</span>
-      <span
-        style={{
-          flex: 1,
-          fontSize: 14,
-          fontWeight: channel.unreadCount ? 600 : 400,
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-          whiteSpace: 'nowrap',
-          color: isActive ? '#6366f1' : channel.unreadCount ? '#e2e8f0' : 'inherit',
-        }}>
-        {channel.name}
-      </span>
-      {(channel.unreadCount ?? 0) > 0 && (
-        <span
+      <UserAvatar name={item.name} avatar={item.avatar} size={38} isOnline={item.isOnline} />
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div
           style={{
-            background: '#6366f1',
-            color: '#fff',
-            borderRadius: 999,
-            fontSize: 11,
-            fontWeight: 700,
-            padding: '1px 7px',
-            minWidth: 20,
-            textAlign: 'center',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 6,
           }}>
-          {channel.unreadCount}
-        </span>
-      )}
+          <span
+            style={{
+              fontSize: 14,
+              fontWeight: item.unreadCount > 0 ? 600 : 500,
+              color: isActive ? '#818cf8' : item.unreadCount > 0 ? '#f1f5f9' : '#cbd5e1',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}>
+            {item.name}
+          </span>
+          {item.lastActivity && (
+            <span style={{ fontSize: 11, color: '#64748b', flexShrink: 0 }}>
+              {timeAgo(item.lastActivity)}
+            </span>
+          )}
+        </div>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 6,
+            marginTop: 2,
+          }}>
+          <span
+            style={{
+              fontSize: 12,
+              color: item.unreadCount > 0 ? '#cbd5e1' : '#64748b',
+              fontWeight: item.unreadCount > 0 ? 500 : 400,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}>
+            {item.lastMessage || item.designation || 'Start a conversation'}
+          </span>
+          {item.unreadCount > 0 && (
+            <span
+              style={{
+                background: '#6366f1',
+                color: '#fff',
+                borderRadius: 999,
+                fontSize: 10,
+                fontWeight: 700,
+                padding: '1px 7px',
+                minWidth: 18,
+                textAlign: 'center',
+                flexShrink: 0,
+              }}>
+              {item.unreadCount}
+            </span>
+          )}
+        </div>
+      </div>
     </button>
   );
 }
@@ -187,28 +260,18 @@ function ChannelItem({ channel, isActive, onClick }: ChannelItemProps) {
 // ─── Message Bubble ──────────────────────────────────────────────────────────
 
 interface MessageBubbleProps {
-  msg: ChatMessage;
+  msg: DMMessage;
   isMine: boolean;
   showAvatar: boolean;
-  onReact: (emoji: string) => void;
   onReply: () => void;
   onEdit: () => void;
   onDelete: () => void;
-  onPin: () => void;
 }
-function MessageBubble({
-  msg,
-  isMine,
-  showAvatar,
-  onReact,
-  onReply,
-  onEdit,
-  onDelete,
-  onPin,
-}: MessageBubbleProps) {
+
+function MessageBubble({ msg, isMine, showAvatar, onReply, onEdit, onDelete }: MessageBubbleProps) {
   const [showActions, setShowActions] = useState(false);
-  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [copied, setCopied] = useState(false);
+  const isPending = msg.id < 0;
 
   const handleCopy = () => {
     navigator.clipboard.writeText(msg.content);
@@ -218,118 +281,128 @@ function MessageBubble({
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 8 }}
+      initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.15 }}
+      transition={{ duration: 0.12 }}
       onMouseEnter={() => setShowActions(true)}
-      onMouseLeave={() => {
-        setShowActions(false);
-        setShowEmojiPicker(false);
-      }}
+      onMouseLeave={() => setShowActions(false)}
       style={{
         display: 'flex',
-        gap: 10,
-        padding: '4px 16px',
+        flexDirection: isMine ? 'row-reverse' : 'row',
+        gap: 8,
+        padding: '3px 20px',
         position: 'relative',
-        background: showActions ? 'rgba(255,255,255,0.03)' : 'transparent',
-        transition: 'background 0.1s',
+        marginBottom: showAvatar ? 6 : 1,
+        opacity: isPending ? 0.72 : 1,
       }}>
       {/* Avatar */}
       <div style={{ width: 36, flexShrink: 0, paddingTop: 2 }}>
-        {showAvatar && <Avatar name={msg.senderName} size={36} />}
+        {showAvatar && !isMine && (
+          <UserAvatar name={msg.senderName} avatar={msg.senderAvatar} size={34} />
+        )}
       </div>
 
       {/* Content */}
-      <div style={{ flex: 1, minWidth: 0 }}>
-        {showAvatar && (
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 3 }}>
-            <span style={{ fontWeight: 600, fontSize: 14, color: '#e2e8f0' }}>
+      <div style={{ maxWidth: '65%', minWidth: 0 }}>
+        {showAvatar && !isMine && (
+          <div style={{ marginBottom: 3 }}>
+            <span style={{ fontSize: 12, fontWeight: 600, color: '#94a3b8' }}>
               {msg.senderName}
             </span>
-            {msg.senderDesignation && (
-              <span
-                style={{
-                  fontSize: 11,
-                  color: '#64748b',
-                  background: 'rgba(99,102,241,0.1)',
-                  padding: '1px 6px',
-                  borderRadius: 4,
-                }}>
-                {msg.senderDesignation}
-              </span>
-            )}
-            <span style={{ fontSize: 11, color: '#475569' }}>{formatTime(msg.createdAt)}</span>
-            {msg.isEdited && (
-              <span style={{ fontSize: 11, color: '#475569', fontStyle: 'italic' }}>(edited)</span>
-            )}
-            {msg.isPinned && <Pin size={11} color="#f59e0b" />}
           </div>
         )}
 
         {/* Reply reference */}
-        {msg.replyToMessage && (
+        {msg.replyToMessage && !msg.isDeleted && (
           <div
             style={{
               borderLeft: '3px solid #6366f1',
-              paddingLeft: 10,
-              marginBottom: 6,
-              opacity: 0.7,
-              fontSize: 12,
+              paddingLeft: 8,
+              marginBottom: 4,
+              opacity: 0.75,
+              fontSize: 11,
               color: '#94a3b8',
             }}>
             <strong>{msg.replyToMessage.senderName}:</strong>{' '}
-            {msg.replyToMessage.content.slice(0, 80)}
-            {msg.replyToMessage.content.length > 80 ? '…' : ''}
+            {msg.replyToMessage.content.slice(0, 60)}
+            {msg.replyToMessage.content.length > 60 ? '…' : ''}
           </div>
         )}
 
-        <p
+        <div
           style={{
-            margin: 0,
-            fontSize: 14,
-            color: '#cbd5e1',
-            lineHeight: 1.6,
-            wordBreak: 'break-word',
+            background: msg.isDeleted
+              ? 'rgba(255,255,255,0.03)'
+              : isMine
+                ? 'linear-gradient(135deg, #6366f1, #818cf8)'
+                : 'rgba(255,255,255,0.07)',
+            border: msg.isDeleted ? '1px dashed rgba(255,255,255,0.1)' : 'none',
+            borderRadius: isMine ? '18px 18px 4px 18px' : '18px 18px 18px 4px',
+            padding: '10px 14px',
+            position: 'relative',
           }}>
-          {msg.content}
-        </p>
-
-        {/* Reactions */}
-        {(msg.reactions?.length ?? 0) > 0 && (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 6 }}>
-            {msg.reactions!.map((r, i) => (
-              <button
-                key={i}
-                onClick={() => onReact(r.emoji)}
+          {msg.type === 'image' && msg.fileUrl && !msg.isDeleted && (
+            <a
+              href={resolveImageUrl(msg.fileUrl)}
+              target="_blank"
+              rel="noreferrer"
+              style={{ display: 'block', marginBottom: msg.content ? 8 : 0 }}>
+              <img
+                src={resolveImageUrl(msg.fileUrl)}
+                alt="Attachment"
                 style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 4,
-                  background: 'rgba(99,102,241,0.12)',
-                  border: '1px solid rgba(99,102,241,0.25)',
-                  borderRadius: 12,
-                  padding: '2px 8px',
-                  cursor: 'pointer',
-                  fontSize: 13,
-                  color: '#94a3b8',
-                  transition: 'all 0.15s',
+                  maxWidth: 260,
+                  maxHeight: 220,
+                  borderRadius: 10,
+                  objectFit: 'cover',
+                  display: 'block',
                 }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.background = 'rgba(99,102,241,0.25)';
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.background = 'rgba(99,102,241,0.12)';
+              />
+            </a>
+          )}
+          <p
+            style={{
+              margin: 0,
+              fontSize: 14,
+              color: msg.isDeleted ? '#64748b' : isMine ? '#fff' : '#e2e8f0',
+              fontStyle: msg.isDeleted ? 'italic' : 'normal',
+              lineHeight: 1.5,
+              wordBreak: 'break-word',
+              whiteSpace: 'pre-wrap',
+            }}>
+            {msg.content}
+          </p>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: isMine ? 'flex-end' : 'flex-start',
+              gap: 6,
+              marginTop: 4,
+            }}>
+            <span
+              style={{
+                fontSize: 10,
+                color: msg.isDeleted ? '#475569' : isMine ? 'rgba(255,255,255,0.65)' : '#64748b',
+              }}>
+              {isPending ? 'Sending…' : formatTime(msg.createdAt)}
+            </span>
+            {msg.isEdited && !msg.isDeleted && (
+              <span
+                style={{
+                  fontSize: 10,
+                  color: isMine ? 'rgba(255,255,255,0.55)' : '#64748b',
+                  fontStyle: 'italic',
                 }}>
-                {r.emoji} <span style={{ fontWeight: 600, fontSize: 11 }}>{r.count}</span>
-              </button>
-            ))}
+                edited
+              </span>
+            )}
           </div>
-        )}
+        </div>
       </div>
 
       {/* Action bar */}
       <AnimatePresence>
-        {showActions && (
+        {showActions && !msg.isDeleted && !isPending && (
           <motion.div
             initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1 }}
@@ -337,108 +410,34 @@ function MessageBubble({
             transition={{ duration: 0.1 }}
             style={{
               position: 'absolute',
-              right: 16,
-              top: -18,
+              [isMine ? 'left' : 'right']: '30%',
+              top: -14,
               display: 'flex',
-              gap: 2,
+              gap: 1,
               background: 'rgba(15,23,42,0.95)',
               border: '1px solid rgba(255,255,255,0.1)',
-              borderRadius: 10,
-              padding: '4px',
+              borderRadius: 8,
+              padding: '3px',
               zIndex: 10,
-              boxShadow: '0 8px 24px rgba(0,0,0,0.4)',
+              boxShadow: '0 6px 20px rgba(0,0,0,0.4)',
             }}>
-            {/* Emoji quick-pick */}
-            <div style={{ position: 'relative' }}>
-              <button
-                id={`msg-emoji-${msg.id}`}
-                title="React"
-                onClick={() => setShowEmojiPicker(!showEmojiPicker)}
-                style={actionBtnStyle}>
-                <Smile size={14} />
-              </button>
-              <AnimatePresence>
-                {showEmojiPicker && (
-                  <motion.div
-                    initial={{ opacity: 0, y: 4 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0 }}
-                    style={{
-                      position: 'absolute',
-                      bottom: '100%',
-                      right: 0,
-                      background: 'rgba(15,23,42,0.98)',
-                      border: '1px solid rgba(255,255,255,0.12)',
-                      borderRadius: 12,
-                      padding: 8,
-                      display: 'flex',
-                      gap: 4,
-                      marginBottom: 6,
-                      whiteSpace: 'nowrap',
-                      zIndex: 20,
-                    }}>
-                    {QUICK_EMOJIS.map((emoji) => (
-                      <button
-                        key={emoji}
-                        onClick={() => {
-                          onReact(emoji);
-                          setShowEmojiPicker(false);
-                        }}
-                        style={{
-                          background: 'transparent',
-                          border: 'none',
-                          cursor: 'pointer',
-                          fontSize: 18,
-                          padding: '2px 4px',
-                          borderRadius: 6,
-                          transition: 'transform 0.1s',
-                        }}
-                        onMouseEnter={(e) => {
-                          e.currentTarget.style.transform = 'scale(1.3)';
-                        }}
-                        onMouseLeave={(e) => {
-                          e.currentTarget.style.transform = 'scale(1)';
-                        }}>
-                        {emoji}
-                      </button>
-                    ))}
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-
-            <button
-              id={`msg-reply-${msg.id}`}
-              title="Reply"
-              onClick={onReply}
-              style={actionBtnStyle}>
-              <Reply size={14} />
+            <button type="button" title="Reply" onClick={onReply} style={actionBtnStyle}>
+              <Reply size={13} />
             </button>
-            <button id={`msg-pin-${msg.id}`} title="Pin" onClick={onPin} style={actionBtnStyle}>
-              <Pin size={14} />
-            </button>
-            <button
-              id={`msg-copy-${msg.id}`}
-              title="Copy"
-              onClick={handleCopy}
-              style={actionBtnStyle}>
-              {copied ? <Check size={14} color="#22c55e" /> : <Copy size={14} />}
+            <button type="button" title="Copy" onClick={handleCopy} style={actionBtnStyle}>
+              {copied ? <Check size={13} color="#22c55e" /> : <Copy size={13} />}
             </button>
             {isMine && (
               <>
-                <button
-                  id={`msg-edit-${msg.id}`}
-                  title="Edit"
-                  onClick={onEdit}
-                  style={actionBtnStyle}>
-                  <Edit2 size={14} />
+                <button type="button" title="Edit" onClick={onEdit} style={actionBtnStyle}>
+                  <Edit2 size={13} />
                 </button>
                 <button
-                  id={`msg-delete-${msg.id}`}
+                  type="button"
                   title="Delete"
                   onClick={onDelete}
                   style={{ ...actionBtnStyle, color: '#f87171' }}>
-                  <Trash2 size={14} />
+                  <Trash2 size={13} />
                 </button>
               </>
             )}
@@ -449,71 +448,53 @@ function MessageBubble({
   );
 }
 
-const actionBtnStyle: React.CSSProperties = {
+const actionBtnStyle: CSSProperties = {
   background: 'transparent',
   border: 'none',
   cursor: 'pointer',
   color: '#94a3b8',
-  padding: '4px 6px',
-  borderRadius: 6,
+  padding: '4px 5px',
+  borderRadius: 5,
   display: 'flex',
   alignItems: 'center',
-  transition: 'color 0.15s, background 0.15s',
+  transition: 'color 0.15s',
 };
 
-// ─── Create Channel Modal ────────────────────────────────────────────────────
+// ─── New Conversation Modal ──────────────────────────────────────────────────
 
-interface CreateChannelModalProps {
+interface NewDMModalProps {
   onClose: () => void;
-  onCreated: (ch: Channel) => void;
+  onSelect: (user: ChatUser) => void;
+  currentUserId: number;
 }
-function CreateChannelModal({ onClose, onCreated }: CreateChannelModalProps) {
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
-  const [type, setType] = useState<ChannelType>('public');
-  const [createChannel, { isLoading }] = useCreateChannelMutation();
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!name.trim()) return;
-    try {
-      const result = await createChannel({
-        name: name.toLowerCase().replace(/\s+/g, '-'),
-        description,
-        type,
-        memberIds: [],
-      }).unwrap();
-      onCreated(result);
-      antMessage.success(`Channel #${name} created!`);
-      onClose();
-    } catch (err: any) {
-      antMessage.error(err?.data?.message || 'Failed to create channel');
-    }
-  };
+function NewDMModal({ onClose, onSelect, currentUserId }: NewDMModalProps) {
+  const [search, setSearch] = useState('');
+  const { data: users = [], isLoading } = useGetDMUsersQuery();
 
-  const typeOptions: { value: ChannelType; label: string; icon: React.ReactNode; desc: string }[] =
-    [
-      {
-        value: 'public',
-        label: 'Public',
-        icon: <Globe size={16} />,
-        desc: 'Anyone in the org can join',
-      },
-      { value: 'private', label: 'Private', icon: <Lock size={16} />, desc: 'Invite-only channel' },
-      {
-        value: 'project',
-        label: 'Project',
-        icon: <Briefcase size={16} />,
-        desc: 'Linked to a project',
-      },
-    ];
+  const filtered = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return users.filter((u: ChatUser) => {
+      const uid = Number(u.id);
+      if (!uid || uid === currentUserId) return false;
+      const displayName = (u.username || u.email || '').toLowerCase();
+      const email = (u.email || '').toLowerCase();
+      const designation = (u.designation || '').toLowerCase();
+      return (
+        !query ||
+        displayName.includes(query) ||
+        email.includes(query) ||
+        designation.includes(query)
+      );
+    });
+  }, [users, currentUserId, search]);
 
   return (
     <div
       style={{
         position: 'fixed',
         inset: 0,
-        background: 'rgba(0,0,0,0.7)',
+        background: 'rgba(0,0,0,0.65)',
         zIndex: 1000,
         display: 'flex',
         alignItems: 'center',
@@ -530,9 +511,12 @@ function CreateChannelModal({ onClose, onCreated }: CreateChannelModalProps) {
           background: '#0f172a',
           border: '1px solid rgba(255,255,255,0.1)',
           borderRadius: 20,
-          padding: 32,
+          padding: 24,
           width: '100%',
-          maxWidth: 480,
+          maxWidth: 420,
+          maxHeight: '70vh',
+          display: 'flex',
+          flexDirection: 'column',
           boxShadow: '0 24px 80px rgba(0,0,0,0.6)',
         }}>
         <div
@@ -540,18 +524,13 @@ function CreateChannelModal({ onClose, onCreated }: CreateChannelModalProps) {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            marginBottom: 24,
+            marginBottom: 16,
           }}>
-          <div>
-            <h2 style={{ margin: 0, fontSize: 20, fontWeight: 700, color: '#f1f5f9' }}>
-              Create Channel
-            </h2>
-            <p style={{ margin: 0, fontSize: 13, color: '#64748b', marginTop: 4 }}>
-              Channels are where conversations happen.
-            </p>
-          </div>
+          <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: '#f1f5f9' }}>
+            New Direct Message
+          </h2>
           <button
-            id="close-create-channel"
+            type="button"
             onClick={onClose}
             style={{
               background: 'transparent',
@@ -560,157 +539,116 @@ function CreateChannelModal({ onClose, onCreated }: CreateChannelModalProps) {
               color: '#64748b',
               padding: 4,
             }}>
-            <X size={20} />
+            <X size={18} />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-          {/* Channel type */}
-          <div>
-            <label
-              style={{
-                fontSize: 12,
-                fontWeight: 600,
-                color: '#94a3b8',
-                textTransform: 'uppercase',
-                letterSpacing: '0.05em',
-                display: 'block',
-                marginBottom: 10,
-              }}>
-              Channel Type
-            </label>
-            <div style={{ display: 'flex', gap: 8 }}>
-              {typeOptions.map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  onClick={() => setType(opt.value)}
-                  style={{
-                    flex: 1,
-                    padding: '10px 8px',
-                    borderRadius: 10,
-                    cursor: 'pointer',
-                    border:
-                      type === opt.value ? '2px solid #6366f1' : '2px solid rgba(255,255,255,0.08)',
-                    background:
-                      type === opt.value ? 'rgba(99,102,241,0.15)' : 'rgba(255,255,255,0.03)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    gap: 6,
-                    color: type === opt.value ? '#6366f1' : '#64748b',
-                    transition: 'all 0.15s',
-                  }}>
-                  {opt.icon}
-                  <span style={{ fontSize: 12, fontWeight: 600 }}>{opt.label}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Name */}
-          <div>
-            <label
-              style={{
-                fontSize: 12,
-                fontWeight: 600,
-                color: '#94a3b8',
-                textTransform: 'uppercase',
-                letterSpacing: '0.05em',
-                display: 'block',
-                marginBottom: 8,
-              }}>
-              Name
-            </label>
-            <div style={{ position: 'relative' }}>
-              <Hash
-                size={14}
-                style={{
-                  position: 'absolute',
-                  left: 12,
-                  top: '50%',
-                  transform: 'translateY(-50%)',
-                  color: '#475569',
-                }}
-              />
-              <input
-                id="channel-name-input"
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. project-alpha"
-                required
-                style={{
-                  width: '100%',
-                  padding: '10px 12px 10px 32px',
-                  borderRadius: 10,
-                  background: 'rgba(255,255,255,0.05)',
-                  border: '1px solid rgba(255,255,255,0.1)',
-                  color: '#f1f5f9',
-                  fontSize: 14,
-                  outline: 'none',
-                  boxSizing: 'border-box',
-                }}
-              />
-            </div>
-          </div>
-
-          {/* Description */}
-          <div>
-            <label
-              style={{
-                fontSize: 12,
-                fontWeight: 600,
-                color: '#94a3b8',
-                textTransform: 'uppercase',
-                letterSpacing: '0.05em',
-                display: 'block',
-                marginBottom: 8,
-              }}>
-              Description{' '}
-              <span style={{ fontWeight: 400, textTransform: 'none', color: '#475569' }}>
-                (optional)
-              </span>
-            </label>
-            <input
-              id="channel-description-input"
-              type="text"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="What's this channel about?"
-              style={{
-                width: '100%',
-                padding: '10px 12px',
-                borderRadius: 10,
-                background: 'rgba(255,255,255,0.05)',
-                border: '1px solid rgba(255,255,255,0.1)',
-                color: '#f1f5f9',
-                fontSize: 14,
-                outline: 'none',
-                boxSizing: 'border-box',
-              }}
-            />
-          </div>
-
-          <button
-            id="submit-create-channel"
-            type="submit"
-            disabled={isLoading || !name.trim()}
+        <div style={{ position: 'relative', marginBottom: 12 }}>
+          <Search
+            size={14}
             style={{
-              padding: '12px',
+              position: 'absolute',
+              left: 12,
+              top: '50%',
+              transform: 'translateY(-50%)',
+              color: '#475569',
+            }}
+          />
+          <input
+            autoFocus
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search people by name, email, or role…"
+            style={{
+              width: '100%',
+              padding: '10px 12px 10px 34px',
               borderRadius: 10,
-              background: '#6366f1',
-              color: '#fff',
-              border: 'none',
-              cursor: 'pointer',
-              fontWeight: 600,
+              background: 'rgba(255,255,255,0.05)',
+              border: '1px solid rgba(255,255,255,0.1)',
+              color: '#f1f5f9',
               fontSize: 14,
-              opacity: !name.trim() ? 0.5 : 1,
-              transition: 'opacity 0.15s',
-            }}>
-            {isLoading ? 'Creating…' : 'Create Channel'}
-          </button>
-        </form>
+              outline: 'none',
+              boxSizing: 'border-box',
+            }}
+          />
+        </div>
+
+        <div style={{ flex: 1, overflowY: 'auto' }}>
+          {isLoading ? (
+            <p style={{ textAlign: 'center', color: '#64748b', fontSize: 13, marginTop: 24 }}>
+              Loading users…
+            </p>
+          ) : filtered.length === 0 ? (
+            <p style={{ textAlign: 'center', color: '#475569', fontSize: 13, marginTop: 24 }}>
+              No users found
+            </p>
+          ) : (
+            filtered.map((u: ChatUser) => {
+              const displayName = u.username || u.email || `User ${u.id}`;
+              const avatar = u.avatar || null;
+              return (
+                <button
+                  key={u.id}
+                  type="button"
+                  onClick={() =>
+                    onSelect({
+                      id: Number(u.id),
+                      username: displayName,
+                      email: u.email,
+                      avatar,
+                      designation: u.designation || null,
+                    })
+                  }
+                  style={{
+                    width: '100%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 10,
+                    padding: '10px 12px',
+                    borderRadius: 10,
+                    background: 'transparent',
+                    border: 'none',
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                    transition: 'background 0.15s',
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.background = 'rgba(99,102,241,0.1)';
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.background = 'transparent';
+                  }}>
+                  <UserAvatar name={displayName} avatar={avatar} size={36} />
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div
+                      style={{
+                        fontSize: 14,
+                        fontWeight: 500,
+                        color: '#e2e8f0',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}>
+                      {displayName}
+                    </div>
+                    {(u.designation || u.email) && (
+                      <div
+                        style={{
+                          fontSize: 12,
+                          color: '#64748b',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}>
+                        {u.designation || u.email}
+                      </div>
+                    )}
+                  </div>
+                </button>
+              );
+            })
+          )}
+        </div>
       </motion.div>
     </div>
   );
@@ -719,195 +657,374 @@ function CreateChannelModal({ onClose, onCreated }: CreateChannelModalProps) {
 // ─── Main Page ───────────────────────────────────────────────────────────────
 
 export default function ChannelsPage() {
-  const { channelId: channelIdParam } = useParams();
+  const { conversationId: conversationIdParam } = useParams<{ conversationId?: string }>();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const myId = Number(user?.id || 0);
+
+  const parsedParamId = conversationIdParam ? Number(conversationIdParam) : null;
+  const initialConvId = parsedParamId && Number.isFinite(parsedParamId) ? parsedParamId : null;
 
   // State
-  const [activeChannelId, setActiveChannelId] = useState<number>(
-    channelIdParam ? parseInt(channelIdParam) : 0
-  );
+  const [activeConversationId, setActiveConversationId] = useState<number | null>(initialConvId);
+  const [selectedRecipient, setSelectedRecipient] = useState<ChatUser | null>(null);
   const [messageInput, setMessageInput] = useState('');
   const [editingMsgId, setEditingMsgId] = useState<number | null>(null);
   const [editingContent, setEditingContent] = useState('');
-  const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
-  const [showCreateModal, setShowCreateModal] = useState(false);
-  const [channelSearch, setChannelSearch] = useState('');
-  const [localChannels, setLocalChannels] = useState<Channel[]>([]);
-  const [localMessages, setLocalMessages] = useState<Record<number, ChatMessage[]>>({});
-  const [showMembers, setShowMembers] = useState(false);
-  const [publicCollapsed, setPublicCollapsed] = useState(false);
-  const [privateCollapsed, setPrivateCollapsed] = useState(false);
-  const [projectCollapsed, setProjectCollapsed] = useState(false);
+  const [replyTo, setReplyTo] = useState<DMMessage | null>(null);
+  const [showNewDM, setShowNewDM] = useState(false);
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+  const [dmSearch, setDmSearch] = useState('');
+  const [olderMessagesByConv, setOlderMessagesByConv] = useState<Record<number, DMMessage[]>>({});
+  const [olderCursorByConv, setOlderCursorByConv] = useState<
+    Record<number, { hasMore: boolean; nextCursor: number | null }>
+  >({});
+  const [optimisticMessages, setOptimisticMessages] = useState<Record<number, DMMessage[]>>({});
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Sync URL param changes
+  useEffect(() => {
+    if (initialConvId && initialConvId !== activeConversationId) {
+      setActiveConversationId(initialConvId);
+    }
+  }, [initialConvId, activeConversationId]);
 
   // RTK Query
-  const { data: apiChannels } = useGetChannelsQuery();
-  const { data: apiMessages } = useGetMessagesQuery(
-    { channelId: activeChannelId },
-    { skip: !activeChannelId }
+  const { data: apiConversations = [], isLoading: isLoadingConversations } =
+    useGetDMConversationsQuery(undefined, {
+      pollingInterval: 10000,
+      skipPollingIfUnfocused: true,
+    });
+
+  const {
+    data: messagesPage,
+    isLoading: isLoadingMessages,
+    isFetching: isFetchingMessages,
+    refetch: refetchMessages,
+  } = useGetDMMessagesQuery(
+    { conversationId: activeConversationId! },
+    {
+      skip: !activeConversationId,
+      pollingInterval: 4000,
+      skipPollingIfUnfocused: true,
+    }
   );
-  const [sendMessage] = useSendMessageMutation();
-  const [editMessage] = useEditMessageMutation();
-  const [deleteMessage] = useDeleteMessageMutation();
-  const [reactToMessage] = useReactToMessageMutation();
-  const [pinMessage] = usePinMessageMutation();
-  const [markChannelRead] = useMarkChannelReadMutation();
 
-  const channels = useMemo(() => {
-    if (apiChannels) {
-      const apiIds = new Set(apiChannels.map((c) => c.id));
-      const extra = localChannels.filter((c) => !apiIds.has(c.id));
-      return [...extra, ...apiChannels];
+  const [fetchOlderMessages, { isFetching: isLoadingOlder }] = useLazyGetDMMessagesQuery();
+  const [createDM, { isLoading: isCreatingDM }] = useCreateDMConversationMutation();
+  const [sendDMMessage] = useSendDMMessageMutation();
+  const [editDMMessage] = useEditDMMessageMutation();
+  const [deleteDMMessage] = useDeleteDMMessageMutation();
+  const [markDMRead] = useMarkDMReadMutation();
+  const [uploadImage, { isLoading: isUploadingImage }] = useUploadImageMutation();
+
+  // Build DM sidebar items from backend conversations
+  const dmSidebarItems: DMConversationSidebarItem[] = useMemo(() => {
+    return apiConversations.map((conv) => {
+      const other =
+        conv.recipient ||
+        conv.participants.find((p) => p.id !== myId) ||
+        conv.participants[0] ||
+        null;
+      return {
+        userId: other?.id ?? 0,
+        conversationId: conv.id,
+        name: other?.username || other?.email || 'Unknown User',
+        email: other?.email,
+        avatar: other?.avatar ?? null,
+        designation: other?.designation ?? null,
+        isOnline: other?.isOnline,
+        lastMessage: conv.lastMessage?.content,
+        lastActivity: conv.lastMessage?.createdAt || conv.updatedAt,
+        unreadCount: conv.unreadCount || 0,
+      };
+    });
+  }, [apiConversations, myId]);
+
+  // Resolve active recipient from sidebar conversations or explicit selection
+  const activeSidebarItem = useMemo(
+    () => dmSidebarItems.find((item) => item.conversationId === activeConversationId) || null,
+    [dmSidebarItems, activeConversationId]
+  );
+
+  const activeRecipient: ChatUser | null = useMemo(() => {
+    if (activeSidebarItem) {
+      return {
+        id: activeSidebarItem.userId,
+        username: activeSidebarItem.name,
+        email: activeSidebarItem.email,
+        avatar: activeSidebarItem.avatar,
+        designation: activeSidebarItem.designation,
+        isOnline: activeSidebarItem.isOnline,
+      };
     }
-    return localChannels;
-  }, [apiChannels, localChannels]);
-
-  useEffect(() => {
-    if ((!activeChannelId || activeChannelId === 0) && channels.length > 0) {
-      setActiveChannelId(channels[0].id);
+    if (selectedRecipient && activeConversationId) {
+      return selectedRecipient;
     }
-  }, [activeChannelId, channels]);
+    return null;
+  }, [activeSidebarItem, selectedRecipient, activeConversationId]);
 
-  const messages = useMemo(() => {
-    if (apiMessages) {
-      const extra = localMessages[activeChannelId] || [];
-      const apiIds = new Set(apiMessages.map((m) => m.id));
-      const uniqueExtra = extra.filter((m) => !apiIds.has(m.id));
-      return [...apiMessages, ...uniqueExtra];
-    }
-    return localMessages[activeChannelId] || [];
-  }, [apiMessages, activeChannelId, localMessages]);
-
-  const activeChannel = channels.find((c) => c.id === activeChannelId);
-
-  // Scroll to bottom on messages change
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
-
-  // Mark as read when switching channels
-  useEffect(() => {
-    setLocalChannels((prev) =>
-      prev.map((c) => (c.id === activeChannelId ? { ...c, unreadCount: 0 } : c))
+  const filteredDMs = useMemo(() => {
+    const q = dmSearch.trim().toLowerCase();
+    if (!q) return dmSidebarItems;
+    return dmSidebarItems.filter(
+      (u) =>
+        u.name.toLowerCase().includes(q) ||
+        (u.designation || '').toLowerCase().includes(q) ||
+        (u.email || '').toLowerCase().includes(q)
     );
-    markChannelRead(activeChannelId).catch(() => {});
-  }, [activeChannelId, markChannelRead]);
+  }, [dmSidebarItems, dmSearch]);
 
-  const filteredChannels = channels.filter((c) =>
-    c.name.toLowerCase().includes(channelSearch.toLowerCase())
-  );
+  // Merge older paginated messages + latest fetched page + pending optimistic messages
+  const messages: DMMessage[] = useMemo(() => {
+    if (!activeConversationId) return [];
+    const older = olderMessagesByConv[activeConversationId] || [];
+    const latest = messagesPage?.messages || [];
+    const pending = optimisticMessages[activeConversationId] || [];
 
-  const publicChannels = filteredChannels.filter((c) => c.type === 'public');
-  const privateChannels = filteredChannels.filter((c) => c.type === 'private');
-  const projectChannels = filteredChannels.filter((c) => c.type === 'project');
+    const byId = new Map<number, DMMessage>();
+    for (const m of older) byId.set(m.id, m);
+    for (const m of latest) byId.set(m.id, m);
+    const merged = Array.from(byId.values()).sort((a, b) => a.id - b.id);
+
+    return [...merged, ...pending];
+  }, [activeConversationId, olderMessagesByConv, messagesPage, optimisticMessages]);
+
+  const paginationState = useMemo(() => {
+    if (!activeConversationId) return { hasMore: false, nextCursor: null as number | null };
+    if (olderCursorByConv[activeConversationId]) {
+      return olderCursorByConv[activeConversationId];
+    }
+    return {
+      hasMore: messagesPage?.hasMore ?? false,
+      nextCursor: messagesPage?.nextCursor ?? null,
+    };
+  }, [activeConversationId, olderCursorByConv, messagesPage]);
+
+  // Scroll to bottom when latest message changes
+  const lastMessageId = messages.length > 0 ? messages[messages.length - 1].id : null;
+  useEffect(() => {
+    if (lastMessageId !== null) {
+      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [lastMessageId, activeConversationId]);
+
+  // Mark conversation as read when opened or when new unread messages arrive
+  const activeUnreadCount = activeSidebarItem?.unreadCount ?? 0;
+  useEffect(() => {
+    if (activeConversationId && activeUnreadCount > 0) {
+      markDMRead(activeConversationId)
+        .unwrap()
+        .catch((err) => {
+          console.warn('Failed to mark DM as read:', err);
+        });
+    }
+  }, [activeConversationId, activeUnreadCount, markDMRead]);
+
+  // Focus input when switching conversation
+  useEffect(() => {
+    setReplyTo(null);
+    setEditingMsgId(null);
+    setShowEmojiPicker(false);
+    inputRef.current?.focus();
+  }, [activeConversationId]);
 
   // ─── Handlers ──────────────────────────────────────────────────────────────
 
+  const handleSelectUser = async (targetUser: ChatUser) => {
+    if (isCreatingDM) return;
+    const existing = dmSidebarItems.find((u) => u.userId === targetUser.id);
+    if (existing) {
+      setActiveConversationId(existing.conversationId);
+      setSelectedRecipient(targetUser);
+      setShowNewDM(false);
+      navigate(`/channels/${existing.conversationId}`);
+      return;
+    }
+
+    try {
+      const result = await createDM({ targetUserId: targetUser.id }).unwrap();
+      const convId = result.conversation.id;
+      setActiveConversationId(convId);
+      setSelectedRecipient(result.conversation.recipient || targetUser);
+      setShowNewDM(false);
+      navigate(`/channels/${convId}`);
+    } catch (err: unknown) {
+      antMessage.error(getErrorMessage(err, 'Failed to start conversation'));
+    }
+  };
+
+  const handleSelectConversation = (item: DMConversationSidebarItem) => {
+    setActiveConversationId(item.conversationId);
+    setSelectedRecipient({
+      id: item.userId,
+      username: item.name,
+      email: item.email,
+      avatar: item.avatar,
+      designation: item.designation,
+      isOnline: item.isOnline,
+    });
+    navigate(`/channels/${item.conversationId}`);
+    if (item.unreadCount > 0) {
+      markDMRead(item.conversationId)
+        .unwrap()
+        .catch((err) => {
+          console.warn('Failed to mark conversation read:', err);
+        });
+    }
+  };
+
+  const handleLoadOlder = async () => {
+    if (!activeConversationId || !paginationState.nextCursor || isLoadingOlder) return;
+    try {
+      const res = await fetchOlderMessages({
+        conversationId: activeConversationId,
+        before: paginationState.nextCursor,
+        limit: 50,
+      }).unwrap();
+      setOlderMessagesByConv((prev) => {
+        const existing = prev[activeConversationId] || [];
+        const map = new Map<number, DMMessage>();
+        for (const m of res.messages) map.set(m.id, m);
+        for (const m of existing) map.set(m.id, m);
+        return {
+          ...prev,
+          [activeConversationId]: Array.from(map.values()).sort((a, b) => a.id - b.id),
+        };
+      });
+      setOlderCursorByConv((prev) => ({
+        ...prev,
+        [activeConversationId]: {
+          hasMore: res.hasMore,
+          nextCursor: res.nextCursor,
+        },
+      }));
+    } catch (err: unknown) {
+      antMessage.error(getErrorMessage(err, 'Failed to load older messages'));
+    }
+  };
+
   const handleSend = async () => {
     const content = messageInput.trim();
-    if (!content) return;
-    const newMsg: ChatMessage = {
-      id: Date.now(),
-      channelId: activeChannelId,
-      senderId: user?.id || 0,
+    if (!content || !activeConversationId) return;
+
+    const tempId = -Date.now();
+    const convId = activeConversationId;
+    const currentReply = replyTo;
+
+    const optimisticMsg: DMMessage = {
+      id: tempId,
+      conversationId: convId,
+      senderId: myId,
       senderName: user?.username || 'You',
+      senderAvatar: user?.image_url || null,
       senderDesignation: user?.designation || '',
       content,
       type: 'text',
-      reactions: [],
-      replyTo: replyTo?.id,
-      replyToMessage: replyTo || undefined,
+      isDeleted: false,
+      isEdited: false,
       createdAt: new Date().toISOString(),
+      replyToId: currentReply?.id ?? null,
+      replyToMessage: currentReply
+        ? {
+            id: currentReply.id,
+            content: currentReply.content,
+            senderId: currentReply.senderId,
+            senderName: currentReply.senderName,
+          }
+        : null,
     };
-    // Optimistic local update
-    setLocalMessages((prev) => ({
+
+    setOptimisticMessages((prev) => ({
       ...prev,
-      [activeChannelId]: [...(prev[activeChannelId] || []), newMsg],
+      [convId]: [...(prev[convId] || []), optimisticMsg],
     }));
-    setLocalChannels((prev) =>
-      prev.map((c) =>
-        c.id === activeChannelId ? { ...c, lastActivity: new Date().toISOString() } : c
-      )
-    );
     setMessageInput('');
     setReplyTo(null);
+    setShowEmojiPicker(false);
+
     try {
-      await sendMessage({ channelId: activeChannelId, content, replyTo: replyTo?.id }).unwrap();
-    } catch {
-      // Keep optimistic update
+      await sendDMMessage({
+        conversationId: convId,
+        content,
+        type: 'text',
+        replyToId: currentReply?.id ?? null,
+      }).unwrap();
+    } catch (err: unknown) {
+      setMessageInput(content);
+      antMessage.error(getErrorMessage(err, 'Failed to send message'));
+    } finally {
+      setOptimisticMessages((prev) => ({
+        ...prev,
+        [convId]: (prev[convId] || []).filter((m) => m.id !== tempId),
+      }));
+    }
+  };
+
+  const handleImageUpload = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !activeConversationId) return;
+
+    const convId = activeConversationId;
+    try {
+      const uploaded = await uploadImage({
+        file,
+        category: 'general',
+        entityType: 'dm',
+        entityId: convId,
+      }).unwrap();
+
+      const fileUrl = uploaded.data?.url;
+      if (!fileUrl) {
+        antMessage.error('Image upload succeeded but URL was missing');
+        return;
+      }
+
+      await sendDMMessage({
+        conversationId: convId,
+        content: messageInput.trim() || file.name,
+        type: 'image',
+        fileUrl,
+        replyToId: replyTo?.id ?? null,
+      }).unwrap();
+
+      setMessageInput('');
+      setReplyTo(null);
+    } catch (err: unknown) {
+      antMessage.error(getErrorMessage(err, 'Failed to send image'));
     }
   };
 
   const handleEdit = async (msgId: number) => {
     const content = editingContent.trim();
-    if (!content) return;
-    setLocalMessages((prev) => ({
-      ...prev,
-      [activeChannelId]: prev[activeChannelId].map((m) =>
-        m.id === msgId ? { ...m, content, isEdited: true } : m
-      ),
-    }));
+    if (!content || !activeConversationId) return;
+    const convId = activeConversationId;
     setEditingMsgId(null);
+
     try {
-      await editMessage({ id: msgId, channelId: activeChannelId, content }).unwrap();
-    } catch {}
+      await editDMMessage({ id: msgId, conversationId: convId, content }).unwrap();
+    } catch (err: unknown) {
+      antMessage.error(getErrorMessage(err, 'Failed to edit message'));
+    }
   };
 
   const handleDelete = async (msgId: number) => {
-    setLocalMessages((prev) => ({
-      ...prev,
-      [activeChannelId]: prev[activeChannelId].filter((m) => m.id !== msgId),
-    }));
-    try {
-      await deleteMessage({ id: msgId, channelId: activeChannelId }).unwrap();
-    } catch {}
-  };
+    if (!activeConversationId) return;
+    const convId = activeConversationId;
 
-  const handleReact = async (msgId: number, emoji: string) => {
-    setLocalMessages((prev) => ({
-      ...prev,
-      [activeChannelId]: prev[activeChannelId].map((m) => {
-        if (m.id !== msgId) return m;
-        const reactions = [...(m.reactions || [])];
-        const idx = reactions.findIndex((r) => r.emoji === emoji);
-        if (idx >= 0) {
-          const updated = { ...reactions[idx], count: reactions[idx].count + 1 };
-          reactions[idx] = updated;
-        } else {
-          reactions.push({ emoji, count: 1, users: [user?.id || 0] });
-        }
-        return { ...m, reactions };
-      }),
-    }));
     try {
-      await reactToMessage({ messageId: msgId, channelId: activeChannelId, emoji }).unwrap();
-    } catch {}
-  };
-
-  const handlePin = async (msgId: number) => {
-    setLocalMessages((prev) => ({
-      ...prev,
-      [activeChannelId]: prev[activeChannelId].map((m) =>
-        m.id === msgId ? { ...m, isPinned: !m.isPinned } : m
-      ),
-    }));
-    try {
-      await pinMessage({ messageId: msgId, channelId: activeChannelId }).unwrap();
-    } catch {}
-    antMessage.success('Message pinned!');
-  };
-
-  const handleChannelCreated = (ch: Channel) => {
-    setLocalChannels((prev) => [...prev, ch]);
-    setLocalMessages((prev) => ({ ...prev, [ch.id]: [] }));
-    setActiveChannelId(ch.id);
+      await deleteDMMessage({ id: msgId, conversationId: convId }).unwrap();
+    } catch (err: unknown) {
+      antMessage.error(getErrorMessage(err, 'Failed to delete message'));
+    }
   };
 
   // Group messages by date
   const groupedMessages = useMemo(() => {
-    const groups: { date: string; messages: ChatMessage[] }[] = [];
+    const groups: { date: string; messages: DMMessage[] }[] = [];
     let currentDate = '';
     for (const msg of messages) {
       const dateStr = formatDate(msg.createdAt);
@@ -931,10 +1048,10 @@ export default function ChannelsPage() {
         background: '#0a0f1e',
         overflow: 'hidden',
       }}>
-      {/* ── LEFT SIDEBAR ── */}
+      {/* ── LEFT SIDEBAR: Conversations ── */}
       <div
         style={{
-          width: 260,
+          width: 300,
           flexShrink: 0,
           background: '#0d1526',
           borderRight: '1px solid rgba(255,255,255,0.06)',
@@ -954,23 +1071,27 @@ export default function ChannelsPage() {
             }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <MessageSquare size={18} color="#6366f1" />
-              <span style={{ fontWeight: 700, fontSize: 15, color: '#f1f5f9' }}>Channels</span>
+              <span style={{ fontWeight: 700, fontSize: 16, color: '#f1f5f9' }}>Messages</span>
             </div>
             <button
-              id="btn-create-channel"
-              onClick={() => setShowCreateModal(true)}
-              title="New Channel"
+              type="button"
+              onClick={() => setShowNewDM(true)}
+              title="New Message"
               style={{
                 background: 'rgba(99,102,241,0.15)',
                 border: '1px solid rgba(99,102,241,0.3)',
                 borderRadius: 8,
                 cursor: 'pointer',
-                color: '#6366f1',
-                padding: '4px 8px',
+                color: '#818cf8',
+                padding: '6px 10px',
                 display: 'flex',
                 alignItems: 'center',
+                gap: 4,
+                fontSize: 12,
+                fontWeight: 600,
               }}>
-              <Plus size={16} />
+              <Plus size={14} />
+              New
             </button>
           </div>
           {/* Search */}
@@ -986,13 +1107,12 @@ export default function ChannelsPage() {
               }}
             />
             <input
-              id="channel-search-input"
-              value={channelSearch}
-              onChange={(e) => setChannelSearch(e.target.value)}
-              placeholder="Search channels…"
+              value={dmSearch}
+              onChange={(e) => setDmSearch(e.target.value)}
+              placeholder="Search conversations…"
               style={{
                 width: '100%',
-                padding: '7px 10px 7px 30px',
+                padding: '8px 10px 8px 30px',
                 borderRadius: 8,
                 background: 'rgba(255,255,255,0.05)',
                 border: '1px solid rgba(255,255,255,0.08)',
@@ -1005,541 +1125,543 @@ export default function ChannelsPage() {
           </div>
         </div>
 
-        {/* Channel list */}
-        <div style={{ flex: 1, overflowY: 'auto', padding: '8px 0' }}>
-          {/* Public */}
-          <div>
-            <button
-              onClick={() => setPublicCollapsed(!publicCollapsed)}
+        {/* Conversation list */}
+        <div style={{ flex: 1, overflowY: 'auto', padding: '6px 6px' }}>
+          {isLoadingConversations ? (
+            <div
+              style={{ textAlign: 'center', padding: '40px 16px', color: '#64748b', fontSize: 13 }}>
+              Loading conversations…
+            </div>
+          ) : filteredDMs.length === 0 ? (
+            <div
               style={{
-                width: '100%',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '4px 16px',
-                background: 'transparent',
-                border: 'none',
-                cursor: 'pointer',
-                color: '#64748b',
-                fontSize: 11,
-                fontWeight: 700,
-                textTransform: 'uppercase',
-                letterSpacing: '0.08em',
+                textAlign: 'center',
+                padding: '40px 16px',
+                color: '#475569',
               }}>
-              {publicCollapsed ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
-              Public
-            </button>
-            {!publicCollapsed &&
-              publicChannels.map((ch) => (
-                <ChannelItem
-                  key={ch.id}
-                  channel={ch}
-                  isActive={ch.id === activeChannelId}
-                  onClick={() => {
-                    setActiveChannelId(ch.id);
-                    navigate(`/channels/${ch.id}`);
-                  }}
-                />
-              ))}
-          </div>
-
-          {/* Private */}
-          {privateChannels.length > 0 && (
-            <div style={{ marginTop: 8 }}>
-              <button
-                onClick={() => setPrivateCollapsed(!privateCollapsed)}
-                style={{
-                  width: '100%',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  padding: '4px 16px',
-                  background: 'transparent',
-                  border: 'none',
-                  cursor: 'pointer',
-                  color: '#64748b',
-                  fontSize: 11,
-                  fontWeight: 700,
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.08em',
-                }}>
-                {privateCollapsed ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
-                Private
-              </button>
-              {!privateCollapsed &&
-                privateChannels.map((ch) => (
-                  <ChannelItem
-                    key={ch.id}
-                    channel={ch}
-                    isActive={ch.id === activeChannelId}
-                    onClick={() => {
-                      setActiveChannelId(ch.id);
-                      navigate(`/channels/${ch.id}`);
-                    }}
-                  />
-                ))}
+              <MessageSquare
+                size={40}
+                style={{ opacity: 0.3, marginBottom: 12, marginInline: 'auto' }}
+              />
+              <p style={{ fontSize: 14, margin: '0 0 4px' }}>
+                {dmSearch ? 'No matching conversations' : 'No conversations yet'}
+              </p>
+              <p style={{ fontSize: 12, margin: 0 }}>Start a new message to chat 1-on-1</p>
             </div>
-          )}
-
-          {/* Project */}
-          {projectChannels.length > 0 && (
-            <div style={{ marginTop: 8 }}>
-              <button
-                onClick={() => setProjectCollapsed(!projectCollapsed)}
-                style={{
-                  width: '100%',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  padding: '4px 16px',
-                  background: 'transparent',
-                  border: 'none',
-                  cursor: 'pointer',
-                  color: '#64748b',
-                  fontSize: 11,
-                  fontWeight: 700,
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.08em',
-                }}>
-                {projectCollapsed ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
-                Project Channels
-              </button>
-              {!projectCollapsed &&
-                projectChannels.map((ch) => (
-                  <ChannelItem
-                    key={ch.id}
-                    channel={ch}
-                    isActive={ch.id === activeChannelId}
-                    onClick={() => {
-                      setActiveChannelId(ch.id);
-                      navigate(`/channels/${ch.id}`);
-                    }}
-                  />
-                ))}
-            </div>
+          ) : (
+            filteredDMs.map((item) => (
+              <ConversationListItem
+                key={item.conversationId}
+                item={item}
+                isActive={item.conversationId === activeConversationId}
+                onClick={() => handleSelectConversation(item)}
+              />
+            ))
           )}
         </div>
       </div>
 
       {/* ── MAIN CHAT AREA ── */}
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-        {/* Channel header */}
-        {activeChannel && (
+        {!activeConversationId || !activeRecipient ? (
+          /* Empty state */
           <div
             style={{
-              padding: '0 20px',
-              height: 56,
+              flex: 1,
               display: 'flex',
+              flexDirection: 'column',
               alignItems: 'center',
-              justifyContent: 'space-between',
-              borderBottom: '1px solid rgba(255,255,255,0.06)',
-              background: '#0d1526',
-              flexShrink: 0,
+              justifyContent: 'center',
+              gap: 12,
+              color: '#475569',
             }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <div
-                style={{
-                  width: 32,
-                  height: 32,
-                  borderRadius: 8,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  background: `${CHANNEL_COLORS[activeChannel.type]}22`,
-                  color: CHANNEL_COLORS[activeChannel.type],
-                }}>
-                {activeChannel.type === 'private' ? (
-                  <Lock size={15} />
-                ) : activeChannel.type === 'project' ? (
-                  <Briefcase size={15} />
-                ) : (
-                  <Hash size={15} />
-                )}
-              </div>
-              <div>
-                <div style={{ fontWeight: 700, fontSize: 15, color: '#f1f5f9' }}>
-                  {activeChannel.name}
-                </div>
-                {activeChannel.description && (
-                  <div style={{ fontSize: 12, color: '#64748b' }}>{activeChannel.description}</div>
-                )}
-              </div>
+            <div
+              style={{
+                width: 80,
+                height: 80,
+                borderRadius: '50%',
+                background: 'rgba(99,102,241,0.1)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}>
+              <MessageSquare size={36} color="#6366f1" style={{ opacity: 0.6 }} />
             </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <button
-                id="channel-members-toggle"
-                onClick={() => setShowMembers(!showMembers)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  padding: '6px 12px',
-                  borderRadius: 8,
-                  background: showMembers ? 'rgba(99,102,241,0.15)' : 'rgba(255,255,255,0.05)',
-                  border: showMembers
-                    ? '1px solid rgba(99,102,241,0.3)'
-                    : '1px solid rgba(255,255,255,0.08)',
-                  cursor: 'pointer',
-                  color: showMembers ? '#6366f1' : '#94a3b8',
-                  fontSize: 13,
-                  fontWeight: 500,
-                }}>
-                <Users size={14} />
-                <span>{activeChannel.memberCount}</span>
-              </button>
-              <button
-                id="channel-settings-btn"
-                style={{
-                  background: 'transparent',
-                  border: 'none',
-                  cursor: 'pointer',
-                  color: '#64748b',
-                  padding: 6,
-                }}>
-                <Settings size={16} />
-              </button>
-            </div>
+            <h3 style={{ margin: 0, fontSize: 18, fontWeight: 600, color: '#94a3b8' }}>
+              Direct Messages
+            </h3>
+            <p
+              style={{
+                margin: 0,
+                fontSize: 14,
+                color: '#475569',
+                maxWidth: 320,
+                textAlign: 'center',
+              }}>
+              Select a conversation from the left or start a new one-to-one chat.
+            </p>
+            <button
+              type="button"
+              onClick={() => setShowNewDM(true)}
+              style={{
+                marginTop: 8,
+                padding: '10px 24px',
+                borderRadius: 10,
+                background: '#6366f1',
+                color: '#fff',
+                border: 'none',
+                cursor: 'pointer',
+                fontWeight: 600,
+                fontSize: 14,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+              }}>
+              <Plus size={16} />
+              Start New Chat
+            </button>
           </div>
-        )}
-
-        {/* Messages area */}
-        <div style={{ flex: 1, overflowY: 'auto', padding: '16px 0' }}>
-          {groupedMessages.map(({ date, messages: msgs }) => (
-            <div key={date}>
-              {/* Date divider */}
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 12,
-                  padding: '12px 20px',
-                }}>
-                <div style={{ flex: 1, height: 1, background: 'rgba(255,255,255,0.06)' }} />
-                <span
-                  style={{ fontSize: 12, fontWeight: 600, color: '#475569', whiteSpace: 'nowrap' }}>
-                  {date}
-                </span>
-                <div style={{ flex: 1, height: 1, background: 'rgba(255,255,255,0.06)' }} />
+        ) : (
+          <>
+            {/* Chat header */}
+            <div
+              style={{
+                padding: '0 20px',
+                height: 60,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                borderBottom: '1px solid rgba(255,255,255,0.06)',
+                background: '#0d1526',
+                flexShrink: 0,
+              }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <UserAvatar
+                  name={activeRecipient.username}
+                  avatar={activeRecipient.avatar}
+                  size={38}
+                  isOnline={activeRecipient.isOnline}
+                />
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: 15, color: '#f1f5f9' }}>
+                    {activeRecipient.username}
+                  </div>
+                  <div style={{ fontSize: 12, color: '#64748b' }}>
+                    {activeRecipient.designation || activeRecipient.email || 'Direct Message'}
+                  </div>
+                </div>
               </div>
 
-              {msgs.map((msg, idx) => {
-                const prevMsg = idx > 0 ? msgs[idx - 1] : null;
-                const showAvatar =
-                  !prevMsg ||
-                  prevMsg.senderId !== msg.senderId ||
-                  new Date(msg.createdAt).getTime() - new Date(prevMsg.createdAt).getTime() >
-                    5 * 60 * 1000;
-                const isMine = msg.senderId === (user?.id || 0);
-
-                if (editingMsgId === msg.id) {
-                  return (
-                    <div key={msg.id} style={{ padding: '4px 16px 4px 62px' }}>
-                      <div
-                        style={{
-                          background: 'rgba(99,102,241,0.08)',
-                          border: '1px solid rgba(99,102,241,0.25)',
-                          borderRadius: 10,
-                          padding: '10px 12px',
-                        }}>
-                        <input
-                          autoFocus
-                          value={editingContent}
-                          onChange={(e) => setEditingContent(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') handleEdit(msg.id);
-                            if (e.key === 'Escape') setEditingMsgId(null);
-                          }}
-                          style={{
-                            width: '100%',
-                            background: 'transparent',
-                            border: 'none',
-                            color: '#f1f5f9',
-                            fontSize: 14,
-                            outline: 'none',
-                          }}
-                        />
-                        <div
-                          style={{
-                            display: 'flex',
-                            gap: 8,
-                            marginTop: 8,
-                            fontSize: 12,
-                            color: '#64748b',
-                          }}>
-                          <span>Enter to save · Esc to cancel</span>
-                          <button
-                            onClick={() => setEditingMsgId(null)}
-                            style={{
-                              background: 'transparent',
-                              border: 'none',
-                              cursor: 'pointer',
-                              color: '#f87171',
-                              fontSize: 12,
-                            }}>
-                            Cancel
-                          </button>
-                          <button
-                            onClick={() => handleEdit(msg.id)}
-                            style={{
-                              background: 'transparent',
-                              border: 'none',
-                              cursor: 'pointer',
-                              color: '#6366f1',
-                              fontSize: 12,
-                              fontWeight: 600,
-                            }}>
-                            Save
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                }
-
-                return (
-                  <MessageBubble
-                    key={msg.id}
-                    msg={msg}
-                    isMine={isMine}
-                    showAvatar={showAvatar}
-                    onReact={(emoji) => handleReact(msg.id, emoji)}
-                    onReply={() => setReplyTo(msg)}
-                    onEdit={() => {
-                      setEditingMsgId(msg.id);
-                      setEditingContent(msg.content);
-                    }}
-                    onDelete={() => handleDelete(msg.id)}
-                    onPin={() => handlePin(msg.id)}
-                  />
-                );
-              })}
-            </div>
-          ))}
-          <div ref={messagesEndRef} />
-        </div>
-
-        {/* Input area */}
-        <div
-          style={{
-            padding: '12px 20px 16px',
-            background: '#0d1526',
-            borderTop: '1px solid rgba(255,255,255,0.06)',
-            flexShrink: 0,
-          }}>
-          {/* Reply preview */}
-          <AnimatePresence>
-            {replyTo && (
-              <motion.div
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: 8 }}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 10,
-                  background: 'rgba(99,102,241,0.08)',
-                  border: '1px solid rgba(99,102,241,0.2)',
-                  borderRadius: 10,
-                  padding: '8px 12px',
-                  marginBottom: 10,
-                }}>
-                <Reply size={14} color="#6366f1" />
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <span style={{ fontSize: 12, fontWeight: 600, color: '#6366f1' }}>
-                    Replying to {replyTo.senderName}
-                  </span>
-                  <p
-                    style={{
-                      margin: 0,
-                      fontSize: 12,
-                      color: '#64748b',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
-                    }}>
-                    {replyTo.content}
-                  </p>
-                </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                 <button
-                  onClick={() => setReplyTo(null)}
+                  type="button"
+                  title="Refresh messages"
+                  onClick={() => refetchMessages()}
                   style={{
                     background: 'transparent',
                     border: 'none',
                     cursor: 'pointer',
-                    color: '#64748b',
+                    color: '#94a3b8',
+                    padding: 8,
+                    borderRadius: 8,
+                    display: 'flex',
                   }}>
-                  <X size={14} />
+                  <RefreshCw size={16} className={isFetchingMessages ? 'animate-spin' : ''} />
                 </button>
-              </motion.div>
-            )}
-          </AnimatePresence>
+              </div>
+            </div>
 
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 10,
-              background: 'rgba(255,255,255,0.05)',
-              border: '1px solid rgba(255,255,255,0.1)',
-              borderRadius: 14,
-              padding: '4px 8px 4px 16px',
-            }}>
-            <input
-              ref={inputRef}
-              id="message-input"
-              value={messageInput}
-              onChange={(e) => setMessageInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
-                  e.preventDefault();
-                  handleSend();
-                }
-              }}
-              placeholder={activeChannel ? `Message #${activeChannel.name}` : 'Select a channel'}
-              disabled={!activeChannel}
-              style={{
-                flex: 1,
-                background: 'transparent',
-                border: 'none',
-                color: '#f1f5f9',
-                fontSize: 14,
-                outline: 'none',
-                padding: '8px 0',
-              }}
-            />
-            <button
-              id="msg-attach-btn"
-              title="Attach file"
-              style={{
-                background: 'transparent',
-                border: 'none',
-                cursor: 'pointer',
-                color: '#475569',
-                padding: '6px',
-                display: 'flex',
-              }}>
-              <Paperclip size={18} />
-            </button>
-            <button
-              id="msg-emoji-btn"
-              title="Emoji"
-              style={{
-                background: 'transparent',
-                border: 'none',
-                cursor: 'pointer',
-                color: '#475569',
-                padding: '6px',
-                display: 'flex',
-              }}>
-              <Smile size={18} />
-            </button>
-            <button
-              id="msg-send-btn"
-              onClick={handleSend}
-              disabled={!messageInput.trim()}
-              style={{
-                background: messageInput.trim() ? '#6366f1' : 'rgba(99,102,241,0.2)',
-                border: 'none',
-                borderRadius: 10,
-                cursor: messageInput.trim() ? 'pointer' : 'default',
-                color: '#fff',
-                padding: '8px 14px',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
-                fontWeight: 600,
-                fontSize: 13,
-                transition: 'all 0.15s',
-              }}>
-              <Send size={14} />
-            </button>
-          </div>
-          <div style={{ fontSize: 11, color: '#334155', marginTop: 6, textAlign: 'center' }}>
-            Enter to send · Shift+Enter for new line · @mention to notify someone
-          </div>
-        </div>
-      </div>
+            {/* Messages area */}
+            <div style={{ flex: 1, overflowY: 'auto', padding: '16px 0' }}>
+              {paginationState.hasMore && (
+                <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 12 }}>
+                  <button
+                    type="button"
+                    onClick={handleLoadOlder}
+                    disabled={isLoadingOlder}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      padding: '6px 14px',
+                      borderRadius: 999,
+                      background: 'rgba(99,102,241,0.12)',
+                      border: '1px solid rgba(99,102,241,0.25)',
+                      color: '#818cf8',
+                      fontSize: 12,
+                      fontWeight: 600,
+                      cursor: isLoadingOlder ? 'wait' : 'pointer',
+                    }}>
+                    <ArrowUpCircle size={14} />
+                    {isLoadingOlder ? 'Loading…' : 'Load older messages'}
+                  </button>
+                </div>
+              )}
 
-      {/* ── RIGHT MEMBERS PANEL ── */}
-      <AnimatePresence>
-        {showMembers && activeChannel && (
-          <motion.div
-            initial={{ width: 0, opacity: 0 }}
-            animate={{ width: 240, opacity: 1 }}
-            exit={{ width: 0, opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            style={{
-              background: '#0d1526',
-              borderLeft: '1px solid rgba(255,255,255,0.06)',
-              overflow: 'hidden',
-              flexShrink: 0,
-            }}>
-            <div style={{ width: 240, padding: 16 }}>
+              {isLoadingMessages ? (
+                <div
+                  style={{
+                    textAlign: 'center',
+                    padding: '60px 20px',
+                    color: '#64748b',
+                    fontSize: 13,
+                  }}>
+                  Loading messages…
+                </div>
+              ) : messages.length === 0 ? (
+                <div
+                  style={{
+                    textAlign: 'center',
+                    padding: '60px 20px',
+                    color: '#475569',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                  }}>
+                  <UserAvatar
+                    name={activeRecipient.username}
+                    avatar={activeRecipient.avatar}
+                    size={64}
+                  />
+                  <h4 style={{ margin: '16px 0 4px', color: '#94a3b8', fontWeight: 600 }}>
+                    {activeRecipient.username}
+                  </h4>
+                  <p style={{ fontSize: 13, margin: 0 }}>
+                    This is the beginning of your conversation. Say hello! 👋
+                  </p>
+                </div>
+              ) : (
+                groupedMessages.map(({ date, messages: msgs }) => (
+                  <div key={date}>
+                    {/* Date divider */}
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 12,
+                        padding: '12px 24px',
+                      }}>
+                      <div style={{ flex: 1, height: 1, background: 'rgba(255,255,255,0.06)' }} />
+                      <span
+                        style={{
+                          fontSize: 11,
+                          fontWeight: 600,
+                          color: '#475569',
+                          whiteSpace: 'nowrap',
+                          background: '#0a0f1e',
+                          padding: '2px 10px',
+                          borderRadius: 10,
+                        }}>
+                        {date}
+                      </span>
+                      <div style={{ flex: 1, height: 1, background: 'rgba(255,255,255,0.06)' }} />
+                    </div>
+
+                    {msgs.map((msg, idx) => {
+                      const prevMsg = idx > 0 ? msgs[idx - 1] : null;
+                      const showAvatar =
+                        !prevMsg ||
+                        prevMsg.senderId !== msg.senderId ||
+                        new Date(msg.createdAt).getTime() - new Date(prevMsg.createdAt).getTime() >
+                          5 * 60 * 1000;
+                      const isMine = msg.senderId === myId;
+
+                      if (editingMsgId === msg.id) {
+                        return (
+                          <div key={msg.id} style={{ padding: '4px 20px' }}>
+                            <div
+                              style={{
+                                background: 'rgba(99,102,241,0.08)',
+                                border: '1px solid rgba(99,102,241,0.25)',
+                                borderRadius: 12,
+                                padding: '10px 14px',
+                                maxWidth: '65%',
+                                marginLeft: isMine ? 'auto' : 50,
+                              }}>
+                              <input
+                                autoFocus
+                                value={editingContent}
+                                onChange={(e) => setEditingContent(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') handleEdit(msg.id);
+                                  if (e.key === 'Escape') setEditingMsgId(null);
+                                }}
+                                style={{
+                                  width: '100%',
+                                  background: 'transparent',
+                                  border: 'none',
+                                  color: '#f1f5f9',
+                                  fontSize: 14,
+                                  outline: 'none',
+                                }}
+                              />
+                              <div
+                                style={{
+                                  display: 'flex',
+                                  gap: 8,
+                                  marginTop: 8,
+                                  fontSize: 12,
+                                  color: '#64748b',
+                                }}>
+                                <span>Enter to save · Esc to cancel</span>
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingMsgId(null)}
+                                  style={{
+                                    background: 'transparent',
+                                    border: 'none',
+                                    cursor: 'pointer',
+                                    color: '#f87171',
+                                    fontSize: 12,
+                                  }}>
+                                  Cancel
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleEdit(msg.id)}
+                                  style={{
+                                    background: 'transparent',
+                                    border: 'none',
+                                    cursor: 'pointer',
+                                    color: '#6366f1',
+                                    fontSize: 12,
+                                    fontWeight: 600,
+                                  }}>
+                                  Save
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      }
+
+                      return (
+                        <MessageBubble
+                          key={msg.id}
+                          msg={msg}
+                          isMine={isMine}
+                          showAvatar={showAvatar}
+                          onReply={() => {
+                            setReplyTo(msg);
+                            inputRef.current?.focus();
+                          }}
+                          onEdit={() => {
+                            setEditingMsgId(msg.id);
+                            setEditingContent(msg.content);
+                          }}
+                          onDelete={() => handleDelete(msg.id)}
+                        />
+                      );
+                    })}
+                  </div>
+                ))
+              )}
+              <div ref={messagesEndRef} />
+            </div>
+
+            {/* Input area */}
+            <div
+              style={{
+                padding: '12px 20px 16px',
+                background: '#0d1526',
+                borderTop: '1px solid rgba(255,255,255,0.06)',
+                flexShrink: 0,
+                position: 'relative',
+              }}>
+              {/* Reply preview */}
+              <AnimatePresence>
+                {replyTo && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: 8 }}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 10,
+                      background: 'rgba(99,102,241,0.08)',
+                      border: '1px solid rgba(99,102,241,0.2)',
+                      borderRadius: 10,
+                      padding: '8px 12px',
+                      marginBottom: 10,
+                    }}>
+                    <Reply size={14} color="#6366f1" />
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <span style={{ fontSize: 12, fontWeight: 600, color: '#6366f1' }}>
+                        Replying to {replyTo.senderName}
+                      </span>
+                      <p
+                        style={{
+                          margin: 0,
+                          fontSize: 12,
+                          color: '#64748b',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}>
+                        {replyTo.content}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setReplyTo(null)}
+                      style={{
+                        background: 'transparent',
+                        border: 'none',
+                        cursor: 'pointer',
+                        color: '#64748b',
+                      }}>
+                      <X size={14} />
+                    </button>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              {/* Quick Emoji Picker */}
+              <AnimatePresence>
+                {showEmojiPicker && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: 6 }}
+                    style={{
+                      position: 'absolute',
+                      right: 76,
+                      bottom: 70,
+                      background: '#0f172a',
+                      border: '1px solid rgba(255,255,255,0.12)',
+                      borderRadius: 12,
+                      padding: 8,
+                      display: 'flex',
+                      gap: 4,
+                      zIndex: 20,
+                      boxShadow: '0 10px 30px rgba(0,0,0,0.45)',
+                    }}>
+                    {QUICK_EMOJIS.map((emoji) => (
+                      <button
+                        key={emoji}
+                        type="button"
+                        onClick={() => {
+                          setMessageInput((prev) => `${prev}${emoji}`);
+                          setShowEmojiPicker(false);
+                          inputRef.current?.focus();
+                        }}
+                        style={{
+                          background: 'transparent',
+                          border: 'none',
+                          cursor: 'pointer',
+                          fontSize: 18,
+                          padding: '3px 6px',
+                          borderRadius: 6,
+                        }}>
+                        {emoji}
+                      </button>
+                    ))}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                style={{ display: 'none' }}
+                onChange={handleImageUpload}
+              />
+
               <div
                 style={{
                   display: 'flex',
                   alignItems: 'center',
-                  justifyContent: 'space-between',
-                  marginBottom: 16,
+                  gap: 10,
+                  background: 'rgba(255,255,255,0.05)',
+                  border: '1px solid rgba(255,255,255,0.1)',
+                  borderRadius: 14,
+                  padding: '4px 8px 4px 16px',
                 }}>
-                <span style={{ fontWeight: 700, fontSize: 14, color: '#f1f5f9' }}>
-                  Members ({activeChannel.memberCount})
-                </span>
-                <button
-                  id="btn-add-member"
+                <input
+                  ref={inputRef}
+                  value={messageInput}
+                  onChange={(e) => setMessageInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault();
+                      handleSend();
+                    }
+                  }}
+                  placeholder={`Message ${activeRecipient.username}…`}
                   style={{
-                    background: 'rgba(99,102,241,0.15)',
-                    border: '1px solid rgba(99,102,241,0.3)',
-                    borderRadius: 6,
+                    flex: 1,
+                    background: 'transparent',
+                    border: 'none',
+                    color: '#f1f5f9',
+                    fontSize: 14,
+                    outline: 'none',
+                    padding: '8px 0',
+                  }}
+                />
+                <button
+                  type="button"
+                  title="Attach image"
+                  disabled={isUploadingImage}
+                  onClick={() => fileInputRef.current?.click()}
+                  style={{
+                    background: 'transparent',
+                    border: 'none',
+                    cursor: isUploadingImage ? 'wait' : 'pointer',
+                    color: isUploadingImage ? '#818cf8' : '#64748b',
+                    padding: '6px',
+                    display: 'flex',
+                  }}>
+                  <Paperclip size={18} />
+                </button>
+                <button
+                  type="button"
+                  title="Emoji"
+                  onClick={() => setShowEmojiPicker((prev) => !prev)}
+                  style={{
+                    background: 'transparent',
+                    border: 'none',
                     cursor: 'pointer',
-                    color: '#6366f1',
-                    padding: '4px 8px',
+                    color: showEmojiPicker ? '#818cf8' : '#64748b',
+                    padding: '6px',
+                    display: 'flex',
+                  }}>
+                  <Smile size={18} />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSend}
+                  disabled={!messageInput.trim()}
+                  style={{
+                    background: messageInput.trim() ? '#6366f1' : 'rgba(99,102,241,0.2)',
+                    border: 'none',
+                    borderRadius: 10,
+                    cursor: messageInput.trim() ? 'pointer' : 'default',
+                    color: '#fff',
+                    padding: '8px 14px',
                     display: 'flex',
                     alignItems: 'center',
+                    gap: 6,
+                    fontWeight: 600,
+                    fontSize: 13,
+                    transition: 'all 0.15s',
                   }}>
-                  <UserPlus size={14} />
+                  <Send size={14} />
                 </button>
               </div>
-              {/* Sample members */}
-              {['Aryan Sharma', 'Priya Mehta', 'Rahul Singh', 'Sneha Patel'].map((name, i) => (
-                <div
-                  key={i}
-                  style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 0' }}>
-                  <div style={{ position: 'relative' }}>
-                    <Avatar name={name} size={32} />
-                    <div
-                      style={{
-                        position: 'absolute',
-                        bottom: 0,
-                        right: 0,
-                        width: 9,
-                        height: 9,
-                        borderRadius: '50%',
-                        background: i < 2 ? '#22c55e' : '#64748b',
-                        border: '1.5px solid #0d1526',
-                      }}
-                    />
-                  </div>
-                  <div>
-                    <div style={{ fontSize: 13, fontWeight: 500, color: '#e2e8f0' }}>{name}</div>
-                    <div style={{ fontSize: 11, color: '#475569' }}>
-                      {i < 2 ? '🟢 Online' : '⚫ Offline'}
-                    </div>
-                  </div>
-                </div>
-              ))}
             </div>
-          </motion.div>
+          </>
         )}
-      </AnimatePresence>
+      </div>
 
-      {/* Create channel modal */}
+      {/* New DM modal */}
       <AnimatePresence>
-        {showCreateModal && (
-          <CreateChannelModal
-            onClose={() => setShowCreateModal(false)}
-            onCreated={handleChannelCreated}
+        {showNewDM && (
+          <NewDMModal
+            onClose={() => setShowNewDM(false)}
+            onSelect={handleSelectUser}
+            currentUserId={myId}
           />
         )}
       </AnimatePresence>

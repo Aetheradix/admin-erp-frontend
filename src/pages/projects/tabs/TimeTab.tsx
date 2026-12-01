@@ -110,8 +110,12 @@ export function TimeTab({ project, tasks }: TimeTabProps) {
   }, [backendEntries, localEntries, project.id, project.key]);
 
   const formatTimer = (totalSeconds: number) => {
-    const hrs = Math.floor(totalSeconds / 3600).toString().padStart(2, '0');
-    const mins = Math.floor((totalSeconds % 3600) / 60).toString().padStart(2, '0');
+    const hrs = Math.floor(totalSeconds / 3600)
+      .toString()
+      .padStart(2, '0');
+    const mins = Math.floor((totalSeconds % 3600) / 60)
+      .toString()
+      .padStart(2, '0');
     const secs = (totalSeconds % 60).toString().padStart(2, '0');
     return `${hrs}:${mins}:${secs}`;
   };
@@ -236,7 +240,9 @@ export function TimeTab({ project, tasks }: TimeTabProps) {
       await submitTimesheetApi({ week_start_date: start, week_end_date: end }).unwrap();
       message.success(`Weekly timesheet (${start} to ${end}) submitted for approval!`);
     } catch (err: unknown) {
-      message.error((err as { data?: { message?: string } })?.data?.message || 'Failed to submit timesheet');
+      message.error(
+        (err as { data?: { message?: string } })?.data?.message || 'Failed to submit timesheet'
+      );
     }
   };
 
@@ -270,7 +276,9 @@ export function TimeTab({ project, tasks }: TimeTabProps) {
       dataIndex: 'billable',
       key: 'billable',
       width: 90,
-      render: (b: boolean) => <Tag color={b ? 'cyan' : 'default'}>{b ? 'Billable' : 'Internal'}</Tag>,
+      render: (b: boolean) => (
+        <Tag color={b ? 'cyan' : 'default'}>{b ? 'Billable' : 'Internal'}</Tag>
+      ),
     },
     { title: 'Notes', dataIndex: 'note', key: 'note' },
     {
@@ -297,17 +305,29 @@ export function TimeTab({ project, tasks }: TimeTabProps) {
               onChange={setSelectedTaskId}
               className="w-64"
               allowClear
-              options={tasks.map((t) => ({ value: t.id, label: `${project.key}-${t.keyNumber} ${t.title}` }))}
+              options={tasks.map((t) => ({
+                value: t.id,
+                label: `${project.key}-${t.keyNumber} ${t.title}`,
+              }))}
             />
             <span className="font-mono text-xl font-black text-primary px-3 py-1 rounded-xl bg-primary/10">
               {formatTimer(elapsedSeconds)}
             </span>
             {!isTimerRunning ? (
-              <Button type="primary" icon={<Play size={14} />} onClick={handleStartTimer} className="rounded-xl font-bold">
+              <Button
+                type="primary"
+                icon={<Play size={14} />}
+                onClick={handleStartTimer}
+                className="rounded-xl font-bold">
                 Start Timer
               </Button>
             ) : (
-              <Button danger type="primary" icon={<Square size={14} />} onClick={handleStopTimer} className="rounded-xl font-bold">
+              <Button
+                danger
+                type="primary"
+                icon={<Square size={14} />}
+                onClick={handleStopTimer}
+                className="rounded-xl font-bold">
                 Stop & Log
               </Button>
             )}
@@ -343,7 +363,13 @@ export function TimeTab({ project, tasks }: TimeTabProps) {
           </div>
         }
         className="rounded-2xl border-border-subtle bg-card shadow-xs">
-        <Table dataSource={entries} columns={columns} rowKey="id" pagination={{ pageSize: 10 }} size="middle" />
+        <Table
+          dataSource={entries}
+          columns={columns}
+          rowKey="id"
+          pagination={{ pageSize: 10 }}
+          size="middle"
+        />
       </Card>
 
       {/* Manual Time Log Modal */}
@@ -367,7 +393,10 @@ export function TimeTab({ project, tasks }: TimeTabProps) {
             <Select
               allowClear
               placeholder="Select task"
-              options={tasks.map((t) => ({ value: t.id, label: `${project.key}-${t.keyNumber} ${t.title}` }))}
+              options={tasks.map((t) => ({
+                value: t.id,
+                label: `${project.key}-${t.keyNumber} ${t.title}`,
+              }))}
             />
           </Form.Item>
           <Form.Item name="hours" label="Hours" rules={[{ required: true }]}>
@@ -384,7 +413,11 @@ export function TimeTab({ project, tasks }: TimeTabProps) {
           </Form.Item>
           <div className="flex justify-end gap-2 pt-3 border-t border-border-subtle">
             <Button onClick={() => setShowLogModal(false)}>Cancel</Button>
-            <Button type="primary" htmlType="submit" loading={isSubmittingLog} className="font-bold">
+            <Button
+              type="primary"
+              htmlType="submit"
+              loading={isSubmittingLog}
+              className="font-bold">
               Save Entry
             </Button>
           </div>

@@ -41,7 +41,8 @@ export function SprintsTab({ project, sprints, tasks = [], onSprintsUpdated }: S
     endDate?: string;
   }) => {
     const startDate = values.startDate || new Date().toISOString().split('T')[0];
-    const endDate = values.endDate || new Date(Date.now() + 14 * 86400000).toISOString().split('T')[0];
+    const endDate =
+      values.endDate || new Date(Date.now() + 14 * 86400000).toISOString().split('T')[0];
 
     try {
       await createSprintApi({
@@ -75,7 +76,9 @@ export function SprintsTab({ project, sprints, tasks = [], onSprintsUpdated }: S
       message.success(`Sprint "${sprint.name}" is now Active!`);
       onSprintsUpdated();
     } catch (err: unknown) {
-      message.error((err as { data?: { message?: string } })?.data?.message || 'Failed to start sprint');
+      message.error(
+        (err as { data?: { message?: string } })?.data?.message || 'Failed to start sprint'
+      );
     }
   };
 
@@ -91,7 +94,9 @@ export function SprintsTab({ project, sprints, tasks = [], onSprintsUpdated }: S
       setMoveToSprintId(null);
       onSprintsUpdated();
     } catch (err: unknown) {
-      message.error((err as { data?: { message?: string } })?.data?.message || 'Failed to complete sprint');
+      message.error(
+        (err as { data?: { message?: string } })?.data?.message || 'Failed to complete sprint'
+      );
     }
   };
 
@@ -109,73 +114,85 @@ export function SprintsTab({ project, sprints, tasks = [], onSprintsUpdated }: S
     const sprintTasks = tasks.filter((t) => t.sprintId === sprint.id);
     const total = sprintTasks.length;
     const done = sprintTasks.filter((t) => t.status === 'Done' || t.status === 'Completed').length;
-    const committedPts = sprintTasks.reduce((s, t) => s + (t.estimatePoints || 1), 0) || sprint.committedPoints || 0;
+    const committedPts =
+      sprintTasks.reduce((s, t) => s + (t.estimatePoints || 1), 0) || sprint.committedPoints || 0;
     const completedPts =
       sprintTasks
         .filter((t) => t.status === 'Done' || t.status === 'Completed')
-        .reduce((s, t) => s + (t.estimatePoints || 1), 0) || sprint.completedPoints || 0;
+        .reduce((s, t) => s + (t.estimatePoints || 1), 0) ||
+      sprint.completedPoints ||
+      0;
     return { sprintTasks, total, done, committedPts, completedPts };
   };
 
   return (
     <div className="space-y-6">
       {/* Active Sprint Banner */}
-      {activeSprint && (() => {
-        const stats = getSprintTaskStats(activeSprint);
-        const pct = stats.committedPts > 0 ? Math.round((stats.completedPts / stats.committedPts) * 100) : 0;
-        return (
-          <Card
-            className="rounded-2xl border-primary/30 bg-primary/5 shadow-xs"
-            styles={{ body: { padding: '24px' } }}>
-            <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-              <div>
-                <div className="flex items-center gap-2 text-xs font-bold text-primary uppercase tracking-wider mb-1">
-                  <Sparkles size={14} /> Active Sprint
-                </div>
-                <h3 className="text-lg font-black text-foreground">{activeSprint.name}</h3>
-                <p className="text-xs text-muted mt-0.5">
-                  {activeSprint.goal || 'No sprint goal specified'}
-                </p>
-                <div className="flex items-center gap-4 text-xs font-semibold text-muted mt-3">
-                  <span className="flex items-center gap-1">
-                    <Calendar size={13} /> {activeSprint.startDate || '—'} to {activeSprint.endDate || '—'}
-                  </span>
-                  <span>•</span>
-                  <span>
-                    Capacity: {activeSprint.capacity ?? 0} {project.estimationUnit}
-                  </span>
-                  <span>•</span>
-                  <span>
-                    Tasks: {stats.done}/{stats.total} Done
-                  </span>
-                </div>
-              </div>
-
-              <div className="w-full md:w-64 text-right space-y-2">
+      {activeSprint &&
+        (() => {
+          const stats = getSprintTaskStats(activeSprint);
+          const pct =
+            stats.committedPts > 0
+              ? Math.round((stats.completedPts / stats.committedPts) * 100)
+              : 0;
+          return (
+            <Card
+              className="rounded-2xl border-primary/30 bg-primary/5 shadow-xs"
+              styles={{ body: { padding: '24px' } }}>
+              <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
                 <div>
-                  <span className="text-2xl font-black text-foreground">{stats.completedPts}</span>
-                  <span className="text-xs text-muted"> / {stats.committedPts} pts</span>
+                  <div className="flex items-center gap-2 text-xs font-bold text-primary uppercase tracking-wider mb-1">
+                    <Sparkles size={14} /> Active Sprint
+                  </div>
+                  <h3 className="text-lg font-black text-foreground">{activeSprint.name}</h3>
+                  <p className="text-xs text-muted mt-0.5">
+                    {activeSprint.goal || 'No sprint goal specified'}
+                  </p>
+                  <div className="flex items-center gap-4 text-xs font-semibold text-muted mt-3">
+                    <span className="flex items-center gap-1">
+                      <Calendar size={13} /> {activeSprint.startDate || '—'} to{' '}
+                      {activeSprint.endDate || '—'}
+                    </span>
+                    <span>•</span>
+                    <span>
+                      Capacity: {activeSprint.capacity ?? 0} {project.estimationUnit}
+                    </span>
+                    <span>•</span>
+                    <span>
+                      Tasks: {stats.done}/{stats.total} Done
+                    </span>
+                  </div>
                 </div>
-                <Progress percent={pct} strokeColor="#06b6d4" size="small" />
-                <Button
-                  size="small"
-                  type="primary"
-                  icon={<CheckCircle2 size={13} />}
-                  onClick={() => setCompleteModalSprint(activeSprint)}
-                  className="rounded-lg font-bold text-xs">
-                  Complete Sprint
-                </Button>
+
+                <div className="w-full md:w-64 text-right space-y-2">
+                  <div>
+                    <span className="text-2xl font-black text-foreground">
+                      {stats.completedPts}
+                    </span>
+                    <span className="text-xs text-muted"> / {stats.committedPts} pts</span>
+                  </div>
+                  <Progress percent={pct} strokeColor="#06b6d4" size="small" />
+                  <Button
+                    size="small"
+                    type="primary"
+                    icon={<CheckCircle2 size={13} />}
+                    onClick={() => setCompleteModalSprint(activeSprint)}
+                    className="rounded-lg font-bold text-xs">
+                    Complete Sprint
+                  </Button>
+                </div>
               </div>
-            </div>
-          </Card>
-        );
-      })()}
+            </Card>
+          );
+        })()}
 
       {/* Sprint Backlog Header & Create Button */}
       <div className="flex items-center justify-between">
         <div>
           <h3 className="text-base font-black text-foreground">Project Sprints</h3>
-          <p className="text-xs text-muted">Plan iterations, commit backlog tasks, and track historical sprints.</p>
+          <p className="text-xs text-muted">
+            Plan iterations, commit backlog tasks, and track historical sprints.
+          </p>
         </div>
 
         <Button
@@ -228,10 +245,16 @@ export function SprintsTab({ project, sprints, tasks = [], onSprintsUpdated }: S
 
                   <div className="flex items-center justify-between text-xs text-muted pt-3 border-t border-border-subtle">
                     <span>
-                      Capacity: <strong>{s.capacity ?? 0} {project.estimationUnit}</strong>
+                      Capacity:{' '}
+                      <strong>
+                        {s.capacity ?? 0} {project.estimationUnit}
+                      </strong>
                     </span>
                     <span>
-                      Tasks: <strong>{stats.done}/{stats.total}</strong>
+                      Tasks:{' '}
+                      <strong>
+                        {stats.done}/{stats.total}
+                      </strong>
                     </span>
                   </div>
 
@@ -265,7 +288,9 @@ export function SprintsTab({ project, sprints, tasks = [], onSprintsUpdated }: S
           className="rounded-2xl border-border-subtle bg-card shadow-xs"
           styles={{ body: { padding: '16px' } }}>
           {backlogTasks.length === 0 ? (
-            <p className="text-xs text-muted text-center py-4">All tasks are assigned to sprints.</p>
+            <p className="text-xs text-muted text-center py-4">
+              All tasks are assigned to sprints.
+            </p>
           ) : (
             <div className="divide-y divide-border-subtle">
               {backlogTasks.map((t) => (
@@ -316,7 +341,11 @@ export function SprintsTab({ project, sprints, tasks = [], onSprintsUpdated }: S
           </Form.Item>
 
           <Form.Item name="goal" label="Sprint Goal">
-            <TextArea rows={2} placeholder="What does this sprint deliver?" className="rounded-xl" />
+            <TextArea
+              rows={2}
+              placeholder="What does this sprint deliver?"
+              className="rounded-xl"
+            />
           </Form.Item>
 
           <Row gutter={12}>
@@ -356,7 +385,8 @@ export function SprintsTab({ project, sprints, tasks = [], onSprintsUpdated }: S
         onOk={handleCompleteSprint}
         okText="Complete Sprint">
         <p className="text-xs text-muted mb-3">
-          Incomplete tasks will be preserved and carried over. Choose destination for incomplete tasks:
+          Incomplete tasks will be preserved and carried over. Choose destination for incomplete
+          tasks:
         </p>
         <Select
           className="w-full"

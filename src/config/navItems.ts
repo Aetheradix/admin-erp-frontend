@@ -6,6 +6,7 @@ import {
   CreditCard,
   Gift,
   LayoutDashboard,
+  MessageSquare,
   Package,
   Settings,
   Share2,
@@ -63,6 +64,14 @@ export const navItems: NavItem[] = [
     category: 'OVERVIEW',
     description: 'Personal, bank & identity verification',
     roles: ['SuperAdmin', 'Admin', 'HrAdmin', 'Employee'],
+  },
+  {
+    label: 'Messages',
+    path: '/channels',
+    icon: MessageSquare,
+    category: 'OVERVIEW',
+    description: 'One-to-one direct messaging',
+    roles: ['SuperAdmin', 'Admin', 'HrAdmin', 'FinanceAdmin', 'Employee', 'Inventory operator'],
   },
 
   // ─────────────────────────────────────────────

@@ -8,7 +8,19 @@ import {
   useDeleteProjectDocumentMutation,
   useGetDocumentTemplatesQuery,
 } from '@/store/api/projectApiSlice';
-import { Card, Progress, Button, Tag, Modal, Input, Select, Form, Space, message, Popconfirm } from 'antd';
+import {
+  Card,
+  Progress,
+  Button,
+  Tag,
+  Modal,
+  Input,
+  Select,
+  Form,
+  Space,
+  message,
+  Popconfirm,
+} from 'antd';
 
 const { TextArea } = Input;
 
@@ -112,7 +124,9 @@ export function DocumentsTab({ project, documents, onDocumentsUpdated }: Documen
       setShowAddModal(false);
       onDocumentsUpdated();
     } catch (err: unknown) {
-      message.error((err as { data?: { message?: string } })?.data?.message || 'Failed to add document');
+      message.error(
+        (err as { data?: { message?: string } })?.data?.message || 'Failed to add document'
+      );
     }
   };
 
@@ -170,7 +184,10 @@ export function DocumentsTab({ project, documents, onDocumentsUpdated }: Documen
                 className="w-52"
                 value={null}
                 onChange={(val) => val && handleAddFromTemplate(Number(val))}
-                options={templates.map((t) => ({ value: t.id, label: `${t.name} (${t.phase || 'planning'})` }))}
+                options={templates.map((t) => ({
+                  value: t.id,
+                  label: `${t.name} (${t.phase || 'planning'})`,
+                }))}
               />
             )}
             <Button
@@ -201,7 +218,11 @@ export function DocumentsTab({ project, documents, onDocumentsUpdated }: Documen
           return (
             <Card
               key={phase.id}
-              title={<span className="text-xs font-black uppercase tracking-wider text-muted">{phase.label}</span>}
+              title={
+                <span className="text-xs font-black uppercase tracking-wider text-muted">
+                  {phase.label}
+                </span>
+              }
               className="rounded-2xl border-border-subtle bg-card shadow-xs"
               styles={{ body: { padding: '12px 20px' } }}>
               <div className="divide-y divide-border-subtle">
@@ -273,8 +294,15 @@ export function DocumentsTab({ project, documents, onDocumentsUpdated }: Documen
                           Not Needed
                         </Button>
                       )}
-                      <Popconfirm title="Remove document?" onConfirm={() => handleDeleteDoc(doc.id)}>
-                        <Button size="small" danger icon={<Trash2 size={12} />} className="rounded-lg" />
+                      <Popconfirm
+                        title="Remove document?"
+                        onConfirm={() => handleDeleteDoc(doc.id)}>
+                        <Button
+                          size="small"
+                          danger
+                          icon={<Trash2 size={12} />}
+                          className="rounded-lg"
+                        />
                       </Popconfirm>
                     </Space>
                   </div>

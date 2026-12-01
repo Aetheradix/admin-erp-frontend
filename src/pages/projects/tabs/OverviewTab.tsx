@@ -103,7 +103,7 @@ export function OverviewTab({
                 const pct =
                   msTasks.length > 0
                     ? Math.round((doneMsTasks / msTasks.length) * 100)
-                    : ms.progress ?? 0;
+                    : (ms.progress ?? 0);
 
                 const statusLabel =
                   ms.status === 'completed'
@@ -192,7 +192,9 @@ export function OverviewTab({
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <Tag
-                      color={t.priority === 'High' ? 'red' : t.priority === 'Medium' ? 'gold' : 'default'}
+                      color={
+                        t.priority === 'High' ? 'red' : t.priority === 'Medium' ? 'gold' : 'default'
+                      }
                       className="text-[10px] font-bold m-0">
                       {t.priority}
                     </Tag>
@@ -361,9 +363,7 @@ export function OverviewTab({
                       </Avatar>
                       <div className="min-w-0">
                         <span className="font-bold text-foreground">{actor}</span>{' '}
-                        <span className="text-muted">
-                          {act.action.replace(/_/g, ' ')}
-                        </span>
+                        <span className="text-muted">{act.action.replace(/_/g, ' ')}</span>
                       </div>
                     </div>
                     <span className="text-[10px] text-muted shrink-0">

@@ -517,7 +517,10 @@ export const projectApiSlice = apiSlice.injectEndpoints({
       transformResponse: (res: unknown) =>
         ((res as { data?: BackendMilestone })?.data ?? res) as BackendMilestone,
     }),
-    updateMilestone: builder.mutation<BackendMilestone, { id: number; data: Partial<BackendMilestone> }>({
+    updateMilestone: builder.mutation<
+      BackendMilestone,
+      { id: number; data: Partial<BackendMilestone> }
+    >({
       query: ({ id, data }) => ({ url: `/milestones/${id}`, method: 'PUT', body: data }),
       invalidatesTags: ['Projects'],
     }),
@@ -526,7 +529,11 @@ export const projectApiSlice = apiSlice.injectEndpoints({
       invalidatesTags: ['Projects'],
     }),
     signoffMilestone: builder.mutation<BackendMilestone, { id: number; approval_status?: string }>({
-      query: ({ id, approval_status }) => ({ url: `/milestones/${id}/signoff`, method: 'POST', body: { approval_status } }),
+      query: ({ id, approval_status }) => ({
+        url: `/milestones/${id}/signoff`,
+        method: 'POST',
+        body: { approval_status },
+      }),
       invalidatesTags: ['Projects'],
     }),
 
@@ -565,7 +572,10 @@ export const projectApiSlice = apiSlice.injectEndpoints({
       query: (id) => ({ url: `/sprints/${id}/start`, method: 'POST' }),
       invalidatesTags: ['Projects', 'Tasks'],
     }),
-    completeSprint: builder.mutation<BackendSprint, { id: number; move_to_sprint_id?: number | null }>({
+    completeSprint: builder.mutation<
+      BackendSprint,
+      { id: number; move_to_sprint_id?: number | null }
+    >({
       query: ({ id, move_to_sprint_id }) => ({
         url: `/sprints/${id}/complete`,
         method: 'POST',
@@ -586,14 +596,19 @@ export const projectApiSlice = apiSlice.injectEndpoints({
     getTimeSetting: builder.query<{ enabled: boolean }, void>({
       query: () => '/time/settings',
       transformResponse: (res: unknown) =>
-        ((res as { data?: { enabled: boolean } })?.data ?? { enabled: true }) as { enabled: boolean },
+        ((res as { data?: { enabled: boolean } })?.data ?? { enabled: true }) as {
+          enabled: boolean;
+        },
       providesTags: ['Projects'],
     }),
     updateTimeSetting: builder.mutation<{ enabled: boolean }, { enabled: boolean }>({
       query: (body) => ({ url: '/time/settings', method: 'PUT', body }),
       invalidatesTags: ['Projects'],
     }),
-    getTimeEntries: builder.query<BackendTimeEntry[], { project_id?: number; user_id?: number; task_id?: number } | void>({
+    getTimeEntries: builder.query<
+      BackendTimeEntry[],
+      { project_id?: number; user_id?: number; task_id?: number } | void
+    >({
       query: (filters) => {
         const params = new URLSearchParams();
         if (filters && typeof filters === 'object') {
@@ -612,7 +627,10 @@ export const projectApiSlice = apiSlice.injectEndpoints({
       query: (data) => ({ url: '/time/entries', method: 'POST', body: data }),
       invalidatesTags: ['Projects'],
     }),
-    updateTimeEntry: builder.mutation<BackendTimeEntry, { id: number; data: Partial<BackendTimeEntry> }>({
+    updateTimeEntry: builder.mutation<
+      BackendTimeEntry,
+      { id: number; data: Partial<BackendTimeEntry> }
+    >({
       query: ({ id, data }) => ({ url: `/time/entries/${id}`, method: 'PUT', body: data }),
       invalidatesTags: ['Projects'],
     }),
@@ -638,7 +656,10 @@ export const projectApiSlice = apiSlice.injectEndpoints({
         ((res as { data?: BackendTimesheet[] })?.data ?? res ?? []) as BackendTimesheet[],
       providesTags: ['Projects'],
     }),
-    submitTimesheet: builder.mutation<BackendTimesheet, { week_start_date: string; week_end_date: string }>({
+    submitTimesheet: builder.mutation<
+      BackendTimesheet,
+      { week_start_date: string; week_end_date: string }
+    >({
       query: (body) => ({ url: '/time/timesheets/submit', method: 'POST', body }),
       invalidatesTags: ['Projects'],
     }),
@@ -663,14 +684,22 @@ export const projectApiSlice = apiSlice.injectEndpoints({
     getProjectDocuments: builder.query<BackendProjectDocument[], number>({
       query: (projectId) => `/project-documents?project_id=${projectId}`,
       transformResponse: (res: unknown) =>
-        ((res as { data?: BackendProjectDocument[] })?.data ?? res ?? []) as BackendProjectDocument[],
+        ((res as { data?: BackendProjectDocument[] })?.data ??
+          res ??
+          []) as BackendProjectDocument[],
       providesTags: ['Projects'],
     }),
-    createProjectDocument: builder.mutation<BackendProjectDocument, Partial<BackendProjectDocument>>({
+    createProjectDocument: builder.mutation<
+      BackendProjectDocument,
+      Partial<BackendProjectDocument>
+    >({
       query: (data) => ({ url: '/project-documents', method: 'POST', body: data }),
       invalidatesTags: ['Projects'],
     }),
-    updateProjectDocument: builder.mutation<BackendProjectDocument, { id: number; data: Partial<BackendProjectDocument> }>({
+    updateProjectDocument: builder.mutation<
+      BackendProjectDocument,
+      { id: number; data: Partial<BackendProjectDocument> }
+    >({
       query: ({ id, data }) => ({ url: `/project-documents/${id}`, method: 'PUT', body: data }),
       invalidatesTags: ['Projects'],
     }),
@@ -681,10 +710,15 @@ export const projectApiSlice = apiSlice.injectEndpoints({
     getDocumentTemplates: builder.query<BackendDocumentTemplate[], void>({
       query: () => '/project-documents/templates',
       transformResponse: (res: unknown) =>
-        ((res as { data?: BackendDocumentTemplate[] })?.data ?? res ?? []) as BackendDocumentTemplate[],
+        ((res as { data?: BackendDocumentTemplate[] })?.data ??
+          res ??
+          []) as BackendDocumentTemplate[],
       providesTags: ['Projects'],
     }),
-    createDocumentTemplate: builder.mutation<BackendDocumentTemplate, Partial<BackendDocumentTemplate>>({
+    createDocumentTemplate: builder.mutation<
+      BackendDocumentTemplate,
+      Partial<BackendDocumentTemplate>
+    >({
       query: (data) => ({ url: '/project-documents/templates', method: 'POST', body: data }),
       invalidatesTags: ['Projects'],
     }),

@@ -304,13 +304,23 @@ export function NavItem({ item, isOpen, onOpenAccessControl }: NavItemProps) {
                   initial="closed"
                   animate="open"
                   exit="closed"
-                  className={`relative z-10 text-sm font-medium whitespace-nowrap overflow-hidden ${
+                  className={`relative z-10 text-sm font-medium whitespace-nowrap overflow-hidden flex-1 text-left ${
                     isActive ? 'text-white' : 'text-white/60 group-hover:text-white'
                   }`}>
                   {getTranslatedLabel(item.label, t)}
                 </motion.span>
               )}
             </AnimatePresence>
+
+            {item.badge !== undefined && item.badge > 0 && isOpen && (
+              <span className="relative z-10 rounded-full bg-primary px-2 py-0.5 text-[11px] font-bold text-white leading-none">
+                {item.badge > 99 ? '99+' : item.badge}
+              </span>
+            )}
+
+            {item.badge !== undefined && item.badge > 0 && !isOpen && (
+              <span className="absolute top-2 right-2 w-2.5 h-2.5 rounded-full bg-primary ring-2 ring-[#0d0d0d] z-20" />
+            )}
           </>
         )}
       </NavLink>

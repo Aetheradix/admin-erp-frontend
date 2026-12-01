@@ -87,7 +87,7 @@ export const AntdProvider = ({ children }: { children: ReactNode }) => {
 
   return (
     <ConfigProvider theme={dynamicTheme}>
-      <App>{children}</App>
+      <App notification={{ stack: false }}>{children}</App>
     </ConfigProvider>
   );
 };

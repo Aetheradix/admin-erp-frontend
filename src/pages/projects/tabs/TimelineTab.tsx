@@ -1,9 +1,23 @@
 import { useState, useMemo } from 'react';
 import type { Project, Milestone, ProjectTask, Dependency } from '@/types/project';
 import { Zap, Link2, Trash2 } from 'lucide-react';
-import { Card, Radio, Checkbox, Space, Button, Modal, Form, Select, Input, Tag, message } from 'antd';
-import { useCreateDependencyMutation, useDeleteDependencyMutation } from '@/store/api/projectApiSlice';
-import { IssueTypeBadge } from '@/components/projects/IssueTypeBadge';
+import {
+  Card,
+  Radio,
+  Checkbox,
+  Space,
+  Button,
+  Modal,
+  Form,
+  Select,
+  Input,
+  Tag,
+  message,
+} from 'antd';
+import {
+  useCreateDependencyMutation,
+  useDeleteDependencyMutation,
+} from '@/store/api/projectApiSlice';
 
 interface TimelineTabProps {
   project: Project;
@@ -13,7 +27,13 @@ interface TimelineTabProps {
   onUpdated?: () => void;
 }
 
-export function TimelineTab({ project, milestones, tasks, dependencies, onUpdated }: TimelineTabProps) {
+export function TimelineTab({
+  project,
+  milestones,
+  tasks,
+  dependencies,
+  onUpdated,
+}: TimelineTabProps) {
   const [zoom, setZoom] = useState<'day' | 'week' | 'month'>('week');
   const [showCriticalPath, setShowCriticalPath] = useState(true);
   const [showDepModal, setShowDepModal] = useState(false);
@@ -245,7 +265,11 @@ export function TimelineTab({ project, milestones, tasks, dependencies, onUpdate
       {/* Active Dependencies List */}
       {dependencies.length > 0 && (
         <Card
-          title={<span className="text-xs font-black uppercase tracking-wider text-muted">Task Dependencies ({dependencies.length})</span>}
+          title={
+            <span className="text-xs font-black uppercase tracking-wider text-muted">
+              Task Dependencies ({dependencies.length})
+            </span>
+          }
           className="rounded-2xl border-border-subtle bg-card shadow-xs"
           styles={{ body: { padding: '12px 16px' } }}>
           <div className="flex flex-wrap gap-2">
@@ -269,7 +293,10 @@ export function TimelineTab({ project, milestones, tasks, dependencies, onUpdate
                   closeIcon={<Trash2 size={11} className="inline ml-1 text-red-500" />}
                   className="px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1">
                   <span>{pred?.title || `#${d.predecessorId}`}</span>
-                  <span className="text-primary font-mono">→ ({d.depType}{d.lagDays ? ` ${d.lagDays > 0 ? `+${d.lagDays}d` : `${d.lagDays}d`}` : ''}) →</span>
+                  <span className="text-primary font-mono">
+                    → ({d.depType}
+                    {d.lagDays ? ` ${d.lagDays > 0 ? `+${d.lagDays}d` : `${d.lagDays}d`}` : ''}) →
+                  </span>
                   <span>{succ?.title || `#${d.successorId}`}</span>
                 </Tag>
               );
@@ -308,21 +335,30 @@ export function TimelineTab({ project, milestones, tasks, dependencies, onUpdate
               setShowDepModal(false);
               onUpdated?.();
             } catch (err: unknown) {
-              message.error((err as { data?: { message?: string } })?.data?.message || 'Failed to add dependency');
+              message.error(
+                (err as { data?: { message?: string } })?.data?.message ||
+                  'Failed to add dependency'
+              );
             }
           }}>
           <Form.Item name="predecessor_id" label="Predecessor Task" rules={[{ required: true }]}>
             <Select
               showSearch
               placeholder="Select task that comes first"
-              options={tasks.map((t) => ({ value: t.id, label: `${project.key}-${t.keyNumber} ${t.title}` }))}
+              options={tasks.map((t) => ({
+                value: t.id,
+                label: `${project.key}-${t.keyNumber} ${t.title}`,
+              }))}
             />
           </Form.Item>
           <Form.Item name="successor_id" label="Successor Task" rules={[{ required: true }]}>
             <Select
               showSearch
               placeholder="Select dependent task"
-              options={tasks.map((t) => ({ value: t.id, label: `${project.key}-${t.keyNumber} ${t.title}` }))}
+              options={tasks.map((t) => ({
+                value: t.id,
+                label: `${project.key}-${t.keyNumber} ${t.title}`,
+              }))}
             />
           </Form.Item>
           <Space className="w-full" size="middle">

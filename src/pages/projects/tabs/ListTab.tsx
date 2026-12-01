@@ -2,8 +2,16 @@ import { useState, useMemo } from 'react';
 import type { Project, Milestone, ProjectTask } from '@/types/project';
 import type { ProjectPhase } from '@/types/phase';
 import type { TaskStatus } from '@/types/taskStatus';
-import { Target, ShieldCheck, Layers, Sparkles, Plus, AlertTriangle, CornerDownRight, GitBranch, Search, Users, Lock } from 'lucide-react';
-import { Table, Card, Radio, Select, Tag, Space, Button, Modal, Input, message, Progress, Tooltip } from 'antd';
+import {
+  Target,
+  ShieldCheck,
+  Layers,
+  Sparkles,
+  Plus,
+  AlertTriangle,
+  CornerDownRight,
+} from 'lucide-react';
+import { Table, Card, Radio, Select, Tag, Space, Button, Modal, Input, message } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { projectService } from '@/services/projectService';
 import { SmartTaskCreateModal } from '../modals/SmartTaskCreateModal';
@@ -34,9 +42,10 @@ export function ListTab({
     [tasks, selectedTaskId]
   );
   const [showSmartCreate, setShowSmartCreate] = useState(false);
-  const [editingTask, setEditingTask] = useState<ProjectTask | null>(null);
-  const [createChildContext, setCreateChildContext] = useState<{ parentId?: number; defaultType?: string }>({});
-  const [blockingTarget, setBlockingTarget] = useState<{ task: ProjectTask; status: string } | null>(null);
+  const [blockingTarget, setBlockingTarget] = useState<{
+    task: ProjectTask;
+    status: string;
+  } | null>(null);
   const [blockedReasonInput, setBlockedReasonInput] = useState('');
   const [searchText, setSearchText] = useState('');
   const [typeFilter, setTypeFilter] = useState<string>('all');

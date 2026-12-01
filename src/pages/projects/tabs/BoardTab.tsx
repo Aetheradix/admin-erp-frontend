@@ -31,13 +31,11 @@ export function BoardTab({
   const [filterPhase, setFilterPhase] = useState<string>('all');
   const [showStatusSettings, setShowStatusSettings] = useState(false);
   const [showSmartCreate, setShowSmartCreate] = useState(false);
-  const [editingTask, setEditingTask] = useState<ProjectTask | null>(null);
-  const [selectedTaskId, setSelectedTaskId] = useState<number | null>(null);
-  const selectedTask = useMemo(
-    () => (selectedTaskId != null ? tasks.find((t) => t.id === selectedTaskId) ?? null : null),
-    [tasks, selectedTaskId]
-  );
-  const [blockingTarget, setBlockingTarget] = useState<{ task: ProjectTask; status: string } | null>(null);
+  const [selectedTask, setSelectedTask] = useState<ProjectTask | null>(null);
+  const [blockingTarget, setBlockingTarget] = useState<{
+    task: ProjectTask;
+    status: string;
+  } | null>(null);
   const [blockedReasonInput, setBlockedReasonInput] = useState('');
   const [draggedTaskId, setDraggedTaskId] = useState<number | null>(null);
   const [dragOverCol, setDragOverCol] = useState<string | null>(null);

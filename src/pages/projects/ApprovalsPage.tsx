@@ -24,7 +24,9 @@ import {
 } from '@/store/api/projectApiSlice';
 
 export function ApprovalsPage() {
-  const [statusTab, setStatusTab] = useState<'submitted' | 'approved' | 'rejected' | 'all'>('submitted');
+  const [statusTab, setStatusTab] = useState<'submitted' | 'approved' | 'rejected' | 'all'>(
+    'submitted'
+  );
   const [rejectModalItem, setRejectModalItem] = useState<BackendTimesheet | null>(null);
   const [rejectReason, setRejectReason] = useState('');
 
@@ -103,13 +105,17 @@ export function ApprovalsPage() {
       title: 'Total Hours',
       dataIndex: 'total_hours',
       key: 'total_hours',
-      render: (h: number) => <span className="font-bold text-xs">{Number(h || 0).toFixed(2)} hrs</span>,
+      render: (h: number) => (
+        <span className="font-bold text-xs">{Number(h || 0).toFixed(2)} hrs</span>
+      ),
     },
     {
       title: 'Billable',
       dataIndex: 'billable_hours',
       key: 'billable_hours',
-      render: (h: number) => <span className="text-xs text-muted">{Number(h || 0).toFixed(2)} hrs</span>,
+      render: (h: number) => (
+        <span className="text-xs text-muted">{Number(h || 0).toFixed(2)} hrs</span>
+      ),
     },
     {
       title: 'Status',
@@ -198,7 +204,9 @@ export function ApprovalsPage() {
 
       <Row gutter={[12, 12]}>
         <Col xs={8}>
-          <Card className="rounded-xl border-border-subtle bg-card" styles={{ body: { padding: '16px' } }}>
+          <Card
+            className="rounded-xl border-border-subtle bg-card"
+            styles={{ body: { padding: '16px' } }}>
             <div className="flex items-center justify-between text-xs text-muted mb-1">
               <span>Pending Review</span>
               <Clock size={14} className="text-amber-500" />
@@ -207,7 +215,9 @@ export function ApprovalsPage() {
           </Card>
         </Col>
         <Col xs={8}>
-          <Card className="rounded-xl border-border-subtle bg-card" styles={{ body: { padding: '16px' } }}>
+          <Card
+            className="rounded-xl border-border-subtle bg-card"
+            styles={{ body: { padding: '16px' } }}>
             <div className="flex items-center justify-between text-xs text-muted mb-1">
               <span>Approved</span>
               <CheckCircle2 size={14} className="text-emerald-500" />
@@ -216,7 +226,9 @@ export function ApprovalsPage() {
           </Card>
         </Col>
         <Col xs={8}>
-          <Card className="rounded-xl border-border-subtle bg-card" styles={{ body: { padding: '16px' } }}>
+          <Card
+            className="rounded-xl border-border-subtle bg-card"
+            styles={{ body: { padding: '16px' } }}>
             <div className="flex items-center justify-between text-xs text-muted mb-1">
               <span>Rejected</span>
               <XCircle size={14} className="text-rose-500" />

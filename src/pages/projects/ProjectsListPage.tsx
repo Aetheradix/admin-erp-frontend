@@ -582,9 +582,7 @@ export function ProjectsListPage() {
               )}
             </div>
             {modalMode === 'create' && (
-              <p className="text-xs font-normal text-muted m-0">
-                Pick what kind of project it is.
-              </p>
+              <p className="text-xs font-normal text-muted m-0">Pick what kind of project it is.</p>
             )}
           </div>
         }
@@ -701,9 +699,7 @@ export function ProjectsListPage() {
                       <div className="p-3 rounded-xl border border-border-subtle bg-surface-subtle/50 space-y-2">
                         <Row gutter={12}>
                           <Col span={12}>
-                            <Form.Item
-                              name="project_key"
-                              label="Short code (made from the name)">
+                            <Form.Item name="project_key" label="Short code (made from the name)">
                               <Input
                                 maxLength={10}
                                 placeholder="Auto"
@@ -743,7 +739,10 @@ export function ProjectsListPage() {
                               <Select
                                 placeholder="Select department"
                                 allowClear
-                                options={availableDepts.map((d) => ({ value: d.id, label: d.name }))}
+                                options={availableDepts.map((d) => ({
+                                  value: d.id,
+                                  label: d.name,
+                                }))}
                               />
                             </Form.Item>
                           </Col>

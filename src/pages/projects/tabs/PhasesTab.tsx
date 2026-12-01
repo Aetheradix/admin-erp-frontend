@@ -49,7 +49,13 @@ interface PhasesTabProps {
   onPhasesUpdated: () => void;
 }
 
-export function PhasesTab({ project, phases, milestones = [], tasks, onPhasesUpdated }: PhasesTabProps) {
+export function PhasesTab({
+  project,
+  phases,
+  milestones = [],
+  tasks,
+  onPhasesUpdated,
+}: PhasesTabProps) {
   const [showAddModal, setShowAddModal] = useState(false);
   const [showTemplateModal, setShowTemplateModal] = useState(false);
   const [editingPhase, setEditingPhase] = useState<ProjectPhase | null>(null);
@@ -250,14 +256,21 @@ export function PhasesTab({ project, phases, milestones = [], tasks, onPhasesUpd
 
         {milestones.length === 0 ? (
           <Card className="rounded-2xl border-border-subtle bg-card text-center py-6">
-            <p className="text-xs text-muted">No milestones yet. Create one to track delivery gates.</p>
+            <p className="text-xs text-muted">
+              No milestones yet. Create one to track delivery gates.
+            </p>
           </Card>
         ) : (
           <Row gutter={[12, 12]}>
             {milestones.map((ms) => {
               const msTasks = tasks.filter((t) => t.milestoneId === ms.id);
-              const doneTasks = msTasks.filter((t) => t.status === 'Done' || t.status === 'Completed').length;
-              const pct = msTasks.length > 0 ? Math.round((doneTasks / msTasks.length) * 100) : ms.progress ?? 0;
+              const doneTasks = msTasks.filter(
+                (t) => t.status === 'Done' || t.status === 'Completed'
+              ).length;
+              const pct =
+                msTasks.length > 0
+                  ? Math.round((doneTasks / msTasks.length) * 100)
+                  : (ms.progress ?? 0);
               const isOverdue =
                 Boolean(ms.targetDate) &&
                 new Date(ms.targetDate) < new Date() &&
@@ -265,20 +278,28 @@ export function PhasesTab({ project, phases, milestones = [], tasks, onPhasesUpd
 
               return (
                 <Col xs={24} md={12} key={ms.id}>
-                  <Card className="rounded-2xl border-border-subtle bg-card shadow-xs" styles={{ body: { padding: '16px' } }}>
+                  <Card
+                    className="rounded-2xl border-border-subtle bg-card shadow-xs"
+                    styles={{ body: { padding: '16px' } }}>
                     <div className="flex items-start justify-between gap-2 mb-2">
                       <div>
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <span className="font-bold text-sm text-foreground">{ms.name}</span>
-                          <Tag color={ms.isFixed ? 'purple' : 'blue'} className="text-[10px] m-0 font-bold">
+                          <Tag
+                            color={ms.isFixed ? 'purple' : 'blue'}
+                            className="text-[10px] m-0 font-bold">
                             {ms.isFixed ? (
-                              <span className="flex items-center gap-0.5"><Lock size={9} /> Fixed</span>
+                              <span className="flex items-center gap-0.5">
+                                <Lock size={9} /> Fixed
+                              </span>
                             ) : (
                               'Flexible'
                             )}
                           </Tag>
                           {isOverdue && (
-                            <Tag color="error" className="text-[10px] m-0 font-bold flex items-center gap-0.5">
+                            <Tag
+                              color="error"
+                              className="text-[10px] m-0 font-bold flex items-center gap-0.5">
                               <AlertTriangle size={9} /> Overdue
                             </Tag>
                           )}
@@ -295,7 +316,10 @@ export function PhasesTab({ project, phases, milestones = [], tasks, onPhasesUpd
                             icon={<ShieldCheck size={12} />}
                             onClick={async () => {
                               try {
-                                await signoffMilestoneApi({ id: ms.id, approval_status: 'approved' }).unwrap();
+                                await signoffMilestoneApi({
+                                  id: ms.id,
+                                  approval_status: 'approved',
+                                }).unwrap();
                                 message.success('Milestone signed off!');
                                 onPhasesUpdated();
                               } catch {
@@ -306,7 +330,11 @@ export function PhasesTab({ project, phases, milestones = [], tasks, onPhasesUpd
                             Sign Off
                           </Button>
                         )}
-                        <Button size="small" icon={<Edit2 size={12} />} onClick={() => handleOpenEditMilestone(ms)} />
+                        <Button
+                          size="small"
+                          icon={<Edit2 size={12} />}
+                          onClick={() => handleOpenEditMilestone(ms)}
+                        />
                         <Popconfirm
                           title="Delete milestone?"
                           onConfirm={async () => {
@@ -322,7 +350,11 @@ export function PhasesTab({ project, phases, milestones = [], tasks, onPhasesUpd
                         </Popconfirm>
                       </Space>
                     </div>
-                    <Progress percent={pct} size="small" status={ms.status === 'completed' ? 'success' : 'active'} />
+                    <Progress
+                      percent={pct}
+                      size="small"
+                      status={ms.status === 'completed' ? 'success' : 'active'}
+                    />
                   </Card>
                 </Col>
               );
@@ -629,7 +661,11 @@ export function PhasesTab({ project, phases, milestones = [], tasks, onPhasesUpd
             <Input placeholder="e.g. Beta Release" className="rounded-xl" />
           </Form.Item>
           <Form.Item name="description" label="Description">
-            <TextArea rows={2} placeholder="Deliverables for this milestone..." className="rounded-xl" />
+            <TextArea
+              rows={2}
+              placeholder="Deliverables for this milestone..."
+              className="rounded-xl"
+            />
           </Form.Item>
           <Form.Item name="targetDate" label="Target Date">
             <Input type="date" className="rounded-xl" />

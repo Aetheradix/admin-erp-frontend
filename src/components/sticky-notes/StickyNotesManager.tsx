@@ -87,7 +87,10 @@ export function StickyNotesManager() {
       if (typeof projectFilter === 'number' && n.project_id !== projectFilter) return false;
       if (!q) return true;
       const titleMatch = (n.title || '').toLowerCase().includes(q);
-      const contentMatch = (n.content || '').replace(/<[^>]+>/g, ' ').toLowerCase().includes(q);
+      const contentMatch = (n.content || '')
+        .replace(/<[^>]+>/g, ' ')
+        .toLowerCase()
+        .includes(q);
       const checkMatch = (n.checklist || []).some((c) => c.text.toLowerCase().includes(q));
       const projectMatchText = (n.project_name || '').toLowerCase().includes(q);
       return titleMatch || contentMatch || checkMatch || projectMatchText;
