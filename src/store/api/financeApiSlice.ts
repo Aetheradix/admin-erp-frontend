@@ -814,6 +814,7 @@ export const {
   useGetSalarySlipByIdQuery,
   useLazyGetSalarySlipByIdQuery,
   useGetSalarySlipsByEmployeeIdQuery,
+  useLazyGetSalarySlipsByEmployeeIdQuery,
   useCreateSalarySlipMutation,
   useUpdateSalarySlipMutation,
   useDeleteSalarySlipMutation,

@@ -21,7 +21,7 @@ import {
 import { useGetUsersQuery } from '@/store/api/userSlice';
 import {
   useGetAllSalarySlipsQuery,
-  useLazyGetSalarySlipByIdQuery,
+  useLazyGetSalarySlipsByEmployeeIdQuery,
   useLazyGetEmployeeCompensationQuery,
   usePreviewEmployeeCompensationMutation,
   useLazyGetNextPayslipNumberQuery,
@@ -443,7 +443,7 @@ const SalarySlipForm = ({
     skip: !!fetchUsers,
   });
   const { data: allSalarySlipsData } = useGetAllSalarySlipsQuery();
-  const [getSlipsByEmpId] = useLazyGetSalarySlipByIdQuery();
+  const [getSlipsByEmpId] = useLazyGetSalarySlipsByEmployeeIdQuery();
   const [fetchCompensation, { isLoading: isFetchingCompensation }] =
     useLazyGetEmployeeCompensationQuery();
   const [previewCompensation, { isLoading: isPreviewingCompensation }] =
@@ -1270,41 +1270,377 @@ const SalarySlipForm = ({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  const normalizePayCycle = (
+    rawCycle: unknown,
+    fallback: PayCycleOption = 'Monthly'
+  ): PayCycleOption => {
+    const val = String(rawCycle || '').toLowerCase().trim();
+    if (!val) return fallback;
+    if (val.includes('bi')) return 'Bi-Weekly';
+    if (val.includes('semi')) return 'Semi-Monthly';
+    if (val.includes('week')) return 'Weekly';
+    if (val.includes('month')) return 'Monthly';
+    if (val.includes('custom')) return 'Custom';
+    return fallback;
+  };
+
+  const getCycleMultiplier = (cycle?: string) =>
+    cycle === 'Weekly' ? 52 : cycle === 'Bi-Weekly' ? 26 : cycle === 'Semi-Monthly' ? 24 : 12;
+
+  const pickLatestValidSlip = (slipsList: any[]): any | null => {
+    if (!Array.isArray(slipsList) || slipsList.length === 0) return null;
+
+    const nonVoid = slipsList.filter((s) => {
+      const status = String(s?.payment_status || s?.paymentStatus || s?.status || '').toLowerCase();
+      return !(s?.is_void === true || s?.is_void === 1 || s?.isVoid === true || status === 'void');
+    });
+    const poolA = nonVoid.length > 0 ? nonVoid : slipsList;
+
+    const regularOnly = poolA.filter(
+      (s) => String(s?.payroll_type || s?.payrollType || 'regular').toLowerCase() !== 'adjustment'
+    );
+    const candidates = regularOnly.length > 0 ? regularOnly : poolA;
+
+    const sorted = [...candidates].sort((a, b) => {
+      const yA = Number(a?.pay_period_year || a?.payPeriodYear || 0);
+      const yB = Number(b?.pay_period_year || b?.payPeriodYear || 0);
+      if (yB !== yA) return yB - yA;
+      const mA = Number(a?.pay_period_month || a?.payPeriodMonth || 0);
+      const mB = Number(b?.pay_period_month || b?.payPeriodMonth || 0);
+      if (mB !== mA) return mB - mA;
+      return Number(b?.id || 0) - Number(a?.id || 0);
+    });
+
+    return sorted[0] || null;
+  };
+
+  const extractSlipEarnings = (slip: any): EarningsItem[] => {
+    const rawList: EarningsItem[] = Array.isArray(slip?.earnings)
+      ? slip.earnings.map((e: any) => ({
+          name: String(e?.name || '').trim(),
+          amount: Number(e?.amount || 0),
+        }))
+      : [
+          { name: 'Basic Pay', amount: Number(slip?.basic_salary ?? slip?.basicSalary ?? 0) },
+          {
+            name: 'House Rent Allowance (HRA)',
+            amount: Number(slip?.house_rent_allowance ?? slip?.houseRentAllowance ?? slip?.hra ?? 0),
+          },
+          {
+            name: 'Special Allowance',
+            amount: Number(slip?.special_allowance ?? slip?.specialAllowance ?? 0),
+          },
+          {
+            name: 'Conveyance Allowance',
+            amount: Number(slip?.conveyance_allowance ?? slip?.conveyanceAllowance ?? 0),
+          },
+          { name: 'Bonus', amount: Number(slip?.bonus ?? 0) },
+          {
+            name: 'Other Earnings',
+            amount: Number(slip?.other_earnings ?? slip?.otherEarnings ?? 0),
+          },
+        ];
+
+    const filtered = rawList.filter((item) => {
+      if (!item.name) return false;
+      const lower = item.name.toLowerCase();
+      const isCore =
+        lower.includes('basic') ||
+        lower.includes('base') ||
+        lower.includes('hra') ||
+        lower.includes('house rent') ||
+        lower.includes('special') ||
+        lower.includes('bonus');
+      return item.amount > 0 || isCore;
+    });
+
+    return filtered.length > 0
+      ? filtered
+      : [
+          { name: 'Basic Pay', amount: 0 },
+          { name: 'House Rent Allowance (HRA)', amount: 0 },
+          { name: 'Special Allowance', amount: 0 },
+          { name: 'Bonus', amount: 0 },
+        ];
+  };
+
+  const extractSlipDeductions = (slip: any): DeductionItem[] => {
+    const rawList: DeductionItem[] = Array.isArray(slip?.deductions)
+      ? slip.deductions.map((d: any) => ({
+          name: String(d?.name || '').trim(),
+          amount: Number(d?.amount || 0),
+        }))
+      : [
+          {
+            name: 'Provident Fund (PF)',
+            amount: Number(slip?.provident_fund ?? slip?.providentFund ?? slip?.pf ?? 0),
+          },
+          {
+            name: 'Professional Tax',
+            amount: Number(slip?.professional_tax ?? slip?.professionalTax ?? slip?.pt ?? 0),
+          },
+          {
+            name: 'Income Tax (TDS)',
+            amount: Number(slip?.income_tax_tds ?? slip?.incomeTaxTds ?? slip?.tds ?? 0),
+          },
+          {
+            name: 'Other Deductions',
+            amount: Number(slip?.other_deductions ?? slip?.otherDeductions ?? 0),
+          },
+        ];
+
+    const filtered = rawList.filter((item) => {
+      if (!item.name) return false;
+      const isCore =
+        isProvidentFundName(item.name) ||
+        isProfessionalTaxName(item.name) ||
+        isIncomeTaxTdsName(item.name);
+      return item.amount > 0 || isCore;
+    });
+
+    return filtered.length > 0
+      ? filtered
+      : [
+          { name: 'Provident Fund (PF)', amount: 0 },
+          { name: 'Professional Tax', amount: 200 },
+          { name: 'Income Tax (TDS)', amount: 0 },
+          { name: 'Other Deductions', amount: 0 },
+        ];
+  };
+
+  const applyLastPayrollDetailsToForm = (
+    user: any,
+    lastSlip: any | null,
+    options?: { generatedSlipNo?: string; empCode?: string }
+  ) => {
+    const rawId = user?.id || user?.employee_code || user?.employee_id || user?.employeeId || 0;
+    const numericId = Number(rawId);
+    const resolvedName = user ? getEmployeeName(user) : String(lastSlip?.employeeName || '');
+    const empCode =
+      options?.empCode ||
+      formatEmployeeCode(
+        lastSlip?.employee_code ||
+          lastSlip?.employeeCode ||
+          user?.employee_code ||
+          user?.employee_id ||
+          user?.employeeId ||
+          user?.id ||
+          ''
+      );
+
+    const detectedAccount = String(
+      lastSlip?.bank_account_number ||
+        lastSlip?.bankAccountNumber ||
+        lastSlip?.account_number ||
+        lastSlip?.accountNumber ||
+        user?.bank_account_number ||
+        user?.account_number ||
+        user?.accountNumber ||
+        user?.bank_account ||
+        user?.bankAccount ||
+        user?.bank_acc_no ||
+        user?.bankAccNo ||
+        ''
+    ).trim();
+
+    const detectedPan = String(
+      lastSlip?.pan_number ||
+        lastSlip?.panNumber ||
+        lastSlip?.pan ||
+        user?.pan_number ||
+        user?.panNumber ||
+        user?.pan ||
+        ''
+    ).trim();
+
+    const detectedPosition = String(
+      lastSlip?.designation || user?.designation || user?.role || user?.position || ''
+    ).trim();
+
+    const detectedDepartment = String(lastSlip?.department || user?.department || '').trim();
+
+    const rawRegime = String(
+      lastSlip?.tax_regime ?? lastSlip?.taxRegime ?? user?.tax_regime ?? user?.taxRegime ?? ''
+    ).toLowerCase();
+    const detectedRegime: 'New Regime' | 'Old Regime' = rawRegime.includes('old')
+      ? 'Old Regime'
+      : 'New Regime';
+
+    const explicitTotalComp = Number(
+      lastSlip?.total_compensation ??
+        lastSlip?.totalCompensation ??
+        user?.total_compensation ??
+        user?.totalCompensation ??
+        user?.annual_ctc ??
+        user?.annualCtc ??
+        0
+    );
+
+    if (lastSlip) {
+      const slipEarnings = extractSlipEarnings(lastSlip);
+      const slipDeductions = extractSlipDeductions(lastSlip);
+      const slipBasic = Number(
+        lastSlip.basic_salary ??
+          lastSlip.basicSalary ??
+          lastSlip.base_salary ??
+          lastSlip.baseSalary ??
+          lastSlip.base ??
+          lastSlip.base_amount ??
+          slipEarnings.find(
+            (e) => e.name.toLowerCase().includes('basic') || e.name.toLowerCase().includes('base')
+          )?.amount ??
+          0
+      );
+
+      const tdsAmount = Number(
+        lastSlip.income_tax_tds ??
+          lastSlip.incomeTaxTds ??
+          slipDeductions.find((d) => isIncomeTaxTdsName(d.name))?.amount ??
+          0
+      );
+      setDeductIncomeTax(tdsAmount > 0);
+
+      const slipCycle = normalizePayCycle(
+        lastSlip.pay_frequency ?? lastSlip.payFrequency,
+        formData.payCycle || 'Monthly'
+      );
+      const slipCyclePart = Number(lastSlip.cycle_number ?? lastSlip.cycleNumber ?? 1);
+      if (slipCyclePart === 1 || slipCyclePart === 2) {
+        setBiWeeklyPeriod(slipCyclePart as 1 | 2);
+      }
+      setCyclePeriodPart(slipCyclePart);
+
+      const slipPaidDays = lastSlip.days_worked ?? lastSlip.paid_days ?? lastSlip.paidDays;
+      const slipLopDays = lastSlip.leave_days ?? lastSlip.lop_days ?? lastSlip.lopDays;
+
+      const cleanedNote = String(
+        lastSlip.hr_note || lastSlip.hrNote || lastSlip.remarks || ''
+      )
+        .replace(/\[SLIP_NO:[^\]]*\]/gi, '')
+        .replace(/\[SLIP_SEQ:[^\]]*\]/gi, '')
+        .trim();
+
+      const sumEarn = slipEarnings.reduce((s, it) => s + (Number(it.amount) || 0), 0);
+      const mult = getCycleMultiplier(slipCycle);
+      const effectiveCtc =
+        explicitTotalComp > 0 ? explicitTotalComp : sumEarn > 0 ? sumEarn * mult : '';
+      setIsCtcManualOverride(explicitTotalComp > 0);
+
+      setFormData((prev) => {
+        const monthVal = prev.monthYear?.split(' ')[0] || months[new Date().getMonth()];
+        const yearVal = prev.monthYear?.split(' ')[1] || String(currentYear);
+        const computedPeriod =
+          slipCycle !== prev.payCycle
+            ? calculatePayPeriod(monthVal, yearVal, slipCycle, slipCyclePart, customStart, customEnd)
+            : prev.payPeriod;
+
+        return {
+          ...prev,
+          userId: isNaN(numericId) ? rawId : numericId,
+          employeeId: empCode,
+          employeeName: resolvedName || prev.employeeName,
+          position: detectedPosition || prev.position,
+          department: detectedDepartment || prev.department,
+          accountNumber: detectedAccount,
+          panNumber: detectedPan,
+          payCycle: slipCycle,
+          cyclePart: slipCyclePart,
+          payPeriod: computedPeriod,
+          baseSalary: slipBasic > 0 ? slipBasic : '',
+          totalCompensation: effectiveCtc,
+          taxRegime: detectedRegime,
+          paidDays:
+            slipPaidDays !== undefined && slipPaidDays !== null && Number(slipPaidDays) > 0
+              ? Number(slipPaidDays)
+              : prev.paidDays,
+          lopDays:
+            slipLopDays !== undefined && slipLopDays !== null ? Number(slipLopDays) : 0,
+          earnings: slipEarnings,
+          deductions: slipDeductions,
+          authorizedSignatory:
+            String(lastSlip.authorized_signatory || lastSlip.authorizedSignatory || '').trim() ||
+            prev.authorizedSignatory,
+          signatoryRole:
+            String(lastSlip.signatory_role || lastSlip.signatoryRole || '').trim() ||
+            prev.signatoryRole,
+          hrNote: cleanedNote || prev.hrNote,
+          paySlipNo:
+            isEditing && prev.paySlipNo
+              ? prev.paySlipNo
+              : options?.generatedSlipNo || prev.paySlipNo,
+        };
+      });
+      return;
+    }
+
+    // No prior payroll slip: populate cleanly from user profile without keeping previous employee's numbers
+    let profileBaseSalary = Number(
+      user?.base_salary ??
+        user?.basic_salary ??
+        user?.baseSalary ??
+        user?.basicSalary ??
+        user?.salary ??
+        user?.base_pay ??
+        user?.basePay ??
+        user?.base_amount ??
+        user?.baseAmount ??
+        0
+    );
+    if (!profileBaseSalary && explicitTotalComp > 0) {
+      profileBaseSalary = Math.round((explicitTotalComp / 12) * 0.5);
+    }
+
+    const hraDefault = profileBaseSalary > 0 ? Math.round(profileBaseSalary * 0.5) : 0;
+    const freshEarnings: EarningsItem[] = [
+      { name: 'Basic Pay', amount: profileBaseSalary || 0 },
+      { name: 'House Rent Allowance (HRA)', amount: hraDefault },
+      { name: 'Special Allowance', amount: 0 },
+      { name: 'Bonus', amount: 0 },
+    ];
+    const freshDeductions: DeductionItem[] = [
+      { name: 'Provident Fund (PF)', amount: 0 },
+      { name: 'Professional Tax', amount: 200 },
+      { name: 'Income Tax (TDS)', amount: 0 },
+      { name: 'Other Deductions', amount: 0 },
+    ];
+    setDeductIncomeTax(false);
+    setIsCtcManualOverride(explicitTotalComp > 0);
+
+    setFormData((prev) => {
+      const sumEarn = freshEarnings.reduce((s, it) => s + (Number(it.amount) || 0), 0);
+      const mult = getCycleMultiplier(prev.payCycle);
+      const effectiveCtc =
+        explicitTotalComp > 0 ? explicitTotalComp : sumEarn > 0 ? sumEarn * mult : '';
+
+      return {
+        ...prev,
+        userId: isNaN(numericId) ? rawId : numericId,
+        employeeId: empCode,
+        employeeName: resolvedName,
+        position: detectedPosition,
+        department: detectedDepartment,
+        accountNumber: detectedAccount,
+        panNumber: detectedPan,
+        baseSalary: profileBaseSalary > 0 ? profileBaseSalary : '',
+        totalCompensation: effectiveCtc,
+        taxRegime: detectedRegime,
+        lopDays: 0,
+        earnings: freshEarnings,
+        deductions: freshDeductions,
+        paySlipNo:
+          isEditing && prev.paySlipNo ? prev.paySlipNo : options?.generatedSlipNo || prev.paySlipNo,
+      };
+    });
+  };
+
   const handleSelectEmployee = async (user: any) => {
     const rawId = user.id || user.employee_code || user.employee_id || user.employeeId;
-    const numericId = Number(rawId);
     const resolvedName = getEmployeeName(user);
 
     setSearchTerm(resolvedName);
     setIsDropdownOpen(false);
+    setSelectedEmployeeObj(user);
 
-    // 1. Detect bank account from user object
-    let detectedAccount = String(
-      user.bank_account_number ||
-        user.account_number ||
-        user.accountNumber ||
-        user.bank_account ||
-        user.bankAccount ||
-        user.bank_acc_no ||
-        user.bankAccNo ||
-        ''
-    ).trim();
-
-    // 2. Detect base salary from user object
-    let detectedBaseSalary = Number(
-      user.base_salary ??
-        user.basic_salary ??
-        user.baseSalary ??
-        user.basicSalary ??
-        user.salary ??
-        user.base_pay ??
-        user.basePay ??
-        user.base_amount ??
-        user.baseAmount ??
-        0
-    );
-
-    // 3. Fallback: Search existing salary slips in cache
     const allSlips = Array.isArray(allSalarySlipsData)
       ? allSalarySlipsData
       : Array.isArray(allSalarySlipsData?.data)
@@ -1334,37 +1670,6 @@ const SalarySlipForm = ({
       });
     };
 
-    const applyFromSlip = (slip: any) => {
-      if (!detectedAccount) {
-        detectedAccount = String(
-          slip.bank_account_number ||
-            slip.bankAccountNumber ||
-            slip.account_number ||
-            slip.accountNumber ||
-            ''
-        ).trim();
-      }
-      if (!detectedBaseSalary) {
-        const slipBasic =
-          slip.basic_salary ??
-          slip.basicSalary ??
-          slip.base ??
-          slip.base_amount ??
-          (Array.isArray(slip.earnings)
-            ? slip.earnings.find((e: any) => e.name?.toLowerCase().includes('basic'))?.amount
-            : undefined);
-        detectedBaseSalary = Number(slipBasic || 0);
-      }
-    };
-
-    const matchedSlips = findInSlips(allSlips);
-    if (matchedSlips.length > 0) {
-      const sorted = [...matchedSlips].sort(
-        (a: any, b: any) => Number(b.id || 0) - Number(a.id || 0)
-      );
-      applyFromSlip(sorted[0]);
-    }
-
     const empCode = formatEmployeeCode(
       user.employee_code || user.employee_id || user.employeeId || user.id || ''
     );
@@ -1375,90 +1680,14 @@ const SalarySlipForm = ({
     setSlipSeqInput(String(effectiveSeq).padStart(3, '0'));
     const generatedSlipNo = generateSlipNumber(empCode, currentMonthYear, effectiveSeq);
 
+    const matchedCachedSlips = findInSlips(allSlips);
+    const cachedNewestSlip = pickLatestValidSlip(matchedCachedSlips);
+
+    applyLastPayrollDetailsToForm(user, cachedNewestSlip, { generatedSlipNo, empCode });
+
     if (!isEditing || !formData.paySlipNo) {
       loadNextUniqueSlipNo(empCode, user.id, currentMonthYear);
     }
-
-    const detectedTotalComp = Number(
-      user.totalCompensation ?? user.total_compensation ?? user.annualCtc ?? user.annual_ctc ?? 0
-    );
-    const detectedRegime = (user.taxRegime || user.tax_regime || 'New Regime') as
-      'New Regime' | 'Old Regime';
-    const detectedPan = String(user.panNumber || user.pan_number || user.pan || '').trim();
-
-    if (!detectedBaseSalary && detectedTotalComp > 0) {
-      detectedBaseSalary = Math.round((detectedTotalComp / 12) * 0.5);
-    }
-
-    setSelectedEmployeeObj(user);
-
-    setFormData((prev) => {
-      // PAY-04: Preserve all previously entered form data!
-      // Only merge employee-specific fields without clearing entered amounts or details
-      const updatedEarnings = [...prev.earnings];
-      const basicIndex = updatedEarnings.findIndex(
-        (e) => e.name.toLowerCase().includes('basic') || e.name.toLowerCase().includes('base')
-      );
-
-      // Only auto-fill base salary if the user has NOT already entered one
-      let effectiveBaseSalary = prev.baseSalary;
-      if ((!prev.baseSalary || Number(prev.baseSalary) === 0) && detectedBaseSalary > 0) {
-        effectiveBaseSalary = detectedBaseSalary;
-        if (basicIndex !== -1) {
-          updatedEarnings[basicIndex] = {
-            ...updatedEarnings[basicIndex],
-            amount: detectedBaseSalary,
-          };
-        } else if (updatedEarnings.length > 0) {
-          updatedEarnings[0] = { ...updatedEarnings[0], amount: detectedBaseSalary };
-        } else {
-          updatedEarnings.push({ name: 'Basic Pay', amount: detectedBaseSalary });
-        }
-
-        // Auto-calculate HRA if not already filled
-        const hraIdx = updatedEarnings.findIndex(
-          (e) => e.name.toLowerCase().includes('hra') || e.name.toLowerCase().includes('house rent')
-        );
-        const hraAmount = Math.round(detectedBaseSalary * 0.5);
-        if (
-          hraIdx !== -1 &&
-          (!updatedEarnings[hraIdx].amount || Number(updatedEarnings[hraIdx].amount) === 0)
-        ) {
-          updatedEarnings[hraIdx] = { ...updatedEarnings[hraIdx], amount: hraAmount };
-        }
-      }
-
-      const sumEarn = updatedEarnings.reduce((s, it) => s + (Number(it.amount) || 0), 0);
-      const mult =
-        prev.payCycle === 'Weekly'
-          ? 52
-          : prev.payCycle === 'Bi-Weekly'
-            ? 26
-            : prev.payCycle === 'Semi-Monthly'
-              ? 24
-              : 12;
-      const effectiveCtc =
-        prev.totalCompensation ||
-        (detectedTotalComp > 0 ? detectedTotalComp : sumEarn > 0 ? sumEarn * mult : '');
-
-      const updated = {
-        ...prev,
-        userId: isNaN(numericId) ? rawId : numericId,
-        employeeId: empCode,
-        employeeName: resolvedName,
-        position: user.designation || user.role || user.position || prev.position || '',
-        department: user.department || prev.department || '',
-        accountNumber: detectedAccount || prev.accountNumber || '',
-        baseSalary: effectiveBaseSalary,
-        totalCompensation: effectiveCtc,
-        taxRegime: detectedRegime || prev.taxRegime,
-        panNumber: detectedPan || prev.panNumber || '',
-        paySlipNo: isEditing && prev.paySlipNo ? prev.paySlipNo : generatedSlipNo || prev.paySlipNo,
-        earnings: updatedEarnings,
-      };
-
-      return updated;
-    });
 
     setErrors((prev) => {
       const next = { ...prev };
@@ -1468,8 +1697,8 @@ const SalarySlipForm = ({
       return next;
     });
 
-    // 4. Asynchronous check by employee ID if still missing either account or base salary
-    if ((!detectedAccount || !detectedBaseSalary) && rawId) {
+    // Always query latest slips for this employee from backend so we never miss recent payroll details
+    if (rawId) {
       try {
         const res = await getSlipsByEmpId(rawId).unwrap();
         const empSlips = Array.isArray(res)
@@ -1479,37 +1708,12 @@ const SalarySlipForm = ({
               ? res.data
               : [res.data]
             : [];
-        if (empSlips.length > 0) {
-          const newest = [...empSlips].sort(
-            (a: any, b: any) => Number(b.id || 0) - Number(a.id || 0)
-          )[0];
-          applyFromSlip(newest);
-
-          setFormData((prev) => {
-            const updatedEarnings = [...prev.earnings];
-            const bIdx = updatedEarnings.findIndex(
-              (e) => e.name.toLowerCase().includes('basic') || e.name.toLowerCase().includes('base')
-            );
-            // Only update if still empty
-            if (
-              (!prev.baseSalary || Number(prev.baseSalary) === 0) &&
-              detectedBaseSalary > 0 &&
-              bIdx !== -1 &&
-              (!updatedEarnings[bIdx].amount || updatedEarnings[bIdx].amount === 0)
-            ) {
-              updatedEarnings[bIdx] = { ...updatedEarnings[bIdx], amount: detectedBaseSalary };
-            }
-
-            return {
-              ...prev,
-              accountNumber: prev.accountNumber || detectedAccount || '',
-              baseSalary: prev.baseSalary || (detectedBaseSalary > 0 ? detectedBaseSalary : ''),
-              earnings: updatedEarnings,
-            };
-          });
+        const fetchedNewestSlip = pickLatestValidSlip(empSlips);
+        if (fetchedNewestSlip) {
+          applyLastPayrollDetailsToForm(user, fetchedNewestSlip, { empCode });
         }
       } catch {
-        // Fallback fetch error ignored
+        // Keep cached slip or profile data if endpoint fails
       }
     }
   };
@@ -1547,7 +1751,7 @@ const SalarySlipForm = ({
         }
       }
 
-      if (compData) {
+      if (compData && (compData.components || compData.basicSalaryMonthly || compData.basicSalary)) {
         const basicMonthly = Math.round(
           Number(
             compData.components?.basicSalary?.monthly ??
@@ -1605,14 +1809,16 @@ const SalarySlipForm = ({
         const newDeductions: DeductionItem[] = [
           { name: 'Provident Fund (PF)', amount: pfMonthly || 0 },
           { name: 'Professional Tax', amount: ptMonthly || 200 },
-          ...(deductIncomeTax && tdsMonthly > 0
-            ? [{ name: 'Income Tax (TDS)', amount: tdsMonthly }]
-            : [{ name: 'Income Tax (TDS)', amount: 0 }]),
+          { name: 'Income Tax (TDS)', amount: deductIncomeTax && tdsMonthly > 0 ? tdsMonthly : 0 },
         ];
+
+        const ctcAnnual = Number(compData.ctcAnnual || 0);
+        if (ctcAnnual > 0) setIsCtcManualOverride(true);
 
         setFormData((prev) => ({
           ...prev,
           baseSalary: basicMonthly || prev.baseSalary,
+          totalCompensation: ctcAnnual > 0 ? ctcAnnual : prev.totalCompensation,
           taxRegime:
             compData.taxRegime === 'old' || compData.taxRegime === 'Old Regime'
               ? 'Old Regime'
@@ -1620,6 +1826,36 @@ const SalarySlipForm = ({
           earnings: newEarnings,
           deductions: newDeductions,
         }));
+        return;
+      }
+
+      // Fallback: populate all boxes from the employee's last payroll slip
+      if (validId) {
+        const allSlips = Array.isArray(allSalarySlipsData)
+          ? allSalarySlipsData
+          : Array.isArray(allSalarySlipsData?.data)
+            ? allSalarySlipsData.data
+            : [];
+        let lastSlip = pickLatestValidSlip(
+          allSlips.filter((s: any) => String(s.user_id ?? s.userId) === String(validId))
+        );
+        try {
+          const res = await getSlipsByEmpId(validId).unwrap();
+          const empSlips = Array.isArray(res)
+            ? res
+            : res?.data
+              ? Array.isArray(res.data)
+                ? res.data
+                : [res.data]
+              : [];
+          const fetchedLatest = pickLatestValidSlip(empSlips);
+          if (fetchedLatest) lastSlip = fetchedLatest;
+        } catch {
+          // Use cached slip if fetch fails
+        }
+        if (lastSlip) {
+          applyLastPayrollDetailsToForm(selectedEmployeeObj || { id: validId }, lastSlip);
+        }
       }
     } catch (err) {
       console.error('Failed to auto-populate compensation:', err);

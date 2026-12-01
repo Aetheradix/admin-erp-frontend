@@ -1,6 +1,7 @@
-import { useState, useRef, useEffect, useMemo } from 'react';
+import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { App, message as antMessage } from 'antd';
+import { AnimatePresence, motion } from 'framer-motion';
+import { message as antMessage } from 'antd';
 import {
   ChevronUp,
   ChevronDown,
@@ -20,6 +21,7 @@ import {
   useGetDMUsersQuery,
   useCreateDMConversationMutation,
   useGetDMMessagesQuery,
+  useLazyGetDMMessagesQuery,
   useSendDMMessageMutation,
   useMarkDMReadMutation,
 } from '@/store/api/chatSlice';
@@ -27,6 +29,21 @@ import type { ChatUser, DMConversation, DMMessage } from '@/types/chat';
 import { resolveImageUrl } from '@/utils/imageUrl';
 
 const QUICK_EMOJIS = ['👍', '❤️', '😂', '🔥', '👏', '🎉', '🤔', '✅'];
+const MAX_VISIBLE_NOTIFICATIONS = 4;
+const INITIAL_DISMISS_MS = 4500;
+const STAGGER_DISMISS_MS = 1400;
+
+interface IncomingMessageToast {
+  uid: string;
+  conversationId: number;
+  messageId: number;
+  senderName: string;
+  senderAvatar?: string | null;
+  recipient: ChatUser | null;
+  content: string;
+  createdAt: string;
+  expiresAt: number;
+}
 
 function getInitials(name: string): string {
   const cleaned = name.trim();
@@ -125,7 +142,6 @@ export function FloatingMessagingDock() {
   const myId = Number(user?.id || 0);
   const location = useLocation();
   const navigate = useNavigate();
-  const { notification } = App.useApp();
 
   const isOnMessagesPage = location.pathname.startsWith('/channels');
 
@@ -136,6 +152,9 @@ export function FloatingMessagingDock() {
   const [openConvId, setOpenConvId] = useState<number | null>(null);
   const [openRecipient, setOpenRecipient] = useState<ChatUser | null>(null);
   const [isMiniMinimized, setIsMiniMinimized] = useState(false);
+
+  // Incoming Notification Queue (listed downward, oldest removed first)
+  const [incomingToasts, setIncomingToasts] = useState<IncomingMessageToast[]>([]);
 
   // Mini Chat State
   const [draft, setDraft] = useState('');
@@ -168,6 +187,7 @@ export function FloatingMessagingDock() {
     }
   );
 
+  const [fetchConvMessages] = useLazyGetDMMessagesQuery();
   const [createDM, { isLoading: isCreatingDM }] = useCreateDMConversationMutation();
   const [sendDMMessage] = useSendDMMessageMutation();
   const [markDMRead] = useMarkDMReadMutation();
@@ -190,7 +210,53 @@ export function FloatingMessagingDock() {
     return openRecipient;
   }, [activeConversation, myId, openRecipient]);
 
-  // Global Incoming Message Notification Toast Watcher
+  // Append incoming notifications with staggered FIFO expiration (oldest removed first)
+  const enqueueToasts = useCallback((items: Omit<IncomingMessageToast, 'expiresAt'>[]) => {
+    if (items.length === 0) return;
+    const now = Date.now();
+    setIncomingToasts((prev) => {
+      const existingUids = new Set(prev.map((t) => t.uid));
+      const fresh = items.filter((item) => !existingUids.has(item.uid));
+      if (fresh.length === 0) return prev;
+
+      let nextExpireAt =
+        prev.length > 0
+          ? Math.max(now + INITIAL_DISMISS_MS, prev[prev.length - 1].expiresAt + STAGGER_DISMISS_MS)
+          : now + INITIAL_DISMISS_MS;
+
+      const added: IncomingMessageToast[] = fresh.map((item, index) => {
+        if (index > 0) {
+          nextExpireAt += STAGGER_DISMISS_MS;
+        }
+        return {
+          ...item,
+          expiresAt: nextExpireAt,
+        };
+      });
+
+      const combined = [...prev, ...added];
+      // Keep only the latest MAX_VISIBLE_NOTIFICATIONS so oldest drop off the top first
+      return combined.length > MAX_VISIBLE_NOTIFICATIONS
+        ? combined.slice(combined.length - MAX_VISIBLE_NOTIFICATIONS)
+        : combined;
+    });
+  }, []);
+
+  // Auto-remove expired notifications sequentially (oldest at top gets removed first)
+  useEffect(() => {
+    if (incomingToasts.length === 0) return;
+    const timer = window.setInterval(() => {
+      const now = Date.now();
+      setIncomingToasts((prev) => {
+        if (prev.length === 0) return prev;
+        if (prev[0].expiresAt > now) return prev;
+        return prev.filter((item) => item.expiresAt > now);
+      });
+    }, 300);
+    return () => window.clearInterval(timer);
+  }, [incomingToasts.length]);
+
+  // Global Incoming Message Notification Watcher
   useEffect(() => {
     if (!myId || conversations.length === 0) return;
 
@@ -203,6 +269,8 @@ export function FloatingMessagingDock() {
       initializedSeenRef.current = true;
       return;
     }
+
+    const newlyArrivedConvs: { conv: DMConversation; prevSeenId: number }[] = [];
 
     for (const conv of conversations) {
       const lastMsg = conv.lastMessage;
@@ -220,34 +288,77 @@ export function FloatingMessagingDock() {
           !isOnMessagesPage && openConvId === conv.id && !isMiniMinimized;
 
         if (isIncoming && !viewingOnFullPage && !viewingInMiniDock) {
-          const sender = getConversationRecipient(conv, myId);
-          const senderName = sender?.username || 'New Message';
-          const previewText =
-            lastMsg.content.length > 90
-              ? `${lastMsg.content.slice(0, 90)}…`
-              : lastMsg.content;
-
-          notification.info({
-            key: `dm-notify-${conv.id}`,
-            message: `Message from ${senderName}`,
-            description: previewText,
-            placement: 'topRight',
-            duration: 4.5,
-            className: 'cursor-pointer rounded-xl shadow-2xl',
-            onClick: () => {
-              if (window.innerWidth >= 640 && !isOnMessagesPage) {
-                setOpenConvId(conv.id);
-                setOpenRecipient(sender);
-                setIsMiniMinimized(false);
-                setIsListOpen(true);
-              } else {
-                navigate(`/channels/${conv.id}`);
-              }
-            },
-          });
+          newlyArrivedConvs.push({ conv, prevSeenId });
         }
       }
     }
+
+    if (newlyArrivedConvs.length === 0) return;
+
+    let cancelled = false;
+
+    const collectNewMessages = async () => {
+      const toastBatch: Omit<IncomingMessageToast, 'expiresAt'>[] = [];
+
+      for (const { conv, prevSeenId } of newlyArrivedConvs) {
+        const sender = getConversationRecipient(conv, myId);
+        const senderName = sender?.username || 'New Message';
+
+        // If multiple messages arrived since last poll, fetch recent messages to list each one
+        if (conv.unreadCount > 1 && prevSeenId > 0) {
+          try {
+            const page = await fetchConvMessages(
+              { conversationId: conv.id, limit: Math.min(10, conv.unreadCount + 2) },
+              false
+            ).unwrap();
+            const newMsgs = page.messages
+              .filter((m) => m.id > prevSeenId && m.senderId !== myId && !m.isDeleted)
+              .slice(-MAX_VISIBLE_NOTIFICATIONS);
+
+            if (newMsgs.length > 0) {
+              for (const m of newMsgs) {
+                toastBatch.push({
+                  uid: `${conv.id}-${m.id}`,
+                  conversationId: conv.id,
+                  messageId: m.id,
+                  senderName: m.senderName || senderName,
+                  senderAvatar: m.senderAvatar ?? sender?.avatar,
+                  recipient: sender,
+                  content: m.content,
+                  createdAt: m.createdAt,
+                });
+              }
+              continue;
+            }
+          } catch {
+            // Fall back to conversation lastMessage preview below
+          }
+        }
+
+        if (conv.lastMessage) {
+          toastBatch.push({
+            uid: `${conv.id}-${conv.lastMessage.id}`,
+            conversationId: conv.id,
+            messageId: conv.lastMessage.id,
+            senderName,
+            senderAvatar: sender?.avatar,
+            recipient: sender,
+            content: conv.lastMessage.content,
+            createdAt: conv.lastMessage.createdAt,
+          });
+        }
+      }
+
+      if (!cancelled && toastBatch.length > 0) {
+        enqueueToasts(toastBatch);
+      }
+    };
+
+    void collectNewMessages();
+
+    return () => {
+      cancelled = true;
+    };
   }, [
     conversations,
     myId,
@@ -255,8 +366,8 @@ export function FloatingMessagingDock() {
     isOnMessagesPage,
     openConvId,
     isMiniMinimized,
-    notification,
-    navigate,
+    fetchConvMessages,
+    enqueueToasts,
   ]);
 
   // Mark open mini chat as read when viewed
@@ -317,9 +428,21 @@ export function FloatingMessagingDock() {
     });
   }, [dmUsers, myId, searchQuery]);
 
-  if (!myId || isOnMessagesPage) {
+  if (!myId) {
     return null;
   }
+
+  const handleOpenFromToast = (toast: IncomingMessageToast) => {
+    setIncomingToasts((prev) => prev.filter((t) => t.conversationId !== toast.conversationId));
+    if (window.innerWidth >= 640 && !isOnMessagesPage) {
+      setOpenConvId(toast.conversationId);
+      setOpenRecipient(toast.recipient);
+      setIsMiniMinimized(false);
+      setIsListOpen(true);
+    } else {
+      navigate(`/channels/${toast.conversationId}`);
+    }
+  };
 
   const handleOpenConversation = (conv: DMConversation) => {
     const recipient = getConversationRecipient(conv, myId);
@@ -328,6 +451,7 @@ export function FloatingMessagingDock() {
     setIsMiniMinimized(false);
     setIsNewChatMode(false);
     setShowEmojiPicker(false);
+    setIncomingToasts((prev) => prev.filter((t) => t.conversationId !== conv.id));
   };
 
   const handleStartChatWithUser = async (targetUser: ChatUser) => {
@@ -398,372 +522,432 @@ export function FloatingMessagingDock() {
   };
 
   return (
-    <div className="fixed bottom-0 right-24 z-40 hidden sm:flex items-end gap-3 pointer-events-none">
-      {/* ── LEFT MINI CHAT WINDOW (LinkedIn active chat popup) ── */}
-      {openConvId && resolvedRecipient && (
-        <div className="w-[330px] pointer-events-auto rounded-t-2xl bg-surface-elevated border border-b-0 border-border-subtle shadow-2xl overflow-hidden flex flex-col">
-          {/* Chat Header */}
-          <div
-            onClick={() => setIsMiniMinimized((prev) => !prev)}
-            className="h-12 px-3 flex items-center justify-between bg-surface-subtle border-b border-border-subtle cursor-pointer select-none">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <DockAvatar
-                name={resolvedRecipient.username}
-                avatar={resolvedRecipient.avatar}
-                size={30}
-                showOnline={true}
-              />
-              <div className="min-w-0">
-                <div className="text-xs font-bold text-foreground truncate">
-                  {resolvedRecipient.username}
-                </div>
-                <div className="text-[10px] text-muted truncate">
-                  {resolvedRecipient.designation || resolvedRecipient.email || 'Direct Message'}
-                </div>
-              </div>
-            </div>
-
-            <div
-              className="flex items-center gap-1 shrink-0"
-              onClick={(e) => e.stopPropagation()}>
-              <button
-                type="button"
-                title="Open in full view"
-                onClick={() => navigate(`/channels/${openConvId}`)}
-                className="p-1.5 rounded-lg text-muted hover:text-foreground hover:bg-background/70 transition-colors cursor-pointer">
-                <Maximize2 size={13} />
-              </button>
-              <button
-                type="button"
-                title={isMiniMinimized ? 'Restore chat' : 'Minimize chat'}
-                onClick={() => setIsMiniMinimized((prev) => !prev)}
-                className="p-1.5 rounded-lg text-muted hover:text-foreground hover:bg-background/70 transition-colors cursor-pointer">
-                {isMiniMinimized ? <ChevronUp size={14} /> : <Minus size={14} />}
-              </button>
-              <button
-                type="button"
-                title="Close chat"
-                onClick={() => {
-                  setOpenConvId(null);
-                  setOpenRecipient(null);
-                  setShowEmojiPicker(false);
-                }}
-                className="p-1.5 rounded-lg text-muted hover:text-error hover:bg-background/70 transition-colors cursor-pointer">
-                <X size={14} />
-              </button>
-            </div>
-          </div>
-
-          {/* Chat Body */}
-          {!isMiniMinimized && (
-            <div className="h-[368px] flex flex-col bg-surface-elevated relative">
-              <div className="flex-1 overflow-y-auto px-3 py-3 space-y-2">
-                {loadingMessages ? (
-                  <div className="h-full flex items-center justify-center text-xs text-muted">
-                    Loading messages…
-                  </div>
-                ) : miniMessages.length === 0 ? (
-                  <div className="h-full flex flex-col items-center justify-center text-center px-4">
-                    <DockAvatar
-                      name={resolvedRecipient.username}
-                      avatar={resolvedRecipient.avatar}
-                      size={44}
-                    />
-                    <p className="text-xs font-bold text-foreground mt-2 mb-0.5">
-                      {resolvedRecipient.username}
-                    </p>
-                    <p className="text-[11px] text-muted">Say hello to start chatting!</p>
-                  </div>
-                ) : (
-                  miniMessages.map((msg) => {
-                    const isMine = msg.senderId === myId;
-                    const isPending = msg.id < 0;
-                    return (
-                      <div
-                        key={msg.id}
-                        className={`flex ${isMine ? 'justify-end' : 'justify-start'} ${
-                          isPending ? 'opacity-70' : ''
-                        }`}>
-                        <div
-                          className={`max-w-[78%] rounded-2xl px-3 py-2 text-xs leading-relaxed break-words ${
-                            msg.isDeleted
-                              ? 'bg-surface-subtle text-muted italic border border-dashed border-border-subtle'
-                              : isMine
-                                ? 'bg-primary text-white rounded-br-xs'
-                                : 'bg-surface-subtle text-foreground border border-border-subtle rounded-bl-xs'
-                          }`}>
-                          {msg.type === 'image' && msg.fileUrl && !msg.isDeleted && (
-                            <a
-                              href={resolveImageUrl(msg.fileUrl)}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="block mb-1.5">
-                              <img
-                                src={resolveImageUrl(msg.fileUrl)}
-                                alt="Attachment"
-                                className="max-h-36 rounded-lg object-cover"
-                              />
-                            </a>
-                          )}
-                          <p className="m-0 whitespace-pre-wrap">{msg.content}</p>
-                          <div
-                            className={`text-[9px] mt-1 ${
-                              isMine && !msg.isDeleted
-                                ? 'text-white/75 text-right'
-                                : 'text-muted'
-                            }`}>
-                            {isPending ? 'Sending…' : formatMsgTime(msg.createdAt)}
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })
-                )}
-                <div ref={messagesEndRef} />
-              </div>
-
-              {/* Emoji Picker */}
-              {showEmojiPicker && (
-                <div className="absolute bottom-14 right-3 bg-surface-elevated border border-border-subtle rounded-xl shadow-xl p-1.5 flex gap-1 z-20">
-                  {QUICK_EMOJIS.map((emoji) => (
-                    <button
-                      key={emoji}
-                      type="button"
-                      onClick={() => {
-                        setDraft((prev) => `${prev}${emoji}`);
-                        setShowEmojiPicker(false);
-                        inputRef.current?.focus();
-                      }}
-                      className="text-base px-1.5 py-0.5 rounded-md hover:bg-surface-subtle cursor-pointer">
-                      {emoji}
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              {/* Composer */}
-              <div className="p-2.5 border-t border-border-subtle bg-surface-subtle flex items-center gap-1.5">
-                <input
-                  ref={inputRef}
-                  value={draft}
-                  onChange={(e) => setDraft(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && !e.shiftKey) {
-                      e.preventDefault();
-                      handleSendMiniMessage();
-                    }
-                  }}
-                  placeholder={`Message ${resolvedRecipient.username}…`}
-                  className="flex-1 bg-surface-elevated border border-border-subtle rounded-xl px-3 py-1.5 text-xs text-foreground placeholder:text-muted outline-none focus:border-primary"
+    <>
+      {/* ── NON-STACKING VERTICAL FIFO INCOMING MESSAGE NOTIFICATIONS ── */}
+      {incomingToasts.length > 0 && (
+        <div
+          aria-live="polite"
+          className="fixed top-5 right-5 z-50 w-80 sm:w-96 flex flex-col gap-2.5 pointer-events-none">
+          <AnimatePresence initial={false}>
+            {incomingToasts.map((toast) => (
+              <motion.div
+                key={toast.uid}
+                layout
+                initial={{ opacity: 0, y: -12, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, x: 40, scale: 0.94 }}
+                transition={{ duration: 0.22 }}
+                onClick={() => handleOpenFromToast(toast)}
+                className="pointer-events-auto w-full rounded-2xl bg-surface-elevated border border-border-subtle shadow-2xl p-3.5 flex items-start gap-3 cursor-pointer hover:border-primary/40 transition-colors">
+                <DockAvatar
+                  name={toast.senderName}
+                  avatar={toast.senderAvatar}
+                  size={36}
+                  showOnline={true}
                 />
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="text-xs font-extrabold text-foreground truncate">
+                        {toast.senderName}
+                      </span>
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-primary/15 text-primary shrink-0">
+                        New
+                      </span>
+                    </div>
+                    <span className="text-[10px] text-muted shrink-0">
+                      {formatShortTime(toast.createdAt)}
+                    </span>
+                  </div>
+                  <p className="text-xs text-muted mt-1 mb-0 line-clamp-2 break-words">
+                    {toast.content}
+                  </p>
+                </div>
                 <button
                   type="button"
-                  title="Emoji"
-                  onClick={() => setShowEmojiPicker((prev) => !prev)}
-                  className="p-1.5 rounded-lg text-muted hover:text-foreground hover:bg-surface-elevated transition-colors cursor-pointer">
-                  <Smile size={15} />
+                  aria-label="Dismiss notification"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setIncomingToasts((prev) => prev.filter((item) => item.uid !== toast.uid));
+                  }}
+                  className="p-1 rounded-lg text-muted hover:text-foreground hover:bg-surface-subtle transition-colors shrink-0 cursor-pointer">
+                  <X size={13} />
                 </button>
-                <button
-                  type="button"
-                  title="Send"
-                  disabled={!draft.trim()}
-                  onClick={handleSendMiniMessage}
-                  className="p-2 rounded-xl bg-primary text-white disabled:opacity-40 hover:bg-primary-hover transition-colors cursor-pointer">
-                  <Send size={13} />
-                </button>
-              </div>
-            </div>
-          )}
+              </motion.div>
+            ))}
+          </AnimatePresence>
         </div>
       )}
 
-      {/* ── RIGHT MESSAGING DOCK (LinkedIn Messaging Drawer) ── */}
-      <div className="w-[292px] pointer-events-auto rounded-t-2xl bg-surface-elevated border border-b-0 border-border-subtle shadow-2xl overflow-hidden flex flex-col">
-        {/* Dock Header Bar */}
-        <div
-          onClick={() => setIsListOpen((prev) => !prev)}
-          className="h-12 px-3.5 flex items-center justify-between bg-surface-elevated border-b border-border-subtle cursor-pointer select-none hover:bg-surface-subtle/60 transition-colors">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <DockAvatar
-              name={user?.username || 'You'}
-              avatar={user?.image_url || null}
-              size={28}
-              showOnline={true}
-            />
-            <span className="text-xs font-extrabold text-foreground tracking-tight">
-              Messaging
-            </span>
-            {totalUnread > 0 && (
-              <span className="px-1.5 py-0.5 min-w-[18px] text-center rounded-full bg-primary text-white text-[10px] font-black leading-none animate-pulse">
-                {totalUnread > 99 ? '99+' : totalUnread}
-              </span>
-            )}
-          </div>
+      {/* ── LINKEDIN-STYLE SIDE MESSAGING DOCK (hidden when on /channels) ── */}
+      {!isOnMessagesPage && (
+        <div className="fixed bottom-0 right-24 z-40 hidden sm:flex items-end gap-3 pointer-events-none">
+          {/* LEFT MINI CHAT WINDOW */}
+          {openConvId && resolvedRecipient && (
+            <div className="w-[330px] pointer-events-auto rounded-t-2xl bg-surface-elevated border border-b-0 border-border-subtle shadow-2xl overflow-hidden flex flex-col">
+              {/* Chat Header */}
+              <div
+                onClick={() => setIsMiniMinimized((prev) => !prev)}
+                className="h-12 px-3 flex items-center justify-between bg-surface-subtle border-b border-border-subtle cursor-pointer select-none">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <DockAvatar
+                    name={resolvedRecipient.username}
+                    avatar={resolvedRecipient.avatar}
+                    size={30}
+                    showOnline={true}
+                  />
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-foreground truncate">
+                      {resolvedRecipient.username}
+                    </div>
+                    <div className="text-[10px] text-muted truncate">
+                      {resolvedRecipient.designation || resolvedRecipient.email || 'Direct Message'}
+                    </div>
+                  </div>
+                </div>
 
-          <div
-            className="flex items-center gap-1 shrink-0"
-            onClick={(e) => e.stopPropagation()}>
-            <button
-              type="button"
-              title="New message"
-              onClick={() => {
-                setIsListOpen(true);
-                setIsNewChatMode((prev) => !prev);
-                setSearchQuery('');
-              }}
-              className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-                isNewChatMode
-                  ? 'bg-primary/15 text-primary'
-                  : 'text-muted hover:text-foreground hover:bg-surface-subtle'
-              }`}>
-              <SquarePen size={14} />
-            </button>
-            <button
-              type="button"
-              title="Open Messages page"
-              onClick={() => navigate('/channels')}
-              className="p-1.5 rounded-lg text-muted hover:text-foreground hover:bg-surface-subtle transition-colors cursor-pointer">
-              <Maximize2 size={13} />
-            </button>
-            <button
-              type="button"
-              title={isListOpen ? 'Collapse messaging' : 'Expand messaging'}
+                <div
+                  className="flex items-center gap-1 shrink-0"
+                  onClick={(e) => e.stopPropagation()}>
+                  <button
+                    type="button"
+                    title="Open in full view"
+                    onClick={() => navigate(`/channels/${openConvId}`)}
+                    className="p-1.5 rounded-lg text-muted hover:text-foreground hover:bg-background/70 transition-colors cursor-pointer">
+                    <Maximize2 size={13} />
+                  </button>
+                  <button
+                    type="button"
+                    title={isMiniMinimized ? 'Restore chat' : 'Minimize chat'}
+                    onClick={() => setIsMiniMinimized((prev) => !prev)}
+                    className="p-1.5 rounded-lg text-muted hover:text-foreground hover:bg-background/70 transition-colors cursor-pointer">
+                    {isMiniMinimized ? <ChevronUp size={14} /> : <Minus size={14} />}
+                  </button>
+                  <button
+                    type="button"
+                    title="Close chat"
+                    onClick={() => {
+                      setOpenConvId(null);
+                      setOpenRecipient(null);
+                      setShowEmojiPicker(false);
+                    }}
+                    className="p-1.5 rounded-lg text-muted hover:text-error hover:bg-background/70 transition-colors cursor-pointer">
+                    <X size={14} />
+                  </button>
+                </div>
+              </div>
+
+              {/* Chat Body */}
+              {!isMiniMinimized && (
+                <div className="h-[368px] flex flex-col bg-surface-elevated relative">
+                  <div className="flex-1 overflow-y-auto px-3 py-3 space-y-2">
+                    {loadingMessages ? (
+                      <div className="h-full flex items-center justify-center text-xs text-muted">
+                        Loading messages…
+                      </div>
+                    ) : miniMessages.length === 0 ? (
+                      <div className="h-full flex flex-col items-center justify-center text-center px-4">
+                        <DockAvatar
+                          name={resolvedRecipient.username}
+                          avatar={resolvedRecipient.avatar}
+                          size={44}
+                        />
+                        <p className="text-xs font-bold text-foreground mt-2 mb-0.5">
+                          {resolvedRecipient.username}
+                        </p>
+                        <p className="text-[11px] text-muted">Say hello to start chatting!</p>
+                      </div>
+                    ) : (
+                      miniMessages.map((msg) => {
+                        const isMine = msg.senderId === myId;
+                        const isPending = msg.id < 0;
+                        return (
+                          <div
+                            key={msg.id}
+                            className={`flex ${isMine ? 'justify-end' : 'justify-start'} ${
+                              isPending ? 'opacity-70' : ''
+                            }`}>
+                            <div
+                              className={`max-w-[78%] rounded-2xl px-3 py-2 text-xs leading-relaxed break-words ${
+                                msg.isDeleted
+                                  ? 'bg-surface-subtle text-muted italic border border-dashed border-border-subtle'
+                                  : isMine
+                                    ? 'bg-primary text-white rounded-br-xs'
+                                    : 'bg-surface-subtle text-foreground border border-border-subtle rounded-bl-xs'
+                              }`}>
+                              {msg.type === 'image' && msg.fileUrl && !msg.isDeleted && (
+                                <a
+                                  href={resolveImageUrl(msg.fileUrl)}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="block mb-1.5">
+                                  <img
+                                    src={resolveImageUrl(msg.fileUrl)}
+                                    alt="Attachment"
+                                    className="max-h-36 rounded-lg object-cover"
+                                  />
+                                </a>
+                              )}
+                              <p className="m-0 whitespace-pre-wrap">{msg.content}</p>
+                              <div
+                                className={`text-[9px] mt-1 ${
+                                  isMine && !msg.isDeleted
+                                    ? 'text-white/75 text-right'
+                                    : 'text-muted'
+                                }`}>
+                                {isPending ? 'Sending…' : formatMsgTime(msg.createdAt)}
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
+                    <div ref={messagesEndRef} />
+                  </div>
+
+                  {/* Emoji Picker */}
+                  {showEmojiPicker && (
+                    <div className="absolute bottom-14 right-3 bg-surface-elevated border border-border-subtle rounded-xl shadow-xl p-1.5 flex gap-1 z-20">
+                      {QUICK_EMOJIS.map((emoji) => (
+                        <button
+                          key={emoji}
+                          type="button"
+                          onClick={() => {
+                            setDraft((prev) => `${prev}${emoji}`);
+                            setShowEmojiPicker(false);
+                            inputRef.current?.focus();
+                          }}
+                          className="text-base px-1.5 py-0.5 rounded-md hover:bg-surface-subtle cursor-pointer">
+                          {emoji}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Composer */}
+                  <div className="p-2.5 border-t border-border-subtle bg-surface-subtle flex items-center gap-1.5">
+                    <input
+                      ref={inputRef}
+                      value={draft}
+                      onChange={(e) => setDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && !e.shiftKey) {
+                          e.preventDefault();
+                          handleSendMiniMessage();
+                        }
+                      }}
+                      placeholder={`Message ${resolvedRecipient.username}…`}
+                      className="flex-1 bg-surface-elevated border border-border-subtle rounded-xl px-3 py-1.5 text-xs text-foreground placeholder:text-muted outline-none focus:border-primary"
+                    />
+                    <button
+                      type="button"
+                      title="Emoji"
+                      onClick={() => setShowEmojiPicker((prev) => !prev)}
+                      className="p-1.5 rounded-lg text-muted hover:text-foreground hover:bg-surface-elevated transition-colors cursor-pointer">
+                      <Smile size={15} />
+                    </button>
+                    <button
+                      type="button"
+                      title="Send"
+                      disabled={!draft.trim()}
+                      onClick={handleSendMiniMessage}
+                      className="p-2 rounded-xl bg-primary text-white disabled:opacity-40 hover:bg-primary-hover transition-colors cursor-pointer">
+                      <Send size={13} />
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* RIGHT MESSAGING DOCK */}
+          <div className="w-[292px] pointer-events-auto rounded-t-2xl bg-surface-elevated border border-b-0 border-border-subtle shadow-2xl overflow-hidden flex flex-col">
+            {/* Dock Header Bar */}
+            <div
               onClick={() => setIsListOpen((prev) => !prev)}
-              className="p-1.5 rounded-lg text-muted hover:text-foreground hover:bg-surface-subtle transition-colors cursor-pointer">
-              {isListOpen ? <ChevronDown size={15} /> : <ChevronUp size={15} />}
-            </button>
-          </div>
-        </div>
+              className="h-12 px-3.5 flex items-center justify-between bg-surface-elevated border-b border-border-subtle cursor-pointer select-none hover:bg-surface-subtle/60 transition-colors">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <DockAvatar
+                  name={user?.username || 'You'}
+                  avatar={user?.image_url || null}
+                  size={28}
+                  showOnline={true}
+                />
+                <span className="text-xs font-extrabold text-foreground tracking-tight">
+                  Messaging
+                </span>
+                {totalUnread > 0 && (
+                  <span className="px-1.5 py-0.5 min-w-[18px] text-center rounded-full bg-primary text-white text-[10px] font-black leading-none animate-pulse">
+                    {totalUnread > 99 ? '99+' : totalUnread}
+                  </span>
+                )}
+              </div>
 
-        {/* Expanded Conversations / New Chat Drawer */}
-        {isListOpen && (
-          <div className="h-[380px] flex flex-col bg-surface-elevated">
-            {/* Search & Mode Bar */}
-            <div className="p-2.5 border-b border-border-subtle flex items-center gap-2">
-              {isNewChatMode && (
+              <div
+                className="flex items-center gap-1 shrink-0"
+                onClick={(e) => e.stopPropagation()}>
                 <button
                   type="button"
-                  title="Back to conversations"
+                  title="New message"
                   onClick={() => {
-                    setIsNewChatMode(false);
+                    setIsListOpen(true);
+                    setIsNewChatMode((prev) => !prev);
                     setSearchQuery('');
                   }}
-                  className="p-1.5 rounded-lg text-muted hover:text-foreground hover:bg-surface-subtle cursor-pointer shrink-0">
-                  <ArrowLeft size={14} />
+                  className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                    isNewChatMode
+                      ? 'bg-primary/15 text-primary'
+                      : 'text-muted hover:text-foreground hover:bg-surface-subtle'
+                  }`}>
+                  <SquarePen size={14} />
                 </button>
-              )}
-              <div className="relative flex-1">
-                <Search
-                  size={13}
-                  className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted"
-                />
-                <input
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder={isNewChatMode ? 'Search people…' : 'Search messages…'}
-                  className="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl bg-surface-subtle border border-border-subtle text-foreground placeholder:text-muted outline-none focus:border-primary"
-                />
+                <button
+                  type="button"
+                  title="Open Messages page"
+                  onClick={() => navigate('/channels')}
+                  className="p-1.5 rounded-lg text-muted hover:text-foreground hover:bg-surface-subtle transition-colors cursor-pointer">
+                  <Maximize2 size={13} />
+                </button>
+                <button
+                  type="button"
+                  title={isListOpen ? 'Collapse messaging' : 'Expand messaging'}
+                  onClick={() => setIsListOpen((prev) => !prev)}
+                  className="p-1.5 rounded-lg text-muted hover:text-foreground hover:bg-surface-subtle transition-colors cursor-pointer">
+                  {isListOpen ? <ChevronDown size={15} /> : <ChevronUp size={15} />}
+                </button>
               </div>
             </div>
 
-            {/* List */}
-            <div className="flex-1 overflow-y-auto divide-y divide-border-subtle/50">
-              {isNewChatMode ? (
-                loadingUsers ? (
-                  <div className="p-6 text-center text-xs text-muted">Loading teammates…</div>
-                ) : filteredUsers.length === 0 ? (
-                  <div className="p-6 text-center text-xs text-muted">No users found</div>
-                ) : (
-                  filteredUsers.map((u) => (
+            {/* Expanded Conversations / New Chat Drawer */}
+            {isListOpen && (
+              <div className="h-[380px] flex flex-col bg-surface-elevated">
+                {/* Search & Mode Bar */}
+                <div className="p-2.5 border-b border-border-subtle flex items-center gap-2">
+                  {isNewChatMode && (
                     <button
-                      key={u.id}
                       type="button"
-                      onClick={() => handleStartChatWithUser(u)}
-                      className="w-full px-3 py-2.5 flex items-center gap-2.5 text-left hover:bg-surface-subtle transition-colors cursor-pointer">
-                      <DockAvatar name={u.username} avatar={u.avatar} size={34} />
-                      <div className="min-w-0 flex-1">
-                        <div className="text-xs font-bold text-foreground truncate">
-                          {u.username}
-                        </div>
-                        <div className="text-[11px] text-muted truncate">
-                          {u.designation || u.email || 'Team member'}
-                        </div>
-                      </div>
+                      title="Back to conversations"
+                      onClick={() => {
+                        setIsNewChatMode(false);
+                        setSearchQuery('');
+                      }}
+                      className="p-1.5 rounded-lg text-muted hover:text-foreground hover:bg-surface-subtle cursor-pointer shrink-0">
+                      <ArrowLeft size={14} />
                     </button>
-                  ))
-                )
-              ) : filteredConversations.length === 0 ? (
-                <div className="p-8 text-center flex flex-col items-center gap-2">
-                  <MessageSquare size={26} className="text-muted/40" />
-                  <p className="text-xs font-semibold text-foreground m-0">No messages yet</p>
-                  <button
-                    type="button"
-                    onClick={() => setIsNewChatMode(true)}
-                    className="mt-1 px-3 py-1.5 rounded-xl bg-primary text-white text-xs font-bold hover:bg-primary-hover transition-colors cursor-pointer">
-                    Start a Chat
-                  </button>
+                  )}
+                  <div className="relative flex-1">
+                    <Search
+                      size={13}
+                      className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted"
+                    />
+                    <input
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder={isNewChatMode ? 'Search people…' : 'Search messages…'}
+                      className="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl bg-surface-subtle border border-border-subtle text-foreground placeholder:text-muted outline-none focus:border-primary"
+                    />
+                  </div>
                 </div>
-              ) : (
-                filteredConversations.map((conv) => {
-                  const other = getConversationRecipient(conv, myId);
-                  const displayName = other?.username || other?.email || 'Unknown User';
-                  const isActive = conv.id === openConvId;
 
-                  return (
-                    <button
-                      key={conv.id}
-                      type="button"
-                      onClick={() => handleOpenConversation(conv)}
-                      className={`w-full px-3 py-2.5 flex items-center gap-2.5 text-left transition-colors cursor-pointer ${
-                        isActive ? 'bg-primary/10' : 'hover:bg-surface-subtle'
-                      }`}>
-                      <DockAvatar
-                        name={displayName}
-                        avatar={other?.avatar}
-                        size={36}
-                        showOnline={other?.isOnline}
-                      />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-1">
-                          <span
-                            className={`text-xs truncate ${
-                              conv.unreadCount > 0
-                                ? 'font-extrabold text-foreground'
-                                : 'font-semibold text-foreground'
-                            }`}>
-                            {displayName}
-                          </span>
-                          <span className="text-[10px] text-muted shrink-0">
-                            {formatShortTime(conv.lastMessage?.createdAt || conv.updatedAt)}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between gap-1.5 mt-0.5">
-                          <span
-                            className={`text-[11px] truncate ${
-                              conv.unreadCount > 0
-                                ? 'font-semibold text-foreground'
-                                : 'text-muted'
-                            }`}>
-                            {conv.lastMessage?.content ||
-                              other?.designation ||
-                              'Start a conversation'}
-                          </span>
-                          {conv.unreadCount > 0 && (
-                            <span className="px-1.5 py-0.5 min-w-[18px] text-center rounded-full bg-primary text-white text-[10px] font-black leading-none shrink-0">
-                              {conv.unreadCount}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </button>
-                  );
-                })
-              )}
-            </div>
+                {/* List */}
+                <div className="flex-1 overflow-y-auto divide-y divide-border-subtle/50">
+                  {isNewChatMode ? (
+                    loadingUsers ? (
+                      <div className="p-6 text-center text-xs text-muted">Loading teammates…</div>
+                    ) : filteredUsers.length === 0 ? (
+                      <div className="p-6 text-center text-xs text-muted">No users found</div>
+                    ) : (
+                      filteredUsers.map((u) => (
+                        <button
+                          key={u.id}
+                          type="button"
+                          onClick={() => handleStartChatWithUser(u)}
+                          className="w-full px-3 py-2.5 flex items-center gap-2.5 text-left hover:bg-surface-subtle transition-colors cursor-pointer">
+                          <DockAvatar name={u.username} avatar={u.avatar} size={34} />
+                          <div className="min-w-0 flex-1">
+                            <div className="text-xs font-bold text-foreground truncate">
+                              {u.username}
+                            </div>
+                            <div className="text-[11px] text-muted truncate">
+                              {u.designation || u.email || 'Team member'}
+                            </div>
+                          </div>
+                        </button>
+                      ))
+                    )
+                  ) : filteredConversations.length === 0 ? (
+                    <div className="p-8 text-center flex flex-col items-center gap-2">
+                      <MessageSquare size={26} className="text-muted/40" />
+                      <p className="text-xs font-semibold text-foreground m-0">No messages yet</p>
+                      <button
+                        type="button"
+                        onClick={() => setIsNewChatMode(true)}
+                        className="mt-1 px-3 py-1.5 rounded-xl bg-primary text-white text-xs font-bold hover:bg-primary-hover transition-colors cursor-pointer">
+                        Start a Chat
+                      </button>
+                    </div>
+                  ) : (
+                    filteredConversations.map((conv) => {
+                      const other = getConversationRecipient(conv, myId);
+                      const displayName = other?.username || other?.email || 'Unknown User';
+                      const isActive = conv.id === openConvId;
+
+                      return (
+                        <button
+                          key={conv.id}
+                          type="button"
+                          onClick={() => handleOpenConversation(conv)}
+                          className={`w-full px-3 py-2.5 flex items-center gap-2.5 text-left transition-colors cursor-pointer ${
+                            isActive ? 'bg-primary/10' : 'hover:bg-surface-subtle'
+                          }`}>
+                          <DockAvatar
+                            name={displayName}
+                            avatar={other?.avatar}
+                            size={36}
+                            showOnline={other?.isOnline}
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-1">
+                              <span
+                                className={`text-xs truncate ${
+                                  conv.unreadCount > 0
+                                    ? 'font-extrabold text-foreground'
+                                    : 'font-semibold text-foreground'
+                                }`}>
+                                {displayName}
+                              </span>
+                              <span className="text-[10px] text-muted shrink-0">
+                                {formatShortTime(conv.lastMessage?.createdAt || conv.updatedAt)}
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-between gap-1.5 mt-0.5">
+                              <span
+                                className={`text-[11px] truncate ${
+                                  conv.unreadCount > 0
+                                    ? 'font-semibold text-foreground'
+                                    : 'text-muted'
+                                }`}>
+                                {conv.lastMessage?.content ||
+                                  other?.designation ||
+                                  'Start a conversation'}
+                              </span>
+                              {conv.unreadCount > 0 && (
+                                <span className="px-1.5 py-0.5 min-w-[18px] text-center rounded-full bg-primary text-white text-[10px] font-black leading-none shrink-0">
+                                  {conv.unreadCount}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            )}
           </div>
-        )}
-      </div>
-    </div>
+        </div>
+      )}
+    </>
   );
 }
-
