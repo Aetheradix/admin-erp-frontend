@@ -301,6 +301,22 @@ export const organizationApiSlice = apiSlice.injectEndpoints({
       invalidatesTags: ['OrganizationHierarchy'],
     }),
 
+    createDepartment: builder.mutation<
+      { success: boolean; message: string; data: DepartmentHierarchyItem },
+      {
+        department_name: string;
+        head_user_id?: number | null;
+        parent_department_id?: number | null;
+      }
+    >({
+      query: (body) => ({
+        url: '/departments/create',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['OrganizationHierarchy', 'Departments', 'User', 'RoleAuditLogs'],
+    }),
+
     updateDepartmentHierarchy: builder.mutation<
       { success: boolean; message: string; data: any },
       { departmentId: number; parentDepartmentId?: number | null; headUserId?: number | null }
@@ -344,6 +360,7 @@ export const {
   useGetMatrixManagersForUserQuery,
   useGetHierarchyAuditTrailQuery,
   useRebuildClosureTableMutation,
+  useCreateDepartmentMutation,
   useUpdateDepartmentHierarchyMutation,
   useGetCompanyProfileQuery,
   useUpdateCompanyProfileMutation,

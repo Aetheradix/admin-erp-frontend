@@ -68,7 +68,8 @@ export function EditDepartmentDialog({
               Parent Department (Optional)
             </label>
             <Select
-              placeholder="Select parent department..."
+              showSearch
+              placeholder="None (Top-level department)"
               allowClear
               className="w-full"
               value={state.parentDeptId || undefined}
@@ -78,12 +79,34 @@ export function EditDepartmentDialog({
                   parentDeptId: val ? Number(val) : null,
                 }))
               }
-              options={departments
-                .filter((department) => department.id !== state.department?.id)
-                .map((department) => ({
-                  value: department.id,
-                  label: department.department_name,
-                }))}
+              filterOption={(input, option) =>
+                String(option?.label ?? '')
+                  .toLowerCase()
+                  .includes(input.toLowerCase())
+              }
+              options={(() => {
+                // Exclude self and all descendants to prevent circular hierarchy
+                const excluded = new Set<number>();
+                if (state.department?.id) {
+                  const queue = [Number(state.department.id)];
+                  while (queue.length > 0) {
+                    const curr = queue.shift()!;
+                    if (excluded.has(curr)) continue;
+                    excluded.add(curr);
+                    departments.forEach((d) => {
+                      if (Number(d.parent_department_id) === curr) {
+                        queue.push(Number(d.id));
+                      }
+                    });
+                  }
+                }
+                return departments
+                  .filter((department) => !excluded.has(Number(department.id)))
+                  .map((department) => ({
+                    value: department.id,
+                    label: department.department_name,
+                  }));
+              })()}
             />
           </div>
 

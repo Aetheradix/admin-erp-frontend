@@ -1,4 +1,4 @@
-import { Building2, GitBranch } from 'lucide-react';
+import { Building2, GitBranch, Plus } from 'lucide-react';
 import { Table } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { Button } from '@/components/ui/primitives/Button';
@@ -8,6 +8,8 @@ interface DepartmentsTableProps {
   departments: DepartmentHierarchyItem[];
   isLoading: boolean;
   canManageHierarchy: boolean;
+  canCreateDepartment?: boolean;
+  onCreateDepartment?: () => void;
   onConfigureLeadership: (department: DepartmentHierarchyItem) => void;
 }
 
@@ -15,6 +17,8 @@ export function DepartmentsTable({
   departments,
   isLoading,
   canManageHierarchy,
+  canCreateDepartment = false,
+  onCreateDepartment,
   onConfigureLeadership,
 }: DepartmentsTableProps) {
   const columns: ColumnsType<DepartmentHierarchyItem> = [
@@ -84,16 +88,41 @@ export function DepartmentsTable({
   ];
 
   return (
-    <div className="rounded-2xl bg-surface-elevated border border-border-subtle shadow-soft overflow-hidden p-3">
-      <Table
-        scroll={{ x: 'max-content' }}
-        columns={columns}
-        dataSource={departments}
-        rowKey="id"
-        loading={isLoading}
-        pagination={false}
-        className="premium-table"
-      />
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-1">
+        <div className="flex items-center gap-2">
+          <h2 className="text-sm font-bold text-foreground m-0">
+            Departments ({departments.length})
+          </h2>
+          <span className="text-xs text-muted-foreground hidden sm:inline">
+            Manage reporting heads and department parent-child hierarchy
+          </span>
+        </div>
+
+        {canCreateDepartment && onCreateDepartment && (
+          <Button
+            variant="primary"
+            size="small"
+            onClick={onCreateDepartment}
+            className="rounded-full px-4 h-8 font-bold text-xs inline-flex items-center gap-1.5 shadow-sm"
+          >
+            <Plus size={14} />
+            <span>Create Department</span>
+          </Button>
+        )}
+      </div>
+
+      <div className="rounded-2xl bg-surface-elevated border border-border-subtle shadow-soft overflow-hidden p-3">
+        <Table
+          scroll={{ x: 'max-content' }}
+          columns={columns}
+          dataSource={departments}
+          rowKey="id"
+          loading={isLoading}
+          pagination={false}
+          className="premium-table"
+        />
+      </div>
     </div>
   );
 }

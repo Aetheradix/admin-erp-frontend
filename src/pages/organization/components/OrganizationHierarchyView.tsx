@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { usePermission } from '@/hooks/usePermission';
 import type { HierarchyNodeUser } from '@/store/api/organizationApiSlice';
 import { ChangeManagerModal } from './ChangeManagerModal';
@@ -20,10 +21,13 @@ import { HierarchyListView } from './hierarchy/HierarchyListView';
 import { DepartmentsTable } from './hierarchy/DepartmentsTable';
 import { EditManagerDialog } from './hierarchy/EditManagerDialog';
 import { EditDepartmentDialog } from './hierarchy/EditDepartmentDialog';
+import { CreateDepartmentDialog } from './hierarchy/CreateDepartmentDialog';
 
 export function OrganizationHierarchyView() {
   const { can, isSuperadmin } = usePermission();
   const canManageHierarchy = isSuperadmin || can('organization:manage');
+  const canCreateDepartment = isSuperadmin || can('department:manage');
+  const [createDeptOpen, setCreateDeptOpen] = useState(false);
 
   const tree = useHierarchyTree();
   const modals = useHierarchyModals(tree.refetch);
@@ -167,6 +171,8 @@ export function OrganizationHierarchyView() {
           departments={departments}
           isLoading={isLoading}
           canManageHierarchy={canManageHierarchy}
+          canCreateDepartment={canCreateDepartment}
+          onCreateDepartment={() => setCreateDeptOpen(true)}
           onConfigureLeadership={openEditDepartment}
         />
       )}
@@ -256,6 +262,16 @@ export function OrganizationHierarchyView() {
         isUpdating={isUpdatingDept}
         onSave={saveDepartment}
         onClose={closeEditDepartment}
+      />
+
+      <CreateDepartmentDialog
+        open={createDeptOpen}
+        onClose={() => setCreateDeptOpen(false)}
+        flatUsers={flatUsers}
+        departments={departments}
+        onSuccess={() => {
+          tree.refetch();
+        }}
       />
 
       {/* ── ENTERPRISE REORG MODALS ── */}
