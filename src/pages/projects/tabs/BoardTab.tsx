@@ -31,7 +31,12 @@ export function BoardTab({
   const [filterPhase, setFilterPhase] = useState<string>('all');
   const [showStatusSettings, setShowStatusSettings] = useState(false);
   const [showSmartCreate, setShowSmartCreate] = useState(false);
-  const [selectedTask, setSelectedTask] = useState<ProjectTask | null>(null);
+  const [editingTask, setEditingTask] = useState<ProjectTask | null>(null);
+  const [selectedTaskId, setSelectedTaskId] = useState<number | null>(null);
+  const selectedTask = useMemo(
+    () => (selectedTaskId != null ? tasks.find((t) => t.id === selectedTaskId) ?? null : null),
+    [tasks, selectedTaskId]
+  );
   const [blockingTarget, setBlockingTarget] = useState<{
     task: ProjectTask;
     status: string;

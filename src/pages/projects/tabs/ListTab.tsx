@@ -10,8 +10,25 @@ import {
   Plus,
   AlertTriangle,
   CornerDownRight,
+  GitBranch,
+  Search,
+  Users,
+  Lock,
 } from 'lucide-react';
-import { Table, Card, Radio, Select, Tag, Space, Button, Modal, Input, message } from 'antd';
+import {
+  Table,
+  Card,
+  Radio,
+  Select,
+  Tag,
+  Space,
+  Button,
+  Modal,
+  Input,
+  message,
+  Progress,
+  Tooltip,
+} from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { projectService } from '@/services/projectService';
 import { SmartTaskCreateModal } from '../modals/SmartTaskCreateModal';
@@ -42,6 +59,11 @@ export function ListTab({
     [tasks, selectedTaskId]
   );
   const [showSmartCreate, setShowSmartCreate] = useState(false);
+  const [editingTask, setEditingTask] = useState<ProjectTask | null>(null);
+  const [createChildContext, setCreateChildContext] = useState<{
+    parentId?: number;
+    defaultType?: string;
+  }>({});
   const [blockingTarget, setBlockingTarget] = useState<{
     task: ProjectTask;
     status: string;

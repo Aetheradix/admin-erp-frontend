@@ -18,6 +18,7 @@ import {
   useCreateDependencyMutation,
   useDeleteDependencyMutation,
 } from '@/store/api/projectApiSlice';
+import { IssueTypeBadge } from '@/components/projects/IssueTypeBadge';
 
 interface TimelineTabProps {
   project: Project;
@@ -337,7 +338,7 @@ export function TimelineTab({
             } catch (err: unknown) {
               message.error(
                 (err as { data?: { message?: string } })?.data?.message ||
-                  'Failed to add dependency'
+                'Failed to add dependency'
               );
             }
           }}>
