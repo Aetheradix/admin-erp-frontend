@@ -51,6 +51,8 @@ export interface BackendProject {
   owner_email?: string;
   project_manager_id?: number;
   project_manager_name?: string;
+  team_lead_id?: number;
+  team_lead_name?: string;
   department_id?: number;
   department_name?: string;
   created_by?: number;
@@ -69,6 +71,10 @@ export interface BackendProject {
   mode?: 'simple' | 'advanced';
   steps?: string[];
   member_ids?: number[];
+  individual_member_ids?: number[];
+  team_ids?: number[];
+  teams?: { team_id: number; team_lead_id?: number | null; member_ids?: number[]; team_name?: string; color?: string; team_lead_name?: string; assigned_member_count?: number }[];
+  members?: ProjectMember[];
 }
 
 export interface BackendTask {
@@ -105,10 +111,39 @@ export interface BackendTask {
   sprint_id?: number | null;
   estimate_points?: number;
   estimate_hours?: number;
+  actual_hours?: number;
   remaining_hours?: number;
   is_billable?: boolean | number;
   progress?: number;
   blocked_reason?: string | null;
+  issue_key?: string;
+  labels?: string[];
+  team_id?: number | null;
+  team_name?: string;
+  parent_task_title?: string;
+  parent_issue_key?: string;
+  parent_task_type?: string;
+  child_count?: number;
+  completed_child_count?: number;
+  comment_count?: number;
+  attachment_count?: number;
+  assignees?: {
+    user_id: number;
+    username: string;
+    is_primary: number | boolean;
+    image_url?: string;
+    designation?: string;
+  }[];
+  assigned_teams?: {
+    team_id: number;
+    team_name: string;
+    team_color?: string;
+  }[];
+  team_ids?: number[];
+  assignee_ids?: number[];
+  needs_approval?: number | boolean;
+  approval_status?: 'none' | 'pending' | 'approved' | 'rejected';
+  owner_user_id?: number | null;
 }
 
 export interface BackendMilestone {
@@ -441,10 +476,16 @@ export const projectApiSlice = apiSlice.injectEndpoints({
 
     reassignTask: builder.mutation<
       BackendTask,
-      { id: number; new_user_id: number; new_manager_id?: number }
+      {
+        id: number;
+        new_user_id: number | null;
+        new_manager_id?: number | null;
+        department_id?: number | null;
+        dept_head_id?: number | null;
+      }
     >({
       query: ({ id, ...body }) => ({ url: `/tasks/${id}/reassign`, method: 'POST', body }),
-      invalidatesTags: ['Tasks'],
+      invalidatesTags: ['Tasks', 'Projects'],
     }),
 
     getTaskStats: builder.query<
@@ -685,6 +726,97 @@ export const projectApiSlice = apiSlice.injectEndpoints({
       query: (id) => ({ url: `/project-documents/templates/${id}`, method: 'DELETE' }),
       invalidatesTags: ['Projects'],
     }),
+
+    // ── Project Teams & Assignments ──────────────────────────────────────────
+    getProjectTeams: builder.query<Record<string, unknown>[], number>({
+      query: (projectId) => `/projects/${projectId}/teams`,
+      transformResponse: (res: unknown) =>
+        ((res as { data?: Record<string, unknown>[] })?.data ?? res ?? []) as Record<string, unknown>[],
+      providesTags: ['Projects'],
+    }),
+    assignProjectTeam: builder.mutation<
+      unknown,
+      { projectId: number; team_id: number; team_lead_id?: number | null; member_ids?: number[] }
+    >({
+      query: ({ projectId, ...body }) => ({ url: `/projects/${projectId}/teams`, method: 'POST', body }),
+      invalidatesTags: ['Projects'],
+    }),
+    removeProjectTeam: builder.mutation<void, { projectId: number; teamId: number }>({
+      query: ({ projectId, teamId }) => ({ url: `/projects/${projectId}/teams/${teamId}`, method: 'DELETE' }),
+      invalidatesTags: ['Projects'],
+    }),
+    updateProjectAssignments: builder.mutation<
+      BackendProject,
+      {
+        projectId: number;
+        project_manager_id?: number;
+        team_lead_id?: number | null;
+        teams?: { team_id: number; team_lead_id?: number | null; member_ids?: number[] }[];
+        individual_member_ids?: number[];
+      }
+    >({
+      query: ({ projectId, ...body }) => ({ url: `/projects/${projectId}/assignments`, method: 'PUT', body }),
+      invalidatesTags: ['Projects'],
+    }),
+
+    // ── Jira Issue Hierarchy, Assignments, Comments & Attachments ────────────
+    getProjectIssueTree: builder.query<{ tree: BackendTask[]; flat: BackendTask[] }, number>({
+      query: (projectId) => `/tasks/tree/${projectId}`,
+      transformResponse: (res: unknown) =>
+        ((res as { data?: { tree: BackendTask[]; flat: BackendTask[] } })?.data ?? { tree: [], flat: [] }) as {
+          tree: BackendTask[];
+          flat: BackendTask[];
+        },
+      providesTags: ['Tasks'],
+    }),
+    convertIssueType: builder.mutation<BackendTask, { id: number; task_type: string }>({
+      query: ({ id, task_type }) => ({ url: `/tasks/${id}/convert-type`, method: 'POST', body: { task_type } }),
+      invalidatesTags: ['Tasks', 'Projects'],
+    }),
+    updateTaskAssignments: builder.mutation<
+      BackendTask,
+      { id: number; primary_assignee_id?: number; assignee_ids?: number[]; team_ids?: number[] }
+    >({
+      query: ({ id, ...body }) => ({ url: `/tasks/${id}/assignments`, method: 'PUT', body }),
+      invalidatesTags: ['Tasks', 'Projects'],
+    }),
+    getTaskComments: builder.query<Record<string, unknown>[], number>({
+      query: (taskId) => `/tasks/${taskId}/comments`,
+      transformResponse: (res: unknown) =>
+        ((res as { data?: Record<string, unknown>[] })?.data ?? res ?? []) as Record<string, unknown>[],
+      providesTags: ['Tasks'],
+    }),
+    addTaskComment: builder.mutation<Record<string, unknown>, { taskId: number; comment: string }>({
+      query: ({ taskId, comment }) => ({ url: `/tasks/${taskId}/comments`, method: 'POST', body: { comment } }),
+      invalidatesTags: ['Tasks'],
+    }),
+    deleteTaskComment: builder.mutation<void, { taskId: number; commentId: number }>({
+      query: ({ taskId, commentId }) => ({ url: `/tasks/${taskId}/comments/${commentId}`, method: 'DELETE' }),
+      invalidatesTags: ['Tasks'],
+    }),
+    getTaskAttachments: builder.query<Record<string, unknown>[], number>({
+      query: (taskId) => `/tasks/${taskId}/attachments`,
+      transformResponse: (res: unknown) =>
+        ((res as { data?: Record<string, unknown>[] })?.data ?? res ?? []) as Record<string, unknown>[],
+      providesTags: ['Tasks'],
+    }),
+    addTaskAttachment: builder.mutation<
+      Record<string, unknown>,
+      { taskId: number; file_name: string; file_url: string; file_size?: number; mime_type?: string }
+    >({
+      query: ({ taskId, ...body }) => ({ url: `/tasks/${taskId}/attachments`, method: 'POST', body }),
+      invalidatesTags: ['Tasks'],
+    }),
+    deleteTaskAttachment: builder.mutation<void, { taskId: number; attachmentId: number }>({
+      query: ({ taskId, attachmentId }) => ({ url: `/tasks/${taskId}/attachments/${attachmentId}`, method: 'DELETE' }),
+      invalidatesTags: ['Tasks'],
+    }),
+    getTaskActivity: builder.query<ProjectActivity[], number>({
+      query: (taskId) => `/tasks/${taskId}/activity`,
+      transformResponse: (res: unknown) =>
+        ((res as { data?: ProjectActivity[] })?.data ?? res ?? []) as ProjectActivity[],
+      providesTags: ['Tasks'],
+    }),
   }),
 });
 
@@ -743,4 +875,18 @@ export const {
   useGetDocumentTemplatesQuery,
   useCreateDocumentTemplateMutation,
   useDeleteDocumentTemplateMutation,
+  useGetProjectTeamsQuery,
+  useAssignProjectTeamMutation,
+  useRemoveProjectTeamMutation,
+  useUpdateProjectAssignmentsMutation,
+  useGetProjectIssueTreeQuery,
+  useConvertIssueTypeMutation,
+  useUpdateTaskAssignmentsMutation,
+  useGetTaskCommentsQuery,
+  useAddTaskCommentMutation,
+  useDeleteTaskCommentMutation,
+  useGetTaskAttachmentsQuery,
+  useAddTaskAttachmentMutation,
+  useDeleteTaskAttachmentMutation,
+  useGetTaskActivityQuery,
 } = projectApiSlice;

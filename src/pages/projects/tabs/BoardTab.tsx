@@ -1,14 +1,16 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import type { Project, ProjectTask, Milestone } from '@/types/project';
 import type { ProjectPhase } from '@/types/phase';
 import type { TaskStatus } from '@/types/taskStatus';
-import { Clock, SlidersHorizontal, Plus, Sparkles, CheckSquare, AlertTriangle } from 'lucide-react';
-import { Button, Select, Tag, Card, Input, Badge, Radio, Space, Modal, message } from 'antd';
+import { Clock, SlidersHorizontal, Plus, Sparkles, CheckSquare, AlertTriangle, Users } from 'lucide-react';
+import { Button, Select, Tag, Card, Input, Badge, Radio, Space, Modal, message, Tooltip, Avatar } from 'antd';
 import { projectService } from '@/services/projectService';
 import { StatusSettingsModal } from '../modals/StatusSettingsModal';
 import { SmartTaskCreateModal } from '../modals/SmartTaskCreateModal';
 import { TaskDrawer } from '@/components/projects/TaskDrawer';
+import { IssueTypeBadge } from '@/components/projects/IssueTypeBadge';
 import { useCreateTaskRealMutation, useUpdateTaskRealMutation } from '@/store/api/projectApiSlice';
+import { useTaskPermissions } from '@/hooks/useTaskPermissions';
 
 interface BoardTabProps {
   project: Project;
@@ -35,6 +37,11 @@ export function BoardTab({
     status: string;
   } | null>(null);
   const [blockedReasonInput, setBlockedReasonInput] = useState('');
+  const [draggedTaskId, setDraggedTaskId] = useState<number | null>(null);
+  const [dragOverCol, setDragOverCol] = useState<string | null>(null);
+
+  const perms = useTaskPermissions(project);
+  const isAdvanced = project.mode === 'advanced';
 
   const [createTaskReal] = useCreateTaskRealMutation();
   const [updateTaskReal] = useUpdateTaskRealMutation();
@@ -51,40 +58,73 @@ export function BoardTab({
     return true;
   });
 
-  const handleStatusChange = async (task: ProjectTask, newStatus: string, reason?: string) => {
+  const handleStatusChange = async (task: ProjectTask, rawNewStatus: string, reason?: string) => {
+    if (!perms.canChangeStatus(task)) {
+      message.error('Members can only move their own tasks.');
+      return;
+    }
+
+    let newStatus = rawNewStatus;
+    let approvalPayload: Record<string, unknown> = {};
+
+    // Approval guardrail (Spec A6)
+    if (newStatus === 'Done' && task.needs_approval && task.approvalStatus !== 'approved') {
+      if (task.approvalStatus === 'pending') {
+        message.warning('Waiting for approval before Done.');
+        return;
+      }
+      newStatus = 'In Review';
+      approvalPayload = { approval_status: 'pending' };
+    }
+
     if (newStatus === 'Blocked' && !reason?.trim()) {
       setBlockingTarget({ task, status: newStatus });
       setBlockedReasonInput(task.remark || '');
       return;
     }
+
+    const leavingBlocked = task.status === 'Blocked' && newStatus !== 'Blocked';
+
     try {
       const backendStatus =
         newStatus === 'Done' || newStatus === 'Completed'
           ? 'Completed'
-          : newStatus === 'In Review' || newStatus === 'QA'
+          : newStatus === 'In Review'
             ? 'In Review'
             : newStatus === 'Blocked'
               ? 'Blocked'
               : newStatus === 'In Progress'
                 ? 'In Progress'
-                : 'Pending';
+                : newStatus === 'To Do' || newStatus === 'Pending'
+                  ? 'Pending'
+                  : newStatus;
       await updateTaskReal({
         id: task.id,
         data: {
           task_status: backendStatus,
           ...(newStatus === 'Blocked' ? { blocked_reason: reason?.trim() } : {}),
+          ...(leavingBlocked ? { blocked_reason: null } : {}),
+          ...approvalPayload,
         },
       }).unwrap();
-    } catch {
-      // offline fallback
+    } catch (err: unknown) {
+      const apiMsg = (err as { data?: { message?: string } })?.data?.message;
+      if (apiMsg) {
+        message.error(apiMsg);
+        return;
+      }
     }
     projectService.saveTask({
       id: task.id,
       status: newStatus,
-      ...(newStatus === 'Blocked' ? { remark: reason?.trim() } : {}),
+      ...(newStatus === 'Blocked' ? { remark: reason?.trim() } : leavingBlocked ? { remark: '' } : {}),
     });
     onTasksUpdated();
-    message.success(`Task moved to ${newStatus}`);
+    if (approvalPayload.approval_status === 'pending') {
+      message.info('Sent to In Review for approval before Done.');
+    } else {
+      message.success(`Task moved to ${newStatus}`);
+    }
   };
 
   const handleQuickAdd = async (statusName: string) => {
@@ -93,13 +133,15 @@ export function BoardTab({
       const backendStatus =
         statusName === 'Done' || statusName === 'Completed'
           ? 'Completed'
-          : statusName === 'In Review' || statusName === 'QA'
+          : statusName === 'In Review'
             ? 'In Review'
             : statusName === 'Blocked'
               ? 'Blocked'
               : statusName === 'In Progress'
                 ? 'In Progress'
-                : 'Pending';
+                : statusName === 'To Do' || statusName === 'Pending'
+                  ? 'Pending'
+                  : statusName;
       await createTaskReal({
         task_title: quickTitle.trim(),
         task_description: quickTitle.trim(),
@@ -184,10 +226,33 @@ export function BoardTab({
         {statuses.map((statusObj) => {
           const colTasks = filteredTasks.filter((t) => t.status === statusObj.name);
 
+          const isDropTarget = dragOverCol === statusObj.name;
           return (
             <div
               key={statusObj.id}
-              className="flex flex-col bg-surface-subtle/50 rounded-2xl border border-border-subtle p-3 min-w-70 w-75 shrink-0 min-h-130">
+              onDragOver={(e) => {
+                e.preventDefault();
+                if (dragOverCol !== statusObj.name) setDragOverCol(statusObj.name);
+              }}
+              onDragLeave={() => {
+                if (dragOverCol === statusObj.name) setDragOverCol(null);
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                setDragOverCol(null);
+                const droppedId = draggedTaskId ?? Number(e.dataTransfer.getData('text/plain'));
+                setDraggedTaskId(null);
+                if (!droppedId) return;
+                const draggedTask = tasks.find((t) => t.id === droppedId);
+                if (draggedTask && draggedTask.status !== statusObj.name) {
+                  handleStatusChange(draggedTask, statusObj.name);
+                }
+              }}
+              className={`flex flex-col rounded-2xl border p-3 min-w-70 w-75 shrink-0 min-h-130 transition-colors ${
+                isDropTarget
+                  ? 'bg-primary/5 border-primary border-dashed'
+                  : 'bg-surface-subtle/50 border-border-subtle'
+              }`}>
               {/* Column Header */}
               <div className="flex items-center justify-between px-1.5 py-1.5 mb-2">
                 <Space size={6}>
@@ -255,8 +320,20 @@ export function BoardTab({
                       <Card
                         key={task.id}
                         hoverable
-                        onClick={() => setSelectedTask(task)}
-                        className="rounded-xl border-border-subtle bg-background shadow-xs hover:border-primary/50 transition-all cursor-pointer group"
+                        draggable={perms.canChangeStatus(task)}
+                        onDragStart={(e) => {
+                          setDraggedTaskId(task.id);
+                          e.dataTransfer.setData('text/plain', String(task.id));
+                          e.dataTransfer.effectAllowed = 'move';
+                        }}
+                        onDragEnd={() => {
+                          setDraggedTaskId(null);
+                          setDragOverCol(null);
+                        }}
+                        onClick={() => setSelectedTaskId(task.id)}
+                        className={`rounded-xl border-border-subtle bg-background shadow-xs hover:border-primary/50 transition-all cursor-pointer group ${
+                          draggedTaskId === task.id ? 'opacity-50' : ''
+                        }`}
                         styles={{
                           body: {
                             padding: '12px',
@@ -264,10 +341,14 @@ export function BoardTab({
                             borderRadius: '12px',
                           },
                         }}>
+                        {/* Top row: Issue type badge + Key + Priority */}
                         <div className="flex items-center justify-between mb-1.5">
-                          <span className="text-[10px] font-mono font-bold text-primary">
-                            {project.key}-{task.keyNumber}
-                          </span>
+                          <div className="flex items-center gap-1.5">
+                            <IssueTypeBadge type={task.type || 'task'} compact advanced={isAdvanced} />
+                            <span className="text-[10px] font-mono font-bold text-primary">
+                              {task.issueKey || `${project.key}-${task.keyNumber}`}
+                            </span>
+                          </div>
                           <Tag
                             color={
                               task.priority === 'High'
@@ -289,6 +370,25 @@ export function BoardTab({
                           <div className="mb-2 px-2 py-1 rounded bg-red-500/10 border border-red-500/20 text-[10px] text-red-500 flex items-center gap-1">
                             <AlertTriangle size={10} className="shrink-0" />
                             <span className="truncate">{task.remark}</span>
+                          </div>
+                        )}
+
+                        {/* Labels */}
+                        {task.labels && task.labels.length > 0 && (
+                          <div className="flex flex-wrap gap-1 mb-2">
+                            {task.labels.slice(0, 3).map((label) => (
+                              <Tag
+                                key={label}
+                                bordered={false}
+                                className="text-[9px] font-semibold m-0 bg-primary/10 text-primary px-1.5 py-0 leading-4">
+                                {label}
+                              </Tag>
+                            ))}
+                            {task.labels.length > 3 && (
+                              <Tag bordered={false} className="text-[9px] m-0 bg-surface-elevated text-muted px-1.5 py-0 leading-4">
+                                +{task.labels.length - 3}
+                              </Tag>
+                            )}
                           </div>
                         )}
 
@@ -316,18 +416,46 @@ export function BoardTab({
                                 {task.subtasks.length}
                               </span>
                             )}
+                            {/* Multi-assignees avatars */}
+                            {task.assignees && task.assignees.length > 0 && (
+                              <Avatar.Group
+                                max={{ count: 2, style: { fontSize: 9, width: 18, height: 18, lineHeight: '18px' } }}
+                                size={18}>
+                                {task.assignees.map((a) => (
+                                  <Tooltip key={a.user_id} title={a.username}>
+                                    <Avatar
+                                      size={18}
+                                      src={a.image_url || undefined}
+                                      style={{ fontSize: 9, backgroundColor: 'var(--primary)' }}>
+                                      {(a.username || '?')[0].toUpperCase()}
+                                    </Avatar>
+                                  </Tooltip>
+                                ))}
+                              </Avatar.Group>
+                            )}
+                            {/* Team badge */}
+                            {task.teamName && (
+                              <Tooltip title={`Team: ${task.teamName}`}>
+                                <span className="flex items-center gap-0.5 text-[9px] text-muted bg-surface-elevated px-1 rounded">
+                                  <Users size={9} />
+                                  {task.teamName.slice(0, 8)}
+                                </span>
+                              </Tooltip>
+                            )}
                           </div>
 
                           {/* Quick Status Select */}
                           <div onClick={(e) => e.stopPropagation()}>
                             <Select
                               size="small"
+                              disabled={!perms.canChangeStatus(task)}
                               value={task.status}
                               onChange={(val) => handleStatusChange(task, val)}
                               className="w-28 text-[10px]"
                               options={statuses.map((s) => ({
                                 value: s.name,
                                 label: s.name,
+                                disabled: s.name === 'In Review' && !task.needs_approval && task.status !== 'In Review',
                               }))}
                             />
                           </div>
@@ -356,23 +484,40 @@ export function BoardTab({
         projectId={project.id}
         projectKey={project.key}
         phases={phases}
-        onClose={() => setShowSmartCreate(false)}
-        onSuccess={onTasksUpdated}
+        tasks={tasks}
+        projectMembers={project.members}
+        advanced={isAdvanced}
+        canManageMembers={perms.canManageMembers}
+        editTask={editingTask}
+        onClose={() => {
+          setShowSmartCreate(false);
+          setEditingTask(null);
+        }}
+        onSuccess={(savedTask, started) => {
+          setShowSmartCreate(false);
+          setEditingTask(null);
+          onTasksUpdated();
+          const newId = (savedTask as { task_id?: number } | undefined)?.task_id;
+          if (started && newId) {
+            setSelectedTaskId(newId);
+          }
+        }}
       />
 
       {/* Right-Side Task Details Drawer */}
       <TaskDrawer
         task={selectedTask}
         open={Boolean(selectedTask)}
-        onClose={() => setSelectedTask(null)}
+        advanced={isAdvanced}
+        canEdit={selectedTask ? perms.canEdit(selectedTask) : false}
+        onEditTask={(t) => {
+          setSelectedTaskId(null);
+          setEditingTask(t);
+          setShowSmartCreate(true);
+        }}
+        onClose={() => setSelectedTaskId(null)}
         onTaskUpdated={() => {
           onTasksUpdated();
-          if (selectedTask) {
-            const fresh = projectService
-              .getProjectTasks(project.id)
-              .find((t) => t.id === selectedTask.id);
-            if (fresh) setSelectedTask(fresh);
-          }
         }}
       />
 

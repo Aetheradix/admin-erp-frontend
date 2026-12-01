@@ -117,7 +117,7 @@ export interface SprintTaskHistory {
   remainingAtExit?: number;
 }
 
-export type ProjectTaskType = 'task' | 'approval' | 'bug' | 'feature';
+export type ProjectTaskType = 'epic' | 'story' | 'task' | 'bug' | 'subtask' | 'approval' | 'feature';
 export type ProjectTaskStatus = 'To Do' | 'In Progress' | 'In Review' | 'Done' | (string & {});
 
 export interface TaskComment {
@@ -149,6 +149,7 @@ export interface ProjectTask {
   parentTaskId?: number | null;
   sprintId?: number | null;
   keyNumber: number; // e.g. 1 for CDR-1
+  issueKey?: string; // e.g. PROJ-101
   title: string;
   description?: string;
   remark?: string;
@@ -156,8 +157,31 @@ export interface ProjectTask {
   status: ProjectTaskStatus;
   statusId?: number;
   priority: 'High' | 'Medium' | 'Low';
+  labels?: string[];
+  progress?: number;
   assigneeIds: number[];
   assigneeNames?: string[];
+  assignees?: {
+    user_id: number;
+    username: string;
+    is_primary: number | boolean;
+    image_url?: string;
+    designation?: string;
+  }[];
+  teamId?: number | null;
+  teamName?: string;
+  assignedTeams?: {
+    team_id: number;
+    team_name: string;
+    team_color?: string;
+  }[];
+  parentTaskTitle?: string;
+  parentIssueKey?: string;
+  parentTaskType?: ProjectTaskType;
+  childCount?: number;
+  completedChildCount?: number;
+  commentCount?: number;
+  attachmentCount?: number;
   collaboratorIds?: number[];
   collaboratorNames?: string[];
   startDate?: string;
@@ -173,7 +197,10 @@ export interface ProjectTask {
   subtasks?: ProjectTask[];
   comments?: TaskComment[];
   attachments?: TaskAttachment[];
-  approvalStatus?: 'pending' | 'approved' | 'rejected';
+  needs_approval?: boolean;
+  approvalStatus?: 'none' | 'pending' | 'approved' | 'rejected';
+  ownerUserId?: number;
+  blockedReason?: string;
   // 6A: Dynamic Ownership & Department Fields
   createdById?: number;
   createdByName?: string;

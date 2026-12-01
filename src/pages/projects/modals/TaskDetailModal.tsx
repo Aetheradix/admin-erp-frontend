@@ -6,6 +6,7 @@ import { projectService } from '@/services/projectService';
 import { departmentService } from '@/services/departmentService';
 import { useAuth } from '@/hooks/useAuth';
 import { useGetOrganizationHierarchyQuery } from '@/store/api/organizationApiSlice';
+import { IssueTypeBadge } from '@/components/projects/IssueTypeBadge';
 import {
   Clock,
   Calendar,
@@ -18,6 +19,9 @@ import {
   AlertCircle,
   Sparkles,
   UserCheck,
+  Users,
+  Tag as TagIcon,
+  Link2,
 } from 'lucide-react';
 import {
   Modal,
@@ -32,6 +36,8 @@ import {
   Divider,
   Alert,
   message,
+  Tooltip,
+  Avatar,
 } from 'antd';
 
 const { TextArea } = Input;
@@ -212,16 +218,26 @@ export function TaskDetailModal({
     <Modal
       title={
         <div className="flex items-center justify-between pr-8">
-          <Space>
+          <Space size={6}>
+            {/* Issue Type Badge */}
+            <IssueTypeBadge type={task.type || 'task'} />
+            {/* Issue Key */}
             <span className="font-mono text-xs font-bold text-primary px-2 py-0.5 rounded-md bg-primary/10">
-              {project.key}-{task.keyNumber}
+              {task.issueKey || `${project.key}-${task.keyNumber}`}
             </span>
+            {/* Parent breadcrumb */}
+            {task.parentTaskTitle && (
+              <Space size={4} className="text-[11px] text-muted">
+                <Link2 size={11} />
+                <span className="font-medium">{task.parentIssueKey || 'Parent'}</span>
+                <span className="text-muted/60">›</span>
+              </Space>
+            )}
             <Tag
               color={currentStatusObj?.color || 'blue'}
               className="font-bold uppercase text-[10px] m-0">
               {status}
             </Tag>
-            <span className="text-xs text-muted font-semibold capitalize">{task.type}</span>
           </Space>
         </div>
       }
@@ -535,6 +551,86 @@ export function TaskDetailModal({
                 icon={<AlertCircle size={14} />}
                 className="mt-3 text-xs"
               />
+            )}
+
+            {/* Labels */}
+            {task.labels && task.labels.length > 0 && (
+              <div className="mt-3 pt-3 border-t border-border/40">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-muted block mb-2 flex items-center gap-1">
+                  <TagIcon size={11} /> Labels
+                </span>
+                <div className="flex flex-wrap gap-1">
+                  {task.labels.map((label) => (
+                    <Tag
+                      key={label}
+                      bordered={false}
+                      className="text-[10px] font-semibold bg-primary/10 text-primary px-2 py-0.5 rounded-full m-0">
+                      {label}
+                    </Tag>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Multi-Assignees & Teams */}
+            {((task.assignees && task.assignees.length > 0) || (task.assignedTeams && task.assignedTeams.length > 0)) && (
+              <div className="mt-3 pt-3 border-t border-border/40">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-muted block mb-2 flex items-center gap-1">
+                  <Users size={11} /> Team & Assignees
+                </span>
+                {task.assignedTeams && task.assignedTeams.length > 0 && (
+                  <div className="mb-2">
+                    <span className="text-[10px] text-muted block mb-1">Teams:</span>
+                    <div className="flex flex-wrap gap-1">
+                      {task.assignedTeams.map((team) => (
+                        <Tag
+                          key={team.team_id}
+                          color="geekblue"
+                          className="text-[10px] font-semibold m-0">
+                          {team.team_name}
+                        </Tag>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {task.assignees && task.assignees.length > 0 && (
+                  <div>
+                    <span className="text-[10px] text-muted block mb-1">Assignees:</span>
+                    <Avatar.Group
+                      max={{ count: 4, style: { fontSize: 10, width: 22, height: 22, lineHeight: '22px' } }}
+                      size={22}>
+                      {task.assignees.map((a) => (
+                        <Tooltip key={a.user_id} title={`${a.username}${a.designation ? ` · ${a.designation}` : ''}`}>
+                          <Avatar
+                            size={22}
+                            src={a.image_url || undefined}
+                            style={{ fontSize: 10, backgroundColor: 'var(--primary)' }}>
+                            {(a.username || '?')[0].toUpperCase()}
+                          </Avatar>
+                        </Tooltip>
+                      ))}
+                    </Avatar.Group>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Child issue count */}
+            {(task.childCount ?? 0) > 0 && (
+              <div className="mt-3 pt-3 border-t border-border/40">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-muted block mb-1 flex items-center gap-1">
+                  <CheckSquare size={11} /> Child Issues
+                </span>
+                <div className="flex items-center gap-2 text-xs">
+                  <span className="text-muted">{task.completedChildCount ?? 0} / {task.childCount} completed</span>
+                  <div className="flex-1 h-1.5 bg-surface-elevated rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-green-500 rounded-full"
+                      style={{ width: `${task.childCount ? ((task.completedChildCount ?? 0) / task.childCount) * 100 : 0}%` }}
+                    />
+                  </div>
+                </div>
+              </div>
             )}
 
             {/* 6A: Task Ownership Structure */}

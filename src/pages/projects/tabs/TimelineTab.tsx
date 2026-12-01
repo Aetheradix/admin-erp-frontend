@@ -145,13 +145,16 @@ export function TimelineTab({
               const isCrit = showCriticalPath && task.isCritical;
               return (
                 <div key={task.id} className="h-12 px-4 flex items-center justify-between text-xs">
-                  <div className="min-w-0 pr-2">
-                    <span className="font-mono text-[10px] font-bold text-primary mr-2">
-                      {project.key}-{task.keyNumber}
-                    </span>
-                    <span className="font-semibold text-foreground truncate block">
-                      {task.title}
-                    </span>
+                  <div className="min-w-0 pr-2 flex items-center gap-2">
+                    <IssueTypeBadge type={task.type || 'task'} compact advanced={project.mode === 'advanced'} />
+                    <div className="min-w-0">
+                      <span className="font-mono text-[10px] font-bold text-primary mr-2">
+                        {task.issueKey || `${project.key}-${task.keyNumber}`}
+                      </span>
+                      <span className="font-semibold text-foreground truncate block">
+                        {task.title}
+                      </span>
+                    </div>
                   </div>
                   {isCrit && (
                     <span className="shrink-0 px-1.5 py-0.5 rounded text-[9px] font-bold bg-rose-500/15 text-rose-500 uppercase">
