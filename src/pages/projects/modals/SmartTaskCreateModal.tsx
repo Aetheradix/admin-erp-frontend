@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Modal,
   Steps,
@@ -16,6 +16,7 @@ import {
   Tooltip,
   message,
 } from 'antd';
+import type { RefSelectProps } from 'antd/es/select';
 import {
   Users,
   User,
@@ -27,6 +28,9 @@ import {
   ShieldCheck,
   UserPlus,
   Lock,
+  Search,
+  X,
+  ChevronDown,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import dayjs, { type Dayjs } from 'dayjs';
@@ -36,7 +40,9 @@ import {
   useUpdateTaskRealMutation,
   useGetMilestonesQuery,
   useGetSprintsQuery,
+  useGetProjectMembersQuery,
 } from '@/store/api/projectApiSlice';
+import { useGetUsersQuery } from '@/store/api/userSlice';
 import { useGetTeamsQuery, useGetTeamMembersQuery } from '@/store/api/teamsApiSlice';
 import type { Team, TeamMember } from '@/store/api/teamsApiSlice';
 import {
@@ -107,6 +113,12 @@ export const SmartTaskCreateModal: React.FC<SmartTaskCreateModalProps> = ({
   const { data: teams = [], isLoading: isLoadingTeams } = useGetTeamsQuery(undefined, {
     skip: !visible,
   });
+  const { data: fetchedProjectMembers = [] } = useGetProjectMembersQuery(projectId, {
+    skip: !visible || !projectId,
+  });
+  const { data: allUsers = [], isLoading: isLoadingUsers } = useGetUsersQuery(undefined, {
+    skip: !visible,
+  });
 
   // Wizard step: 0 = Task details, 1 = Who's doing it
   const [step, setStep] = useState<number>(0);
@@ -131,15 +143,19 @@ export const SmartTaskCreateModal: React.FC<SmartTaskCreateModalProps> = ({
   // Step 2 fields
   const [assignmentMode, setAssignmentMode] = useState<AssignmentMode>('single');
   const [singleAssigneeId, setSingleAssigneeId] = useState<number | null>(null); // null = Nobody yet
+  const [employeeDropdownOpen, setEmployeeDropdownOpen] = useState(false);
+  const [employeeSearch, setEmployeeSearch] = useState('');
+  const employeeSelectRef = useRef<RefSelectProps | null>(null);
   const [selectedTeamId, setSelectedTeamId] = useState<number | null>(null);
   const [teamScopeMode, setTeamScopeMode] = useState<TeamScopeMode>('all');
   const [selectedTeamMemberIds, setSelectedTeamMemberIds] = useState<number[]>([]);
   const [ownerUserId, setOwnerUserId] = useState<number | null>(null);
 
-  const projectMemberIdSet = useMemo(
-    () => new Set(projectMembers.map((m) => Number(m.userId))),
-    [projectMembers]
-  );
+  const projectMemberIdSet = useMemo(() => {
+    const set = new Set<number>(projectMembers.map((m) => Number(m.userId)));
+    fetchedProjectMembers.forEach((m) => set.add(Number(m.user_id)));
+    return set;
+  }, [projectMembers, fetchedProjectMembers]);
 
   // Team members for selected team
   const { data: selectedTeamMembers = [], isLoading: isLoadingTeamMembers } = useGetTeamMembersQuery(
@@ -205,13 +221,15 @@ export const SmartTaskCreateModal: React.FC<SmartTaskCreateModalProps> = ({
       setNeedsApproval(false);
       setIsBillable(true);
       setAssignmentMode('single');
-      setSingleAssigneeId(user?.id ?? null);
+      setSingleAssigneeId(null);
+      setEmployeeDropdownOpen(false);
+      setEmployeeSearch('');
       setSelectedTeamId(null);
       setTeamScopeMode('all');
       setSelectedTeamMemberIds([]);
-      setOwnerUserId(user?.id ?? null);
+      setOwnerUserId(null);
     }
-  }, [visible, editTask, defaultIssueType, defaultParentTaskId, user?.id]);
+  }, [visible, editTask, defaultIssueType, defaultParentTaskId]);
 
   // Inherit milestone from parent task when parent changes in create mode
   useEffect(() => {
@@ -251,16 +269,100 @@ export const SmartTaskCreateModal: React.FC<SmartTaskCreateModalProps> = ({
     isEditMode,
   ]);
 
-  // Sorted project members with current user first marked (me)
-  const sortedProjectMembers = useMemo(() => {
-    const list = [...projectMembers];
+  // Unified searchable employee list: current user first, then project members, then company staff
+  interface SelectableEmployee {
+    id: number;
+    name: string;
+    email: string;
+    avatar?: string;
+    designation?: string;
+    department?: string;
+    roleLabel?: string;
+    isProjectMember: boolean;
+  }
+
+  const selectableEmployees: SelectableEmployee[] = useMemo(() => {
+    const map = new Map<number, SelectableEmployee>();
+
+    // 1. Project members from props
+    projectMembers.forEach((m) => {
+      const uid = Number(m.userId);
+      if (!uid) return;
+      map.set(uid, {
+        id: uid,
+        name: m.name || m.email || `User #${uid}`,
+        email: m.email || '',
+        avatar: m.avatar,
+        roleLabel: m.role ? m.role.charAt(0).toUpperCase() + m.role.slice(1) : 'Member',
+        isProjectMember: true,
+      });
+    });
+
+    // 2. Live project members from backend query
+    fetchedProjectMembers.forEach((m) => {
+      const uid = Number(m.user_id);
+      if (!uid) return;
+      const prev = map.get(uid);
+      map.set(uid, {
+        id: uid,
+        name: m.name || prev?.name || m.email || `User #${uid}`,
+        email: m.email || prev?.email || '',
+        avatar: m.image_url || prev?.avatar,
+        designation: m.designation || prev?.designation,
+        department: m.department || prev?.department,
+        roleLabel: m.role ? m.role.charAt(0).toUpperCase() + m.role.slice(1) : prev?.roleLabel || 'Member',
+        isProjectMember: true,
+      });
+    });
+
+    // 3. All company staff from /users (enrich existing + add others if lead/admin or fallback)
+    allUsers.forEach((u) => {
+      const uid = Number(u.id);
+      if (!uid) return;
+      const existing = map.get(uid);
+      const isMember = projectMemberIdSet.has(uid);
+      if (!existing && !canManageMembers && projectMemberIdSet.size > 0) {
+        return;
+      }
+      map.set(uid, {
+        id: uid,
+        name: existing?.name || u.name || u.username || u.email || `User #${uid}`,
+        email: existing?.email || u.email || '',
+        avatar: existing?.avatar || u.image_url || u.image,
+        designation: existing?.designation || u.designation || u.role,
+        department: existing?.department || u.department,
+        roleLabel: existing?.roleLabel || (isMember ? 'Member' : 'Employee'),
+        isProjectMember: isMember,
+      });
+    });
+
+    const list = Array.from(map.values());
     list.sort((a, b) => {
-      if (Number(a.userId) === Number(user?.id)) return -1;
-      if (Number(b.userId) === Number(user?.id)) return 1;
-      return (a.name || '').localeCompare(b.name || '');
+      if (a.id === Number(user?.id)) return -1;
+      if (b.id === Number(user?.id)) return 1;
+      if (a.isProjectMember !== b.isProjectMember) return a.isProjectMember ? -1 : 1;
+      return a.name.localeCompare(b.name);
     });
     return list;
-  }, [projectMembers, user?.id]);
+  }, [projectMembers, fetchedProjectMembers, allUsers, projectMemberIdSet, canManageMembers, user?.id]);
+
+  const selectedSingleEmployee = useMemo(
+    () =>
+      singleAssigneeId != null
+        ? selectableEmployees.find((e) => e.id === Number(singleAssigneeId)) || {
+            id: Number(singleAssigneeId),
+            name:
+              editTask?.assignedToId === Number(singleAssigneeId) && editTask?.assignedToName
+                ? editTask.assignedToName
+                : Number(singleAssigneeId) === Number(user?.id)
+                  ? user?.username || 'Me'
+                  : `User #${singleAssigneeId}`,
+            email: '',
+            isProjectMember: true,
+          }
+        : null,
+    [singleAssigneeId, selectableEmployees, editTask?.assignedToId, editTask?.assignedToName, user?.id, user?.username]
+  );
 
   // Valid parents for the selected task type (A5)
   const validParentTasks = useMemo(() => {
@@ -367,12 +469,10 @@ export const SmartTaskCreateModal: React.FC<SmartTaskCreateModalProps> = ({
   // Spec summary line
   const summaryLine = useMemo(() => {
     if (assignmentMode === 'single') {
-      if (!singleAssigneeId) {
+      if (!selectedSingleEmployee) {
         return 'Nobody yet. The task goes on the board unassigned.';
       }
-      const m = projectMembers.find((p) => Number(p.userId) === Number(singleAssigneeId));
-      const name = m?.name || (Number(singleAssigneeId) === Number(user?.id) ? user?.username : 'Selected member');
-      return `${name} will do this task`;
+      return `${selectedSingleEmployee.name} will do this task`;
     }
 
     if (!selectedTeam) {
@@ -387,7 +487,7 @@ export const SmartTaskCreateModal: React.FC<SmartTaskCreateModalProps> = ({
     const orderedIds = resolvedAssignees;
     const names = orderedIds.map((uid) => {
       const tm = selectedTeamMembers.find((m) => Number(m.id) === Number(uid));
-      const pm = projectMembers.find((m) => Number(m.userId) === Number(uid));
+      const pm = selectableEmployees.find((p) => p.id === Number(uid));
       const base = tm?.name || tm?.username || pm?.name || `User #${uid}`;
       return orderedIds.length >= 2 && Number(uid) === Number(ownerUserId) ? `${base} ★` : base;
     });
@@ -398,10 +498,8 @@ export const SmartTaskCreateModal: React.FC<SmartTaskCreateModalProps> = ({
     return `${prefix} (${names.join(', ')})`;
   }, [
     assignmentMode,
-    singleAssigneeId,
-    projectMembers,
-    user?.id,
-    user?.username,
+    selectedSingleEmployee,
+    selectableEmployees,
     selectedTeam,
     selectedTeamMembers,
     selectedTeamMemberIds,
@@ -633,16 +731,16 @@ export const SmartTaskCreateModal: React.FC<SmartTaskCreateModalProps> = ({
                     options={
                       isEditMode
                         ? [
-                            { value: 'To Do', label: 'To Do' },
-                            { value: 'In Progress', label: 'In Progress' },
-                            { value: 'In Review', label: 'In Review (auto via approval)', disabled: true },
-                            { value: 'Blocked', label: 'Blocked' },
-                            { value: 'Done', label: 'Done' },
-                          ]
+                          { value: 'To Do', label: 'To Do' },
+                          { value: 'In Progress', label: 'In Progress' },
+                          { value: 'In Review', label: 'In Review (auto via approval)', disabled: true },
+                          { value: 'Blocked', label: 'Blocked' },
+                          { value: 'Done', label: 'Done' },
+                        ]
                         : [
-                            { value: 'To Do', label: 'To Do' },
-                            { value: 'In Progress', label: 'In Progress' },
-                          ]
+                          { value: 'To Do', label: 'To Do' },
+                          { value: 'In Progress', label: 'In Progress' },
+                        ]
                     }
                   />
                 </div>
@@ -803,57 +901,202 @@ export const SmartTaskCreateModal: React.FC<SmartTaskCreateModalProps> = ({
               />
 
               {assignmentMode === 'single' ? (
-                <div className="space-y-2">
-                  {/* Nobody yet */}
+                <div className="space-y-3">
+                  {/* Clickable Assignee Area (Nobody yet OR Assigned Employee Card) */}
                   <div
-                    onClick={() => setSingleAssigneeId(null)}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => {
+                      setEmployeeDropdownOpen(true);
+                      setTimeout(() => employeeSelectRef.current?.focus(), 0);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setEmployeeDropdownOpen(true);
+                        setTimeout(() => employeeSelectRef.current?.focus(), 0);
+                      }
+                    }}
                     className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer transition-all ${
-                      singleAssigneeId === null
+                      selectedSingleEmployee
                         ? 'border-primary bg-primary/5 ring-1 ring-primary/30'
-                        : 'border-border/60 hover:border-border'
+                        : 'border-dashed border-border hover:border-primary/60 hover:bg-primary/5'
                     }`}
                   >
-                    <div>
-                      <div className="text-sm font-semibold text-main">Nobody yet</div>
-                      <div className="text-xs text-muted">Assign later on the board</div>
-                    </div>
-                    {singleAssigneeId === null && <Check size={16} className="text-primary" />}
-                  </div>
-
-                  {/* Project members */}
-                  <div className="space-y-1.5 max-h-[280px] overflow-y-auto pr-1">
-                    {sortedProjectMembers.map((m) => {
-                      const isMe = Number(m.userId) === Number(user?.id);
-                      const isSelected = Number(singleAssigneeId) === Number(m.userId);
-                      return (
-                        <div
-                          key={m.userId}
-                          onClick={() => setSingleAssigneeId(Number(m.userId))}
-                          className={`flex items-center justify-between p-2.5 rounded-xl border cursor-pointer transition-all ${
-                            isSelected
-                              ? 'border-primary bg-primary/5 ring-1 ring-primary/30'
-                              : 'border-border/60 hover:border-border'
-                          }`}
-                        >
-                          <div className="flex items-center gap-3 min-w-0">
-                            <Avatar src={m.avatar} size={32}>
-                              {(m.name || 'U').slice(0, 1).toUpperCase()}
-                            </Avatar>
-                            <div className="min-w-0">
-                              <div className="text-sm font-semibold text-main truncate">
-                                {m.name} {isMe && <span className="text-xs text-primary font-bold">(me)</span>}
-                              </div>
-                              <div className="text-xs text-muted truncate">
-                                {m.role ? m.role.charAt(0).toUpperCase() + m.role.slice(1) : 'Member'}
-                                {m.email ? ` · ${m.email}` : ''}
-                              </div>
+                    {selectedSingleEmployee ? (
+                      <>
+                        <div className="flex items-center gap-3 min-w-0">
+                          <Avatar src={selectedSingleEmployee.avatar} size={36} className="shrink-0 bg-primary text-white font-bold">
+                            {selectedSingleEmployee.name.slice(0, 1).toUpperCase()}
+                          </Avatar>
+                          <div className="min-w-0">
+                            <div className="text-sm font-bold text-main truncate flex items-center gap-1.5">
+                              {selectedSingleEmployee.name}
+                              {selectedSingleEmployee.id === Number(user?.id) && (
+                                <span className="text-xs text-primary font-bold">(me)</span>
+                              )}
+                            </div>
+                            <div className="text-xs text-muted truncate">
+                              {selectedSingleEmployee.designation || selectedSingleEmployee.roleLabel || 'Assignee'}
+                              {selectedSingleEmployee.department ? ` · ${selectedSingleEmployee.department}` : ''}
+                              <span className="ml-1.5 text-[11px] text-primary/80">· Click to change</span>
                             </div>
                           </div>
-                          {isSelected && <Check size={16} className="text-primary shrink-0" />}
                         </div>
-                      );
-                    })}
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <Tooltip title="Remove assignment">
+                            <Button
+                              type="text"
+                              size="small"
+                              icon={<X size={14} />}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSingleAssigneeId(null);
+                                setEmployeeDropdownOpen(false);
+                              }}
+                              aria-label="Remove assignment"
+                            />
+                          </Tooltip>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-9 h-9 rounded-full bg-surface-elevated border border-border/60 flex items-center justify-center text-muted shrink-0">
+                            <Search size={15} />
+                          </div>
+                          <div>
+                            <div className="text-sm font-semibold text-main">Nobody yet</div>
+                            <div className="text-xs text-muted">
+                              Click here to search and assign an employee, or leave unassigned
+                            </div>
+                          </div>
+                        </div>
+                        <ChevronDown size={16} className="text-muted shrink-0" />
+                      </>
+                    )}
                   </div>
+
+                  {/* Searchable Employee Dropdown */}
+                  <div>
+                    <Select
+                      ref={employeeSelectRef}
+                      showSearch
+                      allowClear
+                      size="large"
+                      className="w-full"
+                      loading={isLoadingUsers}
+                      open={employeeDropdownOpen}
+                      onDropdownVisibleChange={(open) => setEmployeeDropdownOpen(open)}
+                      searchValue={employeeSearch}
+                      onSearch={(val) => setEmployeeSearch(val)}
+                      value={singleAssigneeId ?? undefined}
+                      placeholder="Search employees by name, designation, or department..."
+                      suffixIcon={<Search size={14} className="text-muted" />}
+                      getPopupContainer={() => document.body}
+                      filterOption={(input, option) => {
+                        const emp = (option as { employee?: SelectableEmployee } | undefined)?.employee;
+                        if (!emp) return false;
+                        const haystack = `${emp.name} ${emp.email} ${emp.designation || ''} ${emp.department || ''}`.toLowerCase();
+                        return haystack.includes(input.toLowerCase());
+                      }}
+                      onChange={(val) => {
+                        setSingleAssigneeId(val != null ? Number(val) : null);
+                        setEmployeeSearch('');
+                        setEmployeeDropdownOpen(false);
+                      }}
+                      onClear={() => {
+                        setSingleAssigneeId(null);
+                        setEmployeeSearch('');
+                      }}
+                      options={selectableEmployees.map((emp) => ({
+                        value: emp.id,
+                        label: emp.name,
+                        employee: emp,
+                      }))}
+                      optionRender={(option) => {
+                        const emp = (option.data as { employee: SelectableEmployee }).employee;
+                        const isMe = emp.id === Number(user?.id);
+                        const isSelected = emp.id === Number(singleAssigneeId);
+                        return (
+                          <div className="flex items-center justify-between gap-2 py-1">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <Avatar src={emp.avatar} size={28} className="shrink-0 bg-primary/15 text-primary font-bold text-xs">
+                                {emp.name.slice(0, 1).toUpperCase()}
+                              </Avatar>
+                              <div className="min-w-0">
+                                <div className="text-xs font-semibold text-main truncate">
+                                  {emp.name} {isMe && <span className="text-primary font-bold">(me)</span>}
+                                </div>
+                                <div className="text-[11px] text-muted truncate">
+                                  {emp.designation || emp.roleLabel || 'Employee'}
+                                  {emp.department ? ` · ${emp.department}` : ''}
+                                </div>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              {emp.isProjectMember && (
+                                <Tag color="blue" className="m-0 text-[10px]">
+                                  Project
+                                </Tag>
+                              )}
+                              {isSelected && <Check size={14} className="text-primary" />}
+                            </div>
+                          </div>
+                        );
+                      }}
+                    />
+                  </div>
+
+                  {/* Quick-pick employee list (click directly to assign) */}
+                  {selectableEmployees.length > 0 && (
+                    <div className="space-y-1.5 max-h-[210px] overflow-y-auto pr-1">
+                      <div className="text-[11px] font-semibold text-muted uppercase tracking-wider px-0.5">
+                        Quick select ({selectableEmployees.length})
+                      </div>
+                      {selectableEmployees.map((emp) => {
+                        const isMe = emp.id === Number(user?.id);
+                        const isSelected = Number(singleAssigneeId) === emp.id;
+                        return (
+                          <div
+                            key={emp.id}
+                            onClick={() => {
+                              setSingleAssigneeId(isSelected ? null : emp.id);
+                              setEmployeeDropdownOpen(false);
+                            }}
+                            className={`flex items-center justify-between p-2.5 rounded-xl border cursor-pointer transition-all ${
+                              isSelected
+                                ? 'border-primary bg-primary/5 ring-1 ring-primary/30'
+                                : 'border-border/60 hover:border-border'
+                            }`}
+                          >
+                            <div className="flex items-center gap-3 min-w-0">
+                              <Avatar src={emp.avatar} size={30} className="shrink-0">
+                                {emp.name.slice(0, 1).toUpperCase()}
+                              </Avatar>
+                              <div className="min-w-0">
+                                <div className="text-sm font-semibold text-main truncate">
+                                  {emp.name} {isMe && <span className="text-xs text-primary font-bold">(me)</span>}
+                                </div>
+                                <div className="text-xs text-muted truncate">
+                                  {emp.designation || emp.roleLabel || 'Member'}
+                                  {emp.department ? ` · ${emp.department}` : ''}
+                                </div>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              {!emp.isProjectMember && canManageMembers && (
+                                <Tag color="blue" className="m-0 text-[10px]">
+                                  Will be added
+                                </Tag>
+                              )}
+                              {isSelected && <Check size={16} className="text-primary shrink-0" />}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="space-y-3">
@@ -873,11 +1116,10 @@ export const SmartTaskCreateModal: React.FC<SmartTaskCreateModalProps> = ({
                             key={t.id}
                             type="button"
                             onClick={() => setSelectedTeamId(Number(t.id))}
-                            className={`text-left p-2.5 rounded-xl border transition-all ${
-                              isSel
-                                ? 'border-primary bg-primary/5 ring-1 ring-primary/30'
-                                : 'border-border/60 hover:border-border bg-surface'
-                            }`}
+                            className={`text-left p-2.5 rounded-xl border transition-all ${isSel
+                              ? 'border-primary bg-primary/5 ring-1 ring-primary/30'
+                              : 'border-border/60 hover:border-border bg-surface'
+                              }`}
                           >
                             <div className="text-xs font-bold text-main truncate">{t.name}</div>
                             <div className="text-[11px] text-muted truncate mt-0.5">
@@ -934,13 +1176,12 @@ export const SmartTaskCreateModal: React.FC<SmartTaskCreateModalProps> = ({
                               >
                                 <div
                                   onClick={() => !isDisabled && handleToggleTeamMember(member)}
-                                  className={`flex items-center justify-between p-2 rounded-lg border transition-all ${
-                                    isDisabled
-                                      ? 'opacity-50 cursor-not-allowed border-border/30 bg-surface'
-                                      : isChecked
-                                        ? 'border-primary/40 bg-primary/5 cursor-pointer'
-                                        : 'border-border/40 hover:border-border cursor-pointer'
-                                  }`}
+                                  className={`flex items-center justify-between p-2 rounded-lg border transition-all ${isDisabled
+                                    ? 'opacity-50 cursor-not-allowed border-border/30 bg-surface'
+                                    : isChecked
+                                      ? 'border-primary/40 bg-primary/5 cursor-pointer'
+                                      : 'border-border/40 hover:border-border cursor-pointer'
+                                    }`}
                                 >
                                   <div className="flex items-center gap-2.5 min-w-0">
                                     <Checkbox checked={isChecked} disabled={isDisabled} />

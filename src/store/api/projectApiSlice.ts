@@ -476,10 +476,16 @@ export const projectApiSlice = apiSlice.injectEndpoints({
 
     reassignTask: builder.mutation<
       BackendTask,
-      { id: number; new_user_id: number; new_manager_id?: number }
+      {
+        id: number;
+        new_user_id: number | null;
+        new_manager_id?: number | null;
+        department_id?: number | null;
+        dept_head_id?: number | null;
+      }
     >({
       query: ({ id, ...body }) => ({ url: `/tasks/${id}/reassign`, method: 'POST', body }),
-      invalidatesTags: ['Tasks'],
+      invalidatesTags: ['Tasks', 'Projects'],
     }),
 
     getTaskStats: builder.query<

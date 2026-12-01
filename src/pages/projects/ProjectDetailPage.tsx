@@ -44,6 +44,7 @@ import {
   useGetProjectByIdQuery,
   useUpdateProjectMutation,
   useGetProjectTasksQuery,
+  useGetProjectMembersQuery,
   useGetMilestonesQuery,
   useGetSprintsQuery,
   useGetDependenciesQuery,
@@ -263,6 +264,10 @@ export function ProjectDetailPage() {
     projectId ? { projectId } : undefined,
     { skip: !projectId || isNaN(projectId) }
   );
+  const { data: backendMembers = [], refetch: refetchMembers } = useGetProjectMembersQuery(
+    projectId!,
+    { skip: !projectId || isNaN(projectId) }
+  );
 
   const { data: backendMilestones = [], refetch: refetchMilestones } = useGetMilestonesQuery(
     projectId!,
@@ -325,6 +330,7 @@ export function ProjectDetailPage() {
   const loadData = () => {
     refetchReal();
     refetchTasks();
+    refetchMembers();
     refetchMilestones();
     refetchSprints();
     refetchDeps();
@@ -363,7 +369,28 @@ export function ProjectDetailPage() {
   }, [backendProject, backendTasks, localTasks]);
 
   // Prefer backend data, fall back to local
-  const project: Project | null = backendProject ? mapBackendToLocal(backendProject) : localProject;
+  const project: Project | null = useMemo(() => {
+    const base = backendProject ? mapBackendToLocal(backendProject) : localProject;
+    if (!base) return null;
+    if (backendMembers.length > 0) {
+      const mappedMembers = backendMembers.map((m) => {
+        const rawRole = String(m.role || 'member').toLowerCase();
+        const normRole: 'lead' | 'manager' | 'member' | 'viewer' =
+          rawRole === 'lead' || rawRole === 'manager' || rawRole === 'viewer'
+            ? rawRole
+            : 'member';
+        return {
+          userId: Number(m.user_id),
+          name: m.name || m.email || `User #${m.user_id}`,
+          email: m.email || '',
+          avatar: m.image_url,
+          role: normRole,
+        };
+      });
+      return { ...base, members: mappedMembers };
+    }
+    return base;
+  }, [backendProject, localProject, backendMembers]);
   const perms = useTaskPermissions(project);
 
   if (loadingReal) {

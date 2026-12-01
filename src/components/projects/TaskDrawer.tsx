@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   Drawer,
   Space,
@@ -31,11 +31,11 @@ import {
 } from 'lucide-react';
 import { StatusTag } from './StatusTag';
 import { PriorityTag } from './PriorityTag';
-import { EmployeeSelector } from './EmployeeSelector';
+import { EmployeeSelector, type ResolvedEmployeeOrg } from './EmployeeSelector';
 import { IssueTypeBadge } from './IssueTypeBadge';
 import { projectService } from '@/services/projectService';
-import { departmentService } from '@/services/departmentService';
 import { useAuth } from '@/hooks/useAuth';
+import { useGetOrganizationHierarchyQuery } from '@/store/api/organizationApiSlice';
 import {
   useUpdateTaskRealMutation,
   useReassignTaskMutation,
@@ -80,6 +80,48 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
     task?.id as number,
     { skip: !task?.id || activeTab !== 'activity' }
   );
+  const { data: orgResponse } = useGetOrganizationHierarchyQuery(undefined, { skip: !open });
+
+  // Resolve real reporting manager, department head, and department from the assigned employee's org profile
+  const resolvedOrg = useMemo(() => {
+    const assigneeId = task?.assignedToId;
+    if (!assigneeId) {
+      return {
+        reportingManagerName: null as string | null,
+        deptHeadName: null as string | null,
+        departmentName: null as string | null,
+      };
+    }
+
+    const flatUsers = orgResponse?.data?.flatUsers ?? [];
+    const departments = orgResponse?.data?.departments ?? [];
+    const orgUser = flatUsers.find((u) => Number(u.id) === Number(assigneeId));
+
+    const matchedDept = orgUser
+      ? departments.find((d) =>
+          orgUser.department_id
+            ? Number(d.id) === Number(orgUser.department_id)
+            : Boolean(
+                orgUser.department &&
+                  d.department_name.toLowerCase().trim() === orgUser.department.toLowerCase().trim()
+              )
+        )
+      : undefined;
+
+    return {
+      reportingManagerName:
+        task?.reportingManagerName || orgUser?.reporting_manager_name || null,
+      deptHeadName: task?.deptHeadName || matchedDept?.head_name || null,
+      departmentName:
+        task?.departmentName || matchedDept?.department_name || orgUser?.department || null,
+    };
+  }, [
+    task?.assignedToId,
+    task?.reportingManagerName,
+    task?.deptHeadName,
+    task?.departmentName,
+    orgResponse,
+  ]);
 
   if (!task) return null;
 
@@ -156,29 +198,43 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
     if (onTaskUpdated) onTaskUpdated();
   };
 
-  const handleAssigneeChange = async (newUserId: number) => {
-    const emp = departmentService.getEmployeeById(newUserId);
-    if (!emp) return;
+  const handleAssigneeChange = async (
+    newUserId: number | undefined,
+    empMeta?: ResolvedEmployeeOrg
+  ) => {
+    if (!canEdit) {
+      message.error('Members can only update their own tasks.');
+      return;
+    }
 
     try {
-      projectService.reassignTask(
-        task.id,
-        emp.userId,
-        emp.userName,
-        user?.id || 1,
-        user?.username || 'Current User',
-        'Reassigned from Task Drawer'
-      );
-      await reassignTaskMutation({
-        id: task.id,
-        new_user_id: emp.userId,
-        new_manager_id: emp.reportingManagerId,
-      }).unwrap();
-      message.success(`Task reassigned to ${emp.userName}`);
-    } catch {
-      message.success(`Task reassigned to ${emp.userName} (local)`);
+      if (!newUserId) {
+        await reassignTaskMutation({
+          id: task.id,
+          new_user_id: null,
+          new_manager_id: null,
+          department_id: null,
+          dept_head_id: null,
+        }).unwrap();
+        message.success('Assignee removed');
+      } else {
+        await reassignTaskMutation({
+          id: task.id,
+          new_user_id: newUserId,
+          new_manager_id: empMeta?.reportingManagerId ?? null,
+          department_id: empMeta?.departmentId ?? null,
+          dept_head_id: empMeta?.deptHeadId ?? null,
+        }).unwrap();
+        message.success(
+          empMeta?.userName ? `Task reassigned to ${empMeta.userName}` : 'Task reassigned'
+        );
+      }
+      if (onTaskUpdated) onTaskUpdated();
+    } catch (err: unknown) {
+      const apiMsg =
+        (err as { data?: { message?: string } })?.data?.message || 'Failed to update assignee';
+      message.error(apiMsg);
     }
-    if (onTaskUpdated) onTaskUpdated();
   };
 
   const handleSaveTitle = () => {
@@ -402,9 +458,11 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
                       </span>
                       <div className="w-56">
                         <EmployeeSelector
-                          value={task.assignedToId}
+                          value={task.assignedToId || undefined}
+                          fallbackLabel={task.assignedToId ? task.assignedToName : undefined}
                           onChange={handleAssigneeChange}
-                          placeholder={task.assignedToName || 'Select Assignee'}
+                          placeholder="Not assigned"
+                          disabled={!canEdit}
                           size="small"
                         />
                       </div>
@@ -449,9 +507,13 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
                       <span className="text-muted flex items-center gap-1.5">
                         <ShieldCheck size={13} className="text-primary" /> Reporting Manager:
                       </span>
-                      <span className="font-semibold text-foreground">
-                        {task.reportingManagerName || 'Auto-identified on assignment'}
-                      </span>
+                      {resolvedOrg.reportingManagerName ? (
+                        <span className="font-semibold text-foreground">
+                          {resolvedOrg.reportingManagerName}
+                        </span>
+                      ) : (
+                        <span className="text-muted">Not assigned</span>
+                      )}
                     </div>
 
                     {/* Department Head */}
@@ -459,9 +521,13 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
                       <span className="text-muted flex items-center gap-1.5">
                         <UserCheck size={13} className="text-primary" /> Department Head:
                       </span>
-                      <span className="font-semibold text-foreground">
-                        {task.deptHeadName || 'Auto-identified from department'}
-                      </span>
+                      {resolvedOrg.deptHeadName ? (
+                        <span className="font-semibold text-foreground">
+                          {resolvedOrg.deptHeadName}
+                        </span>
+                      ) : (
+                        <span className="text-muted">Not assigned</span>
+                      )}
                     </div>
 
                     {/* Department */}
@@ -469,9 +535,13 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
                       <span className="text-muted flex items-center gap-1.5">
                         <Building2 size={13} className="text-primary" /> Department:
                       </span>
-                      <Tag color="blue" className="m-0 text-xs">
-                        {task.departmentName || 'General'}
-                      </Tag>
+                      {resolvedOrg.departmentName ? (
+                        <Tag color="blue" className="m-0 text-xs">
+                          {resolvedOrg.departmentName}
+                        </Tag>
+                      ) : (
+                        <span className="text-muted">Not assigned</span>
+                      )}
                     </div>
                   </div>
                 </div>
