@@ -228,7 +228,7 @@ export function OverviewTab({
               <div
                 key={typeKey}
                 className="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-surface-subtle/60 border border-border-subtle">
-                <IssueTypeBadge type={typeKey} />
+                <IssueTypeBadge type={typeKey} advanced={project.mode === 'advanced'} />
                 <span className="text-xs font-black text-foreground">{issueCounts[typeKey] || 0}</span>
               </div>
             ))}

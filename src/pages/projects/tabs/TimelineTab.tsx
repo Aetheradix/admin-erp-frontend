@@ -126,7 +126,7 @@ export function TimelineTab({ project, milestones, tasks, dependencies, onUpdate
               return (
                 <div key={task.id} className="h-12 px-4 flex items-center justify-between text-xs">
                   <div className="min-w-0 pr-2 flex items-center gap-2">
-                    <IssueTypeBadge type={task.type || 'task'} compact />
+                    <IssueTypeBadge type={task.type || 'task'} compact advanced={project.mode === 'advanced'} />
                     <div className="min-w-0">
                       <span className="font-mono text-[10px] font-bold text-primary mr-2">
                         {task.issueKey || `${project.key}-${task.keyNumber}`}

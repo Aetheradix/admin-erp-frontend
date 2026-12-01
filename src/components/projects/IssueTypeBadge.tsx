@@ -47,7 +47,7 @@ export const ISSUE_TYPE_CONFIG: Record<
     bgClass: 'bg-rose-500/15 border-rose-500/30',
     textClass: 'text-rose-500',
     icon: Bug,
-    allowedChildren: [],
+    allowedChildren: ['subtask'],
     allowedParents: ['epic', 'story'],
   },
   subtask: {
@@ -57,7 +57,7 @@ export const ISSUE_TYPE_CONFIG: Record<
     textClass: 'text-cyan-500',
     icon: GitBranch,
     allowedChildren: [],
-    allowedParents: ['task'],
+    allowedParents: ['task', 'bug'],
   },
   feature: {
     label: 'Feature',
@@ -79,6 +79,22 @@ export const ISSUE_TYPE_CONFIG: Record<
   },
 };
 
+export const KIND_LABELS: Record<string, { simple: string; tooltip: string; emoji: string }> = {
+  epic: { simple: 'Goal', tooltip: 'Goal (Epic)', emoji: '🎯' },
+  story: { simple: 'Part', tooltip: 'Part (Story)', emoji: '🧩' },
+  task: { simple: 'Task', tooltip: 'Task', emoji: '' },
+  bug: { simple: 'Problem', tooltip: 'Problem (Bug)', emoji: '🐞' },
+  subtask: { simple: 'Small task', tooltip: 'Small task', emoji: '' },
+};
+
+export function getKindLabel(type?: string, advanced = true) {
+  const norm = String(type || 'task').toLowerCase().trim();
+  if (!advanced && KIND_LABELS[norm]) {
+    return KIND_LABELS[norm].simple;
+  }
+  return getIssueTypeConfig(norm).label;
+}
+
 export function getIssueTypeConfig(type?: string) {
   const norm = String(type || 'task').toLowerCase().trim();
   return ISSUE_TYPE_CONFIG[norm] || ISSUE_TYPE_CONFIG.task;
@@ -87,15 +103,20 @@ export function getIssueTypeConfig(type?: string) {
 interface IssueTypeBadgeProps {
   type?: string;
   compact?: boolean;
+  advanced?: boolean;
 }
 
-export function IssueTypeBadge({ type = 'task', compact = false }: IssueTypeBadgeProps) {
-  const cfg = getIssueTypeConfig(type);
+export function IssueTypeBadge({ type = 'task', compact = false, advanced = true }: IssueTypeBadgeProps) {
+  const norm = String(type || 'task').toLowerCase().trim();
+  const cfg = getIssueTypeConfig(norm);
   const Icon = cfg.icon;
+  const simpleInfo = KIND_LABELS[norm];
+  const displayLabel = !advanced && simpleInfo ? simpleInfo.simple : cfg.label;
+  const tooltipTitle = !advanced && simpleInfo ? simpleInfo.tooltip : cfg.label;
 
   if (compact) {
     return (
-      <Tooltip title={cfg.label}>
+      <Tooltip title={tooltipTitle}>
         <span
           className={`inline-flex items-center justify-center w-5 h-5 rounded border ${cfg.bgClass} ${cfg.textClass} shrink-0`}
         >
@@ -106,12 +127,14 @@ export function IssueTypeBadge({ type = 'task', compact = false }: IssueTypeBadg
   }
 
   return (
-    <Tag
-      color={cfg.color}
-      className="m-0 inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-md"
-    >
-      <Icon size={11} />
-      <span>{cfg.label}</span>
-    </Tag>
+    <Tooltip title={!advanced && simpleInfo ? simpleInfo.tooltip : undefined}>
+      <Tag
+        color={cfg.color}
+        className="m-0 inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-md"
+      >
+        <Icon size={11} />
+        <span>{displayLabel}</span>
+      </Tag>
+    </Tooltip>
   );
 }

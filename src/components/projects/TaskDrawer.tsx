@@ -12,6 +12,9 @@ import {
   Popconfirm,
   Tag,
   Divider,
+  Spin,
+  Avatar,
+  Tooltip,
 } from 'antd';
 import {
   Calendar,
@@ -22,14 +25,23 @@ import {
   Send,
   User,
   Clock,
+  Crown,
+  Users,
+  Pencil,
 } from 'lucide-react';
 import { StatusTag } from './StatusTag';
 import { PriorityTag } from './PriorityTag';
 import { EmployeeSelector } from './EmployeeSelector';
+import { IssueTypeBadge } from './IssueTypeBadge';
 import { projectService } from '@/services/projectService';
 import { departmentService } from '@/services/departmentService';
 import { useAuth } from '@/hooks/useAuth';
-import { useUpdateTaskRealMutation, useReassignTaskMutation } from '@/store/api/projectApiSlice';
+import {
+  useUpdateTaskRealMutation,
+  useReassignTaskMutation,
+  useGetTaskActivityQuery,
+} from '@/store/api/projectApiSlice';
+import type { ProjectActivity } from '@/store/api/projectApiSlice';
 import type { ProjectTask } from '@/types/project';
 
 const { TextArea } = Input;
@@ -39,9 +51,20 @@ interface TaskDrawerProps {
   open: boolean;
   onClose: () => void;
   onTaskUpdated?: () => void;
+  onEditTask?: (task: ProjectTask) => void;
+  canEdit?: boolean;
+  advanced?: boolean;
 }
 
-export const TaskDrawer: React.FC<TaskDrawerProps> = ({ task, open, onClose, onTaskUpdated }) => {
+export const TaskDrawer: React.FC<TaskDrawerProps> = ({
+  task,
+  open,
+  onClose,
+  onTaskUpdated,
+  onEditTask,
+  canEdit = true,
+  advanced = true,
+}) => {
   const { user } = useAuth();
   const [updateTaskMutation] = useUpdateTaskRealMutation();
   const [reassignTaskMutation] = useReassignTaskMutation();
@@ -53,14 +76,39 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({ task, open, onClose, onT
   const [editingDesc, setEditingDesc] = useState(false);
   const [descValue, setDescValue] = useState('');
 
+  const { data: activityLog = [], isLoading: isLoadingActivity } = useGetTaskActivityQuery(
+    task?.id as number,
+    { skip: !task?.id || activeTab !== 'activity' }
+  );
+
   if (!task) return null;
 
   const currentStatus = task.status;
   const currentPriority = task.priority;
 
-  const handleStatusChange = async (newStatus: string) => {
+  const handleStatusChange = async (rawNewStatus: string) => {
+    if (!canEdit) {
+      message.error('Members can only update their own tasks.');
+      return;
+    }
+    let newStatus = rawNewStatus;
+    let approvalPayload: Record<string, unknown> = {};
+    if (newStatus === 'Done' && task.needs_approval && task.approvalStatus !== 'approved') {
+      if (task.approvalStatus === 'pending') {
+        message.warning('Waiting for approval before Done.');
+        return;
+      }
+      newStatus = 'In Review';
+      approvalPayload = { approval_status: 'pending' };
+    }
+    const leavingBlocked = task.status === 'Blocked' && newStatus !== 'Blocked';
+
     try {
-      projectService.saveTask({ id: task.id, status: newStatus });
+      projectService.saveTask({
+        id: task.id,
+        status: newStatus,
+        ...(leavingBlocked ? { remark: '' } : {}),
+      });
       // Sync to backend
       const backendStatus =
         newStatus === 'Done' || newStatus === 'Completed'
@@ -74,11 +122,26 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({ task, open, onClose, onT
                 : newStatus === 'To Do' || newStatus === 'Pending'
                   ? 'Pending'
                   : newStatus;
-      await updateTaskMutation({ id: task.id, data: { task_status: backendStatus } }).unwrap();
-    } catch {
-      // offline fallback
+      await updateTaskMutation({
+        id: task.id,
+        data: {
+          task_status: backendStatus,
+          ...(leavingBlocked ? { blocked_reason: null } : {}),
+          ...approvalPayload,
+        },
+      }).unwrap();
+    } catch (err: unknown) {
+      const apiMsg = (err as { data?: { message?: string } })?.data?.message;
+      if (apiMsg) {
+        message.error(apiMsg);
+        return;
+      }
     }
-    message.success(`Status updated to "${newStatus}"`);
+    if (approvalPayload.approval_status === 'pending') {
+      message.info('Sent to In Review for approval before Done.');
+    } else {
+      message.success(`Status updated to "${newStatus}"`);
+    }
     if (onTaskUpdated) onTaskUpdated();
   };
 
@@ -175,8 +238,9 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({ task, open, onClose, onT
       title={
         <div className="flex items-center justify-between gap-4 w-full pr-4">
           <div className="flex items-center gap-2">
+            <IssueTypeBadge type={task.type || 'task'} compact advanced={advanced} />
             <span className="font-mono text-xs font-bold text-primary px-2 py-0.5 rounded bg-primary/10">
-              TSK-{task.id}
+              {task.issueKey || `TSK-${task.id}`}
             </span>
             <StatusTag status={currentStatus} />
           </div>
@@ -184,6 +248,7 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({ task, open, onClose, onT
           <Space size={8}>
             <Select
               size="small"
+              disabled={!canEdit}
               value={currentStatus}
               onChange={handleStatusChange}
               className="w-32"
@@ -192,11 +257,16 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({ task, open, onClose, onT
                 const names = wfStatuses.map((s) => s.name);
                 if (!names.includes('Blocked')) names.push('Blocked');
                 if (currentStatus && !names.includes(currentStatus)) names.unshift(currentStatus);
-                return names.map((name) => ({ value: name, label: name }));
+                return names.map((name) => ({
+                  value: name,
+                  label: name,
+                  disabled: name === 'In Review' && !task.needs_approval && currentStatus !== 'In Review',
+                }));
               })()}
             />
             <Select
               size="small"
+              disabled={!canEdit}
               value={currentPriority}
               onChange={handlePriorityChange}
               className="w-28"
@@ -210,14 +280,28 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({ task, open, onClose, onT
         </div>
       }
       extra={
-        <Popconfirm
-          title="Delete Task"
-          description="Are you sure you want to delete this task?"
-          onConfirm={handleDeleteTask}
-          okText="Delete"
-          okButtonProps={{ danger: true }}>
-          <Button type="text" danger icon={<Trash2 size={16} />} title="Delete Task" />
-        </Popconfirm>
+        <Space size={4}>
+          {onEditTask && canEdit && (
+            <Button
+              size="small"
+              icon={<Pencil size={13} />}
+              onClick={() => onEditTask(task)}
+              className="rounded-lg text-xs font-semibold"
+            >
+              Edit task
+            </Button>
+          )}
+          {canEdit && (
+            <Popconfirm
+              title="Delete Task"
+              description="Are you sure you want to delete this task?"
+              onConfirm={handleDeleteTask}
+              okText="Delete"
+              okButtonProps={{ danger: true }}>
+              <Button type="text" danger icon={<Trash2 size={16} />} title="Delete Task" />
+            </Popconfirm>
+          )}
+        </Space>
       }>
       {/* Task Title (Editable) */}
       <div className="mb-6">
@@ -325,6 +409,40 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({ task, open, onClose, onT
                         />
                       </div>
                     </div>
+
+                    {/* Multi-assignees & Team owner line */}
+                    {task.assignees && task.assignees.length >= 2 && (
+                      <div className="flex items-start justify-between text-xs">
+                        <span className="text-muted flex items-center gap-1.5 mt-0.5">
+                          <Users size={13} className="text-primary" />
+                          {task.teamName ? `Team: ${task.teamName}` : 'Also assigned:'}
+                        </span>
+                        <div className="flex flex-col items-end gap-1">
+                          {task.assignees.map((a) => {
+                            const isOwner =
+                              task.ownerUserId
+                                ? Number(a.user_id) === Number(task.ownerUserId)
+                                : Boolean(a.is_primary);
+                            return (
+                              <span
+                                key={a.user_id}
+                                className="flex items-center gap-1 font-semibold text-foreground"
+                              >
+                                <Avatar size={16} src={a.image_url || undefined} className="shrink-0">
+                                  {(a.username || '?')[0].toUpperCase()}
+                                </Avatar>
+                                {a.username}
+                                {isOwner && (
+                                  <Tooltip title="Accountable owner">
+                                    <Crown size={11} className="text-amber-500 cursor-default" />
+                                  </Tooltip>
+                                )}
+                              </span>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
 
                     {/* Reporting Manager */}
                     <div className="flex items-center justify-between text-xs">
@@ -438,30 +556,90 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({ task, open, onClose, onT
             label: 'Activity History',
             children: (
               <div className="pt-2">
-                {task.assignmentHistory && task.assignmentHistory.length > 0 ? (
+                {isLoadingActivity ? (
+                  <div className="py-8 flex justify-center">
+                    <Spin size="small" />
+                  </div>
+                ) : activityLog.length > 0 ? (
                   <Timeline
-                    items={task.assignmentHistory.map((h) => ({
-                      color: 'blue',
-                      children: (
-                        <div className="text-xs">
-                          <div className="font-bold text-foreground">
-                            Reassigned to {h.toUserName}
-                          </div>
-                          <div className="text-muted">
-                            by {h.reassignedByName} · {new Date(h.timestamp).toLocaleDateString()}
-                          </div>
-                          {h.reason && (
-                            <div className="text-[11px] text-primary italic mt-0.5">
-                              "{h.reason}"
+                    items={activityLog.map((entry: ProjectActivity) => {
+                      const ts = entry.created_at
+                        ? new Date(entry.created_at).toLocaleString('en-IN', {
+                            day: '2-digit',
+                            month: 'short',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })
+                        : '';
+                      let summary = entry.action?.replace(/_/g, ' ') ?? 'activity';
+                      const nv = entry.new_value
+                        ? (() => {
+                            try {
+                              return typeof entry.new_value === 'string'
+                                ? JSON.parse(entry.new_value)
+                                : entry.new_value;
+                            } catch {
+                              return {};
+                            }
+                          })()
+                        : {};
+                      const ov = entry.old_value
+                        ? (() => {
+                            try {
+                              return typeof entry.old_value === 'string'
+                                ? JSON.parse(entry.old_value)
+                                : entry.old_value;
+                            } catch {
+                              return {};
+                            }
+                          })()
+                        : {};
+
+                      if (entry.action === 'task_created' || entry.action === 'issue_created') {
+                        summary = `Created "${nv.task_title || task.title}"`;
+                      } else if (entry.action === 'task_status_changed') {
+                        summary = `Status changed from ${ov.task_status || '?'} → ${nv.task_status || nv.task_status || '?'}`;
+                      } else if (entry.action === 'task_submitted_for_approval') {
+                        summary = 'Sent for approval (moved to In Review)';
+                      } else if (entry.action === 'task_updated') {
+                        summary = 'Task details updated';
+                      } else if (entry.action === 'task_reassigned' || entry.action === 'task_handed_to') {
+                        summary = 'Assignee changed';
+                      } else if (entry.action === 'owner_changed') {
+                        summary = 'Accountable owner changed';
+                      } else if (entry.action === 'issue_type_changed') {
+                        summary = `Type changed from ${ov.task_type || '?'} → ${nv.task_type || '?'}`;
+                      } else if (entry.action === 'task_started') {
+                        summary = 'Task started (In Progress)';
+                      } else if (entry.action === 'project_member_added_via_team') {
+                        summary = 'New member(s) added to project via team assignment';
+                      }
+
+                      const dotColor =
+                        entry.action?.includes('status') || entry.action?.includes('submitted')
+                          ? 'orange'
+                          : entry.action?.includes('created')
+                            ? 'green'
+                            : entry.action?.includes('deleted')
+                              ? 'red'
+                              : 'blue';
+
+                      return {
+                        color: dotColor,
+                        children: (
+                          <div className="text-xs">
+                            <div className="font-semibold text-foreground">{summary}</div>
+                            <div className="text-muted mt-0.5">
+                              by {entry.actor_name || 'System'} · {ts}
                             </div>
-                          )}
-                        </div>
-                      ),
-                    }))}
+                          </div>
+                        ),
+                      };
+                    })}
                   />
                 ) : (
                   <div className="text-center py-8 text-xs text-muted">
-                    No reassignment history recorded for this task.
+                    No activity recorded for this task yet.
                   </div>
                 )}
               </div>

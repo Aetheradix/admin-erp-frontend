@@ -34,6 +34,8 @@ import { TimeTab } from './tabs/TimeTab';
 import { ActivityTab } from './tabs/ActivityTab';
 import { ProjectSettingsTab } from './tabs/ProjectSettingsTab';
 import { SmartTaskCreateModal } from './modals/SmartTaskCreateModal';
+import { TaskDrawer } from '@/components/projects/TaskDrawer';
+import { useTaskPermissions } from '@/hooks/useTaskPermissions';
 import { StatusTag } from '@/components/projects/StatusTag';
 import { AssigneeAvatar } from '@/components/projects/AssigneeAvatar';
 import { Tabs, Button, Tag, Space, message, Spin } from 'antd';
@@ -168,7 +170,7 @@ function mapBackendTaskToProjectTask(bt: BackendTask, _projectKey: string = 'PRJ
   else if (!raw || raw === 'Pending' || raw === 'To Do') mappedStatus = 'To Do';
   else mappedStatus = raw;
 
-  const assigneeId = bt.allocated_to || 1;
+  const assigneeId = bt.allocated_to || 0;
   const assigneeName = bt.allocated_to_name || 'Unassigned';
 
   return {
@@ -185,10 +187,14 @@ function mapBackendTaskToProjectTask(bt: BackendTask, _projectKey: string = 'PRJ
     progress: bt.progress ?? 0,
     assigneeIds: bt.assignees?.length
       ? bt.assignees.map((a) => a.user_id)
-      : [assigneeId],
+      : assigneeId > 0
+        ? [assigneeId]
+        : [],
     assigneeNames: bt.assignees?.length
       ? bt.assignees.map((a) => a.username)
-      : [assigneeName],
+      : bt.allocated_to_name
+        ? [bt.allocated_to_name]
+        : [],
     assignees: bt.assignees || [],
     teamId: bt.team_id ?? null,
     teamName: bt.team_name || undefined,
@@ -210,6 +216,10 @@ function mapBackendTaskToProjectTask(bt: BackendTask, _projectKey: string = 'PRJ
     parentTaskId: bt.parent_task_id ?? undefined,
     sprintId: bt.sprint_id ?? undefined,
     remark: bt.blocked_reason || bt.remark || undefined,
+    blockedReason: bt.blocked_reason || undefined,
+    needs_approval: Boolean(bt.needs_approval),
+    approvalStatus: bt.approval_status || 'none',
+    ownerUserId: bt.owner_user_id ?? undefined,
     startDate: bt.start_date ? String(bt.start_date).slice(0, 10) : '',
     dueDate: bt.due_date ? String(bt.due_date).slice(0, 10) : '',
     assignedToId: bt.allocated_to,
@@ -234,6 +244,8 @@ export function ProjectDetailPage() {
     setSearchParams({ tab }, { replace: true });
   };
   const [showSmartTaskModal, setShowSmartTaskModal] = useState(false);
+  const [editingTask, setEditingTask] = useState<ProjectTask | null>(null);
+  const [startedTaskId, setStartedTaskId] = useState<number | null>(null);
 
   const projectId = id ? Number(id) : undefined;
 
@@ -241,6 +253,7 @@ export function ProjectDetailPage() {
   const {
     data: backendProject,
     isLoading: loadingReal,
+    error: projectError,
     refetch: refetchReal,
   } = useGetProjectByIdQuery(projectId!, {
     skip: !projectId || isNaN(projectId),
@@ -349,6 +362,10 @@ export function ProjectDetailPage() {
     return localTasks;
   }, [backendProject, backendTasks, localTasks]);
 
+  // Prefer backend data, fall back to local
+  const project: Project | null = backendProject ? mapBackendToLocal(backendProject) : localProject;
+  const perms = useTaskPermissions(project);
+
   if (loadingReal) {
     return (
       <div className="flex justify-center items-center py-24">
@@ -357,8 +374,20 @@ export function ProjectDetailPage() {
     );
   }
 
-  // Prefer backend data, fall back to local
-  const project: Project | null = backendProject ? mapBackendToLocal(backendProject) : localProject;
+  const isForbidden = (projectError as { status?: number } | undefined)?.status === 403;
+  if (isForbidden) {
+    return (
+      <div className="flex flex-col justify-center items-center py-24 gap-3 text-center">
+        <div className="text-lg font-bold text-main">You don&apos;t have access to this project</div>
+        <div className="text-sm text-muted">
+          Projects are visible only to their members and organization admins.
+        </div>
+        <Button type="primary" onClick={() => navigate('/projects')}>
+          Back to Projects
+        </Button>
+      </div>
+    );
+  }
 
   if (!project) {
     return (
@@ -687,7 +716,7 @@ export function ProjectDetailPage() {
               className="rounded-xl font-bold text-xs shadow-xs">
               Start project
             </Button>
-          ) : (
+          ) : perms.canCreate ? (
             <Button
               type="primary"
               icon={<Plus size={14} />}
@@ -695,7 +724,7 @@ export function ProjectDetailPage() {
               className="rounded-xl font-bold text-xs shadow-xs">
               + Task
             </Button>
-          )}
+          ) : null}
         </Space>
       </div>
 
@@ -715,12 +744,41 @@ export function ProjectDetailPage() {
         projectKey={project.key}
         phases={phases}
         tasks={tasks}
-        onClose={() => setShowSmartTaskModal(false)}
-        onSuccess={() => {
+        projectMembers={project.members}
+        advanced={isAdvancedMode}
+        canManageMembers={perms.canManageMembers}
+        editTask={editingTask}
+        onClose={() => {
           setShowSmartTaskModal(false);
-          loadData();
-          message.success('Task created and assigned successfully!');
+          setEditingTask(null);
         }}
+        onSuccess={(savedTask, started) => {
+          setShowSmartTaskModal(false);
+          setEditingTask(null);
+          loadData();
+          const newId = (savedTask as { task_id?: number } | undefined)?.task_id;
+          if (started && newId) {
+            setStartedTaskId(newId);
+          }
+        }}
+      />
+
+      {/* Drawer opened when user clicks Create and start */}
+      <TaskDrawer
+        task={startedTaskId != null ? tasks.find((t) => t.id === startedTaskId) ?? null : null}
+        open={startedTaskId != null && tasks.some((t) => t.id === startedTaskId)}
+        advanced={isAdvancedMode}
+        canEdit={(() => {
+          const t = startedTaskId != null ? tasks.find((x) => x.id === startedTaskId) : null;
+          return t ? perms.canEdit(t) : false;
+        })()}
+        onEditTask={(t) => {
+          setStartedTaskId(null);
+          setEditingTask(t);
+          setShowSmartTaskModal(true);
+        }}
+        onClose={() => setStartedTaskId(null)}
+        onTaskUpdated={loadData}
       />
     </div>
   );

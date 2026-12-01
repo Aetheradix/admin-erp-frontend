@@ -2,14 +2,15 @@ import { useState, useMemo } from 'react';
 import type { Project, Milestone, ProjectTask } from '@/types/project';
 import type { ProjectPhase } from '@/types/phase';
 import type { TaskStatus } from '@/types/taskStatus';
-import { Target, ShieldCheck, Layers, Sparkles, Plus, AlertTriangle, CornerDownRight, GitBranch, Search, Users } from 'lucide-react';
+import { Target, ShieldCheck, Layers, Sparkles, Plus, AlertTriangle, CornerDownRight, GitBranch, Search, Users, Lock } from 'lucide-react';
 import { Table, Card, Radio, Select, Tag, Space, Button, Modal, Input, message, Progress, Tooltip } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { projectService } from '@/services/projectService';
 import { SmartTaskCreateModal } from '../modals/SmartTaskCreateModal';
 import { TaskDrawer } from '@/components/projects/TaskDrawer';
-import { IssueTypeBadge, ISSUE_TYPE_CONFIG } from '@/components/projects/IssueTypeBadge';
+import { IssueTypeBadge, ISSUE_TYPE_CONFIG, getKindLabel } from '@/components/projects/IssueTypeBadge';
 import { useUpdateTaskRealMutation } from '@/store/api/projectApiSlice';
+import { useTaskPermissions } from '@/hooks/useTaskPermissions';
 
 interface ListTabProps {
   project: Project;
@@ -33,6 +34,7 @@ export function ListTab({
     [tasks, selectedTaskId]
   );
   const [showSmartCreate, setShowSmartCreate] = useState(false);
+  const [editingTask, setEditingTask] = useState<ProjectTask | null>(null);
   const [createChildContext, setCreateChildContext] = useState<{ parentId?: number; defaultType?: string }>({});
   const [blockingTarget, setBlockingTarget] = useState<{ task: ProjectTask; status: string } | null>(null);
   const [blockedReasonInput, setBlockedReasonInput] = useState('');
@@ -42,6 +44,8 @@ export function ListTab({
   const [priorityFilter, setPriorityFilter] = useState<string>('all');
   const [assigneeFilter, setAssigneeFilter] = useState<string>('all');
   const [updateTaskReal] = useUpdateTaskRealMutation();
+  const perms = useTaskPermissions(project);
+  const isAdvanced = project.mode === 'advanced';
 
   const statuses: TaskStatus[] = projectService.getTaskStatuses(project.id);
 
@@ -97,41 +101,72 @@ export function ListTab({
   }, [filteredTasks]);
 
   const handleStatusChange = async (task: ProjectTask, newStatus: string, reason?: string) => {
-    if (newStatus === 'Blocked' && !reason?.trim()) {
-      setBlockingTarget({ task, status: newStatus });
+    if (!perms.canChangeStatus(task)) {
+      message.error('Members can only move their own tasks.');
+      return;
+    }
+
+    let targetStatus = newStatus;
+    let extraPayload: Record<string, unknown> = {};
+
+    // Approval guardrail
+    if (targetStatus === 'Done' && task.needs_approval && task.approvalStatus !== 'approved') {
+      if (task.approvalStatus === 'pending') {
+        message.warning('Waiting for approval before Done.');
+        return;
+      }
+      targetStatus = 'In Review';
+      extraPayload = { approval_status: 'pending' };
+    }
+
+    if (targetStatus === 'Blocked' && !reason?.trim()) {
+      setBlockingTarget({ task, status: targetStatus });
       setBlockedReasonInput(task.remark || '');
       return;
     }
+
+    const leavingBlocked = task.status === 'Blocked' && targetStatus !== 'Blocked';
+
     try {
       const backendStatus =
-        newStatus === 'Done' || newStatus === 'Completed'
+        targetStatus === 'Done' || targetStatus === 'Completed'
           ? 'Completed'
-          : newStatus === 'In Review'
+          : targetStatus === 'In Review'
             ? 'In Review'
-            : newStatus === 'Blocked'
+            : targetStatus === 'Blocked'
               ? 'Blocked'
-              : newStatus === 'In Progress'
+              : targetStatus === 'In Progress'
                 ? 'In Progress'
-                : newStatus === 'To Do' || newStatus === 'Pending'
+                : targetStatus === 'To Do' || targetStatus === 'Pending'
                   ? 'Pending'
-                  : newStatus;
+                  : targetStatus;
       await updateTaskReal({
         id: task.id,
         data: {
           task_status: backendStatus,
-          ...(newStatus === 'Blocked' ? { blocked_reason: reason?.trim() } : {}),
+          ...(targetStatus === 'Blocked' ? { blocked_reason: reason?.trim() } : {}),
+          ...(leavingBlocked ? { blocked_reason: null } : {}),
+          ...extraPayload,
         },
       }).unwrap();
-    } catch {
-      // offline fallback
+    } catch (err: unknown) {
+      const apiMsg = (err as { data?: { message?: string } })?.data?.message;
+      if (apiMsg) {
+        message.error(apiMsg);
+        return;
+      }
     }
     projectService.saveTask({
       id: task.id,
-      status: newStatus,
-      ...(newStatus === 'Blocked' ? { remark: reason?.trim() } : {}),
+      status: targetStatus,
+      ...(targetStatus === 'Blocked' ? { remark: reason?.trim() } : leavingBlocked ? { remark: '' } : {}),
     });
     onTasksUpdated();
-    message.success(`Status updated to ${newStatus}`);
+    if (extraPayload.approval_status === 'pending') {
+      message.info('Sent to In Review for approval.');
+    } else {
+      message.success(`Status updated to ${targetStatus}`);
+    }
   };
 
   // Grouping logic
@@ -191,7 +226,7 @@ export function ListTab({
       width: 145,
       render: (_, record) => (
         <Space size={6}>
-          <IssueTypeBadge type={record.type} compact />
+          <IssueTypeBadge type={record.type} compact advanced={isAdvanced} />
           <span className="font-mono font-bold text-primary text-xs">
             {record.issueKey || `${project.key}-${record.keyNumber}`}
           </span>
@@ -218,7 +253,7 @@ export function ListTab({
                 <Tag key={lbl} className="text-[10px] m-0 rounded">{lbl}</Tag>
               ))}
               {canAddChild && (
-                <Tooltip title={`Add ${cfg.allowedChildren.map((c) => c.toUpperCase()).join(' / ')}`}>
+                <Tooltip title={`Add ${cfg.allowedChildren.map((c) => getKindLabel(c, isAdvanced)).join(' / ')}`}>
                   <Button
                     type="text"
                     size="small"
@@ -238,19 +273,22 @@ export function ListTab({
                 </Tooltip>
               )}
             </div>
-            {childCount > 0 && (
-              <div className="flex items-center gap-2 w-48">
-                <Progress
-                  percent={record.progress ?? Math.round(((record.completedChildCount || 0) / childCount) * 100)}
-                  size="small"
-                  showInfo={false}
-                  className="m-0 flex-1"
-                />
-                <span className="text-[10px] text-muted">
-                  {record.completedChildCount || 0}/{childCount}
-                </span>
-              </div>
-            )}
+            {childCount > 0 && (() => {
+              const pct = record.progress ?? Math.round(((record.completedChildCount || 0) / childCount) * 100);
+              return (
+                <div className="flex items-center gap-2 w-60">
+                  <Progress
+                    percent={pct}
+                    size="small"
+                    showInfo={false}
+                    className="m-0 flex-1"
+                  />
+                  <span className="text-[10px] text-muted whitespace-nowrap">
+                    {childCount} {childCount === 1 ? 'task' : 'tasks'} inside · {pct}% done
+                  </span>
+                </div>
+              );
+            })()}
             {record.status === 'Blocked' && record.remark && (
               <Tag color="error" className="text-[10px] m-0 flex items-center gap-1 w-max">
                 <AlertTriangle size={10} /> {record.remark}
@@ -304,8 +342,17 @@ export function ListTab({
       title: 'Due Date',
       dataIndex: 'dueDate',
       key: 'dueDate',
-      width: 120,
-      render: (due: string) => <span className="text-xs text-muted">{due || '—'}</span>,
+      width: 130,
+      render: (due: string, record) => (
+        <span className="text-xs text-muted inline-flex items-center gap-1">
+          {due || '—'}
+          {(record.childCount || 0) > 0 && (
+            <Tooltip title="Date span rolled up from child tasks">
+              <Lock size={10} className="text-muted/70" />
+            </Tooltip>
+          )}
+        </span>
+      ),
     },
     {
       title: 'Duration',
@@ -319,14 +366,16 @@ export function ListTab({
       key: 'status',
       width: 140,
       render: (_, record) => (
-        <div onClick={(e) => e.stopPropagation()}>
+        <div onClick={(e) => e.stopPropagation()} className="inline-flex items-center gap-1">
           <Select
             size="small"
+            disabled={!perms.canChangeStatus(record)}
             value={record.status}
             onChange={(val) => handleStatusChange(record, val)}
             className="w-32 text-xs"
             options={statuses.map((s) => ({
               value: s.name,
+              disabled: s.name === 'In Review' && !record.needs_approval && record.status !== 'In Review',
               label: (
                 <Space size={6}>
                   <span
@@ -338,6 +387,11 @@ export function ListTab({
               ),
             }))}
           />
+          {(record.childCount || 0) > 0 && (
+            <Tooltip title="Progress rolled up from child tasks">
+              <Lock size={10} className="text-muted/70" />
+            </Tooltip>
+          )}
         </div>
       ),
     },
@@ -534,6 +588,13 @@ export function ListTab({
       <TaskDrawer
         task={selectedTask}
         open={Boolean(selectedTask)}
+        advanced={isAdvanced}
+        canEdit={selectedTask ? perms.canEdit(selectedTask) : false}
+        onEditTask={(t) => {
+          setSelectedTaskId(null);
+          setEditingTask(t);
+          setShowSmartCreate(true);
+        }}
         onClose={() => setSelectedTaskId(null)}
         onTaskUpdated={() => {
           onTasksUpdated();
@@ -547,13 +608,27 @@ export function ListTab({
         projectKey={project.key}
         phases={phases}
         tasks={tasks}
+        projectMembers={project.members}
+        advanced={isAdvanced}
+        canManageMembers={perms.canManageMembers}
+        editTask={editingTask}
         defaultParentTaskId={createChildContext.parentId}
         defaultIssueType={createChildContext.defaultType}
         onClose={() => {
           setShowSmartCreate(false);
+          setEditingTask(null);
           setCreateChildContext({});
         }}
-        onSuccess={onTasksUpdated}
+        onSuccess={(savedTask, started) => {
+          setShowSmartCreate(false);
+          setEditingTask(null);
+          setCreateChildContext({});
+          onTasksUpdated();
+          const newId = (savedTask as { task_id?: number } | undefined)?.task_id;
+          if (started && newId) {
+            setSelectedTaskId(newId);
+          }
+        }}
       />
 
       {/* Mandatory Blocked Reason Modal */}

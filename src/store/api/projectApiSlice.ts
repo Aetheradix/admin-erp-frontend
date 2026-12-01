@@ -141,6 +141,9 @@ export interface BackendTask {
   }[];
   team_ids?: number[];
   assignee_ids?: number[];
+  needs_approval?: number | boolean;
+  approval_status?: 'none' | 'pending' | 'approved' | 'rejected';
+  owner_user_id?: number | null;
 }
 
 export interface BackendMilestone {
@@ -768,6 +771,12 @@ export const projectApiSlice = apiSlice.injectEndpoints({
       query: ({ taskId, attachmentId }) => ({ url: `/tasks/${taskId}/attachments/${attachmentId}`, method: 'DELETE' }),
       invalidatesTags: ['Tasks'],
     }),
+    getTaskActivity: builder.query<ProjectActivity[], number>({
+      query: (taskId) => `/tasks/${taskId}/activity`,
+      transformResponse: (res: unknown) =>
+        ((res as { data?: ProjectActivity[] })?.data ?? res ?? []) as ProjectActivity[],
+      providesTags: ['Tasks'],
+    }),
   }),
 });
 
@@ -839,4 +848,5 @@ export const {
   useGetTaskAttachmentsQuery,
   useAddTaskAttachmentMutation,
   useDeleteTaskAttachmentMutation,
+  useGetTaskActivityQuery,
 } = projectApiSlice;

@@ -197,7 +197,10 @@ export interface ProjectTask {
   subtasks?: ProjectTask[];
   comments?: TaskComment[];
   attachments?: TaskAttachment[];
-  approvalStatus?: 'pending' | 'approved' | 'rejected';
+  needs_approval?: boolean;
+  approvalStatus?: 'none' | 'pending' | 'approved' | 'rejected';
+  ownerUserId?: number;
+  blockedReason?: string;
   // 6A: Dynamic Ownership & Department Fields
   createdById?: number;
   createdByName?: string;
