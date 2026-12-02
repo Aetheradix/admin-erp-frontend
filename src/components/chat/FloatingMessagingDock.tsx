@@ -27,6 +27,17 @@ import {
 } from '@/store/api/chatSlice';
 import type { ChatUser, DMConversation, DMMessage } from '@/types/chat';
 import { resolveImageUrl } from '@/utils/imageUrl';
+import {
+  RichChatText,
+  GoogleDocsLinkPopover,
+} from './chatLinkUtils';
+import {
+  processPastedTextForLinks,
+  serializeMessageWithLinks,
+  formatLinkPreviewText,
+  type ComposerLinkItem,
+  type LinkDisplayMode,
+} from './chatLinkHelpers';
 
 const QUICK_EMOJIS = ['👍', '❤️', '😂', '🔥', '👏', '🎉', '🤔', '✅'];
 const MAX_VISIBLE_NOTIFICATIONS = 4;
@@ -155,10 +166,22 @@ export function FloatingMessagingDock() {
 
   // Mini Chat State
   const [draft, setDraft] = useState('');
+  const [dockLinks, setDockLinks] = useState<ComposerLinkItem[]>([]);
+  const [activeDockLinkId, setActiveDockLinkId] = useState<string | null>(null);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [optimisticByConv, setOptimisticByConv] = useState<Record<number, DMMessage[]>>({});
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  const visibleDockLinks = useMemo(
+    () => dockLinks.filter((item) => draft.includes(item.textInInput)),
+    [dockLinks, draft]
+  );
+
+  const activeDockLink = useMemo(
+    () => visibleDockLinks.find((item) => item.id === activeDockLinkId) || null,
+    [visibleDockLinks, activeDockLinkId]
+  );
 
   // Notification Watcher Refs
   const seenMsgIdRef = useRef<Map<number, number>>(new Map());
@@ -436,6 +459,8 @@ export function FloatingMessagingDock() {
 
   const handleOpenFromToast = (toast: IncomingMessageToast) => {
     setIncomingToasts((prev) => prev.filter((t) => t.conversationId !== toast.conversationId));
+    setDockLinks([]);
+    setActiveDockLinkId(null);
     if (window.innerWidth >= 640 && !isOnMessagesPage) {
       setOpenConvId(toast.conversationId);
       setOpenRecipient(toast.recipient);
@@ -450,6 +475,8 @@ export function FloatingMessagingDock() {
     const recipient = getConversationRecipient(conv, myId);
     setOpenConvId(conv.id);
     setOpenRecipient(recipient);
+    setDockLinks([]);
+    setActiveDockLinkId(null);
     setIsMiniMinimized(false);
     setIsNewChatMode(false);
     setShowEmojiPicker(false);
@@ -480,9 +507,64 @@ export function FloatingMessagingDock() {
     }
   };
 
+  const handleDockPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+    const pasted = e.clipboardData?.getData('text');
+    if (!pasted) return;
+    const target = e.currentTarget;
+    const selectionStart = target.selectionStart ?? draft.length;
+    const selectionEnd = target.selectionEnd ?? draft.length;
+    const processed = processPastedTextForLinks(draft, pasted, selectionStart, selectionEnd);
+    if (!processed) return;
+
+    e.preventDefault();
+    setDraft(processed.nextInputValue);
+    setDockLinks((prev) => [
+      ...prev.filter((item) => processed.nextInputValue.includes(item.textInInput)),
+      ...processed.addedLinks,
+    ]);
+    const latestAdded = processed.addedLinks[processed.addedLinks.length - 1];
+    if (latestAdded) {
+      setActiveDockLinkId(latestAdded.id);
+    }
+    requestAnimationFrame(() => {
+      if (inputRef.current) {
+        inputRef.current.focus();
+        inputRef.current.setSelectionRange(processed.nextCursorPos, processed.nextCursorPos);
+      }
+    });
+  };
+
+  const handleDockLinkLabelChange = (newLabel: string) => {
+    if (!activeDockLinkId) return;
+    setDockLinks((prev) =>
+      prev.map((item) => (item.id === activeDockLinkId ? { ...item, label: newLabel } : item))
+    );
+  };
+
+  const handleDockLinkModeChange = (newMode: LinkDisplayMode) => {
+    if (!activeDockLinkId) return;
+    setDockLinks((prev) =>
+      prev.map((item) => (item.id === activeDockLinkId ? { ...item, mode: newMode } : item))
+    );
+  };
+
+  const handleDockRemoveLink = () => {
+    if (!activeDockLinkId) return;
+    const target = dockLinks.find((item) => item.id === activeDockLinkId);
+    if (target) {
+      setDraft((prev) => prev.replace(target.textInInput, '').replace(/\s{2,}/g, ' ').trim());
+    }
+    setDockLinks((prev) => prev.filter((item) => item.id !== activeDockLinkId));
+    setActiveDockLinkId(null);
+  };
+
   const handleSendMiniMessage = async () => {
-    const content = draft.trim();
-    if (!content || !openConvId) return;
+    const rawContent = draft.trim();
+    if (!rawContent || !openConvId) return;
+
+    const prevDraft = draft;
+    const prevLinks = dockLinks;
+    const content = serializeMessageWithLinks(rawContent, dockLinks);
 
     const convId = openConvId;
     const tempId = -Date.now();
@@ -504,6 +586,8 @@ export function FloatingMessagingDock() {
       [convId]: [...(prev[convId] || []), optimisticMsg],
     }));
     setDraft('');
+    setDockLinks([]);
+    setActiveDockLinkId(null);
     setShowEmojiPicker(false);
 
     try {
@@ -513,7 +597,8 @@ export function FloatingMessagingDock() {
         type: 'text',
       }).unwrap();
     } catch (err: unknown) {
-      setDraft(content);
+      setDraft(prevDraft);
+      setDockLinks(prevLinks);
       antMessage.error(getErrorMessage(err, 'Failed to send message'));
     } finally {
       setOptimisticByConv((prev) => ({
@@ -562,7 +647,7 @@ export function FloatingMessagingDock() {
                     </span>
                   </div>
                   <p className="text-xs text-muted mt-1 mb-0 line-clamp-2 break-words">
-                    {toast.content}
+                    {formatLinkPreviewText(toast.content)}
                   </p>
                 </div>
                 <button
@@ -690,7 +775,11 @@ export function FloatingMessagingDock() {
                                   />
                                 </a>
                               )}
-                              <p className="m-0 whitespace-pre-wrap">{msg.content}</p>
+                              {msg.isDeleted ? (
+                                <p className="m-0 whitespace-pre-wrap">{msg.content}</p>
+                              ) : (
+                                <RichChatText content={msg.content} isMine={isMine} />
+                              )}
                               <div
                                 className={`text-[9px] mt-1 ${
                                   isMine && !msg.isDeleted
@@ -726,12 +815,51 @@ export function FloatingMessagingDock() {
                     </div>
                   )}
 
+                  {/* Google Docs-style Link Customization Popover */}
+                  {activeDockLink ? (
+                    <div className="px-2.5 pt-2 pb-1 bg-surface-subtle border-t border-border-subtle">
+                      <GoogleDocsLinkPopover
+                        key={activeDockLink.id}
+                        activeLink={activeDockLink}
+                        compact
+                        onChangeLabel={handleDockLinkLabelChange}
+                        onChangeMode={handleDockLinkModeChange}
+                        onRemove={handleDockRemoveLink}
+                        onDone={() => setActiveDockLinkId(null)}
+                      />
+                    </div>
+                  ) : visibleDockLinks.length > 0 ? (
+                    <div className="px-2.5 py-1.5 bg-surface-subtle border-t border-border-subtle flex flex-wrap items-center gap-1">
+                      <span className="text-[10px] font-semibold text-muted">Links:</span>
+                      {visibleDockLinks.map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => setActiveDockLinkId(item.id)}
+                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-primary/10 text-primary text-[10px] font-semibold hover:bg-primary/20 transition-colors cursor-pointer"
+                          title={`Customize "${item.label || item.textInInput}" (${item.url})`}>
+                          <span className="max-w-[90px] truncate">
+                            {item.mode === 'url' ? item.url : item.label || item.textInInput}
+                          </span>
+                          <span className="text-[9px] uppercase opacity-75">· {item.mode}</span>
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
+
                   {/* Composer */}
                   <div className="p-2.5 border-t border-border-subtle bg-surface-subtle flex items-center gap-1.5">
                     <input
                       ref={inputRef}
                       value={draft}
-                      onChange={(e) => setDraft(e.target.value)}
+                      onChange={(e) => {
+                        const nextValue = e.target.value;
+                        setDraft(nextValue);
+                        setDockLinks((prev) =>
+                          prev.filter((item) => nextValue.includes(item.textInInput))
+                        );
+                      }}
+                      onPaste={handleDockPaste}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter' && !e.shiftKey) {
                           e.preventDefault();
@@ -929,7 +1057,9 @@ export function FloatingMessagingDock() {
                                     ? 'font-semibold text-foreground'
                                     : 'text-muted'
                                 }`}>
-                                {conv.lastMessage?.content ||
+                                {(conv.lastMessage?.content
+                                  ? formatLinkPreviewText(conv.lastMessage.content)
+                                  : null) ||
                                   other?.designation ||
                                   'Start a conversation'}
                               </span>

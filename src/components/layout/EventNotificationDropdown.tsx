@@ -17,6 +17,7 @@ import { useNavigate } from 'react-router-dom';
 import type { ERPEvent } from '@/types/models';
 import type { DMConversation } from '@/types/chat';
 import { resolveImageUrl } from '@/utils/imageUrl';
+import { formatLinkPreviewText } from '@/components/chat/chatLinkHelpers';
 
 function getInitials(name: string): string {
   const cleaned = name.trim();
@@ -215,7 +216,9 @@ export function EventNotificationDropdown() {
                         </div>
                         <div className="flex items-center justify-between gap-2 mt-0.5">
                           <p className="text-[11px] text-muted truncate m-0">
-                            {conv.lastMessage?.content || 'Sent you a message'}
+                            {conv.lastMessage?.content
+                              ? formatLinkPreviewText(conv.lastMessage.content)
+                              : 'Sent you a message'}
                           </p>
                           <span className="px-1.5 py-0.5 min-w-[18px] text-center rounded-full bg-primary text-white text-[10px] font-black shrink-0">
                             {conv.unreadCount}

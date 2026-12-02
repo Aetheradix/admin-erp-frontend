@@ -33,6 +33,17 @@ import {
 } from '@/store/api/chatSlice';
 import type { ChatUser, DMConversationSidebarItem, DMMessage } from '@/types/chat';
 import { resolveImageUrl } from '@/utils/imageUrl';
+import {
+  RichChatText,
+  GoogleDocsLinkPopover,
+} from '@/components/chat/chatLinkUtils';
+import {
+  processPastedTextForLinks,
+  serializeMessageWithLinks,
+  formatLinkPreviewText,
+  type ComposerLinkItem,
+  type LinkDisplayMode,
+} from '@/components/chat/chatLinkHelpers';
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -233,7 +244,7 @@ function ConversationListItem({ item, isActive, onClick }: ConversationListItemP
               textOverflow: 'ellipsis',
               whiteSpace: 'nowrap',
             }}>
-            {item.lastMessage || item.designation || 'Start a conversation'}
+            {formatLinkPreviewText(item.lastMessage || '') || item.designation || 'Start a conversation'}
           </span>
           {item.unreadCount > 0 && (
             <span
@@ -324,8 +335,8 @@ function MessageBubble({ msg, isMine, showAvatar, onReply, onEdit, onDelete }: M
               color: '#94a3b8',
             }}>
             <strong>{msg.replyToMessage.senderName}:</strong>{' '}
-            {msg.replyToMessage.content.slice(0, 60)}
-            {msg.replyToMessage.content.length > 60 ? '…' : ''}
+            {formatLinkPreviewText(msg.replyToMessage.content).slice(0, 60)}
+            {formatLinkPreviewText(msg.replyToMessage.content).length > 60 ? '…' : ''}
           </div>
         )}
 
@@ -370,7 +381,7 @@ function MessageBubble({ msg, isMine, showAvatar, onReply, onEdit, onDelete }: M
               wordBreak: 'break-word',
               whiteSpace: 'pre-wrap',
             }}>
-            {msg.content}
+            {msg.isDeleted ? msg.content : <RichChatText content={msg.content} isMine={isMine} />}
           </p>
           <div
             style={{
@@ -674,6 +685,8 @@ export default function ChannelsPage() {
   const [replyTo, setReplyTo] = useState<DMMessage | null>(null);
   const [showNewDM, setShowNewDM] = useState(false);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+  const [composerLinks, setComposerLinks] = useState<ComposerLinkItem[]>([]);
+  const [activeComposerLinkId, setActiveComposerLinkId] = useState<string | null>(null);
   const [dmSearch, setDmSearch] = useState('');
   const [olderMessagesByConv, setOlderMessagesByConv] = useState<Record<number, DMMessage[]>>({});
   const [olderCursorByConv, setOlderCursorByConv] = useState<
@@ -828,6 +841,8 @@ export default function ChannelsPage() {
     setReplyTo(null);
     setEditingMsgId(null);
     setShowEmojiPicker(false);
+    setComposerLinks([]);
+    setActiveComposerLinkId(null);
     inputRef.current?.focus();
   }, [activeConversationId]);
 
@@ -906,10 +921,86 @@ export default function ChannelsPage() {
     }
   };
 
-  const handleSend = async () => {
-    const content = messageInput.trim();
-    if (!content || !activeConversationId) return;
+  const activeComposerLink = useMemo(
+    () => composerLinks.find((l) => l.id === activeComposerLinkId) || null,
+    [composerLinks, activeComposerLinkId]
+  );
 
+  const handleInputPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+    const pastedText = e.clipboardData.getData('text');
+    if (!pastedText) return;
+    const input = e.currentTarget;
+    const start = input.selectionStart ?? messageInput.length;
+    const end = input.selectionEnd ?? messageInput.length;
+
+    const result = processPastedTextForLinks(messageInput, pastedText, start, end);
+    if (!result) return;
+
+    e.preventDefault();
+    setMessageInput(result.nextInputValue);
+    setComposerLinks((prev) => [...prev, ...result.addedLinks]);
+    setActiveComposerLinkId(result.addedLinks[result.addedLinks.length - 1].id);
+
+    requestAnimationFrame(() => {
+      if (inputRef.current) {
+        inputRef.current.selectionStart = result.nextCursorPos;
+        inputRef.current.selectionEnd = result.nextCursorPos;
+      }
+    });
+  };
+
+  const handleLinkLabelChange = (linkId: string, newLabel: string) => {
+    setComposerLinks((prev) =>
+      prev.map((item) => {
+        if (item.id !== linkId) return item;
+        const fallback = item.textInInput;
+        const nextAnchor = item.mode === 'url' ? item.url : newLabel.trim() || fallback;
+        if (item.mode !== 'url' && nextAnchor !== item.textInInput) {
+          setMessageInput((txt) => txt.replace(item.textInInput, nextAnchor));
+        }
+        return {
+          ...item,
+          label: newLabel,
+          textInInput: item.mode === 'url' ? item.textInInput : nextAnchor,
+        };
+      })
+    );
+  };
+
+  const handleLinkModeChange = (linkId: string, newMode: LinkDisplayMode) => {
+    setComposerLinks((prev) =>
+      prev.map((item) => {
+        if (item.id !== linkId) return item;
+        const nextAnchor =
+          newMode === 'url' ? item.url : item.label.trim() || item.textInInput || 'Link';
+        if (nextAnchor !== item.textInInput) {
+          setMessageInput((txt) => txt.replace(item.textInInput, nextAnchor));
+        }
+        return {
+          ...item,
+          mode: newMode,
+          textInInput: nextAnchor,
+        };
+      })
+    );
+  };
+
+  const handleRemoveLink = (linkId: string) => {
+    const target = composerLinks.find((l) => l.id === linkId);
+    if (target) {
+      setMessageInput((txt) => txt.replace(target.textInInput, target.url));
+    }
+    setComposerLinks((prev) => prev.filter((l) => l.id !== linkId));
+    if (activeComposerLinkId === linkId) {
+      setActiveComposerLinkId(null);
+    }
+  };
+
+  const handleSend = async () => {
+    const rawTrimmed = messageInput.trim();
+    if (!rawTrimmed || !activeConversationId) return;
+
+    const content = serializeMessageWithLinks(rawTrimmed, composerLinks);
     const tempId = -Date.now();
     const convId = activeConversationId;
     const currentReply = replyTo;
@@ -942,6 +1033,8 @@ export default function ChannelsPage() {
       [convId]: [...(prev[convId] || []), optimisticMsg],
     }));
     setMessageInput('');
+    setComposerLinks([]);
+    setActiveComposerLinkId(null);
     setReplyTo(null);
     setShowEmojiPicker(false);
 
@@ -953,7 +1046,7 @@ export default function ChannelsPage() {
         replyToId: currentReply?.id ?? null,
       }).unwrap();
     } catch (err: unknown) {
-      setMessageInput(content);
+      setMessageInput(rawTrimmed);
       antMessage.error(getErrorMessage(err, 'Failed to send message'));
     } finally {
       setOptimisticMessages((prev) => ({
@@ -1499,7 +1592,7 @@ export default function ChannelsPage() {
                           textOverflow: 'ellipsis',
                           whiteSpace: 'nowrap',
                         }}>
-                        {replyTo.content}
+                        {formatLinkPreviewText(replyTo.content)}
                       </p>
                     </div>
                     <button
@@ -1569,6 +1662,48 @@ export default function ChannelsPage() {
                 onChange={handleImageUpload}
               />
 
+              {/* Google Docs-style Link Appearance Popover */}
+              {activeComposerLink && (
+                <GoogleDocsLinkPopover
+                  key={activeComposerLink.id}
+                  activeLink={activeComposerLink}
+                  onChangeLabel={(val) => handleLinkLabelChange(activeComposerLink.id, val)}
+                  onChangeMode={(mode) => handleLinkModeChange(activeComposerLink.id, mode)}
+                  onRemove={() => handleRemoveLink(activeComposerLink.id)}
+                  onDone={() => {
+                    setActiveComposerLinkId(null);
+                    inputRef.current?.focus();
+                  }}
+                />
+              )}
+
+              {/* Quick chips to reopen link editor if popover was closed */}
+              {!activeComposerLink &&
+                composerLinks.some((l) => messageInput.includes(l.textInInput)) && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+                    {composerLinks
+                      .filter((l) => messageInput.includes(l.textInInput))
+                      .map((l) => (
+                        <button
+                          key={l.id}
+                          type="button"
+                          onClick={() => setActiveComposerLinkId(l.id)}
+                          style={{
+                            fontSize: 11,
+                            fontWeight: 600,
+                            padding: '3px 9px',
+                            borderRadius: 999,
+                            background: 'rgba(99,102,241,0.14)',
+                            border: '1px solid rgba(99,102,241,0.3)',
+                            color: '#a5b4fc',
+                            cursor: 'pointer',
+                          }}>
+                          🔗 {l.textInInput} ({l.mode}) · edit
+                        </button>
+                      ))}
+                  </div>
+                )}
+
               <div
                 style={{
                   display: 'flex',
@@ -1583,13 +1718,14 @@ export default function ChannelsPage() {
                   ref={inputRef}
                   value={messageInput}
                   onChange={(e) => setMessageInput(e.target.value)}
+                  onPaste={handleInputPaste}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && !e.shiftKey) {
                       e.preventDefault();
                       handleSend();
                     }
                   }}
-                  placeholder={`Message ${activeRecipient.username}…`}
+                  placeholder={`Message ${activeRecipient.username}… (paste a URL to format as chip/link)`}
                   style={{
                     flex: 1,
                     background: 'transparent',
