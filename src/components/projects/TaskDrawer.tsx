@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Drawer,
   Space,
@@ -34,12 +34,14 @@ import { PriorityTag } from './PriorityTag';
 import { EmployeeSelector, type ResolvedEmployeeOrg } from './EmployeeSelector';
 import { IssueTypeBadge } from './IssueTypeBadge';
 import { projectService } from '@/services/projectService';
-import { useAuth } from '@/hooks/useAuth';
 import { useGetOrganizationHierarchyQuery } from '@/store/api/organizationApiSlice';
 import {
   useUpdateTaskRealMutation,
+  useDeleteTaskRealMutation,
   useReassignTaskMutation,
   useGetTaskActivityQuery,
+  useGetTaskCommentsQuery,
+  useAddTaskCommentMutation,
 } from '@/store/api/projectApiSlice';
 import type { ProjectActivity } from '@/store/api/projectApiSlice';
 import type { ProjectTask } from '@/types/project';
@@ -65,9 +67,10 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
   canEdit = true,
   advanced = true,
 }) => {
-  const { user } = useAuth();
-  const [updateTaskMutation] = useUpdateTaskRealMutation();
+  const [updateTaskMutation, { isLoading: isUpdatingTask }] = useUpdateTaskRealMutation();
+  const [deleteTaskMutation] = useDeleteTaskRealMutation();
   const [reassignTaskMutation] = useReassignTaskMutation();
+  const [addTaskCommentMutation, { isLoading: isAddingComment }] = useAddTaskCommentMutation();
 
   const [activeTab, setActiveTab] = useState('details');
   const [newComment, setNewComment] = useState('');
@@ -76,6 +79,16 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
   const [editingDesc, setEditingDesc] = useState(false);
   const [descValue, setDescValue] = useState('');
 
+  useEffect(() => {
+    setEditingTitle(false);
+    setEditingDesc(false);
+    setNewComment('');
+  }, [task?.id, open]);
+
+  const { data: liveComments = [], isLoading: isLoadingComments } = useGetTaskCommentsQuery(
+    task?.id as number,
+    { skip: !task?.id || !open }
+  );
   const { data: activityLog = [], isLoading: isLoadingActivity } = useGetTaskActivityQuery(
     task?.id as number,
     { skip: !task?.id || activeTab !== 'activity' }
@@ -237,48 +250,76 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
     }
   };
 
-  const handleSaveTitle = () => {
-    if (titleValue.trim() && titleValue.trim() !== task.title) {
-      projectService.saveTask({ id: task.id, title: titleValue.trim() });
-      message.success('Title updated');
-      if (onTaskUpdated) onTaskUpdated();
+  const handleSaveTitle = async () => {
+    const trimmed = titleValue.trim();
+    if (!canEdit || !trimmed || trimmed === task.title) {
+      setEditingTitle(false);
+      return;
     }
-    setEditingTitle(false);
+    try {
+      await updateTaskMutation({
+        id: task.id,
+        data: { task_title: trimmed },
+      }).unwrap();
+      projectService.saveTask({ id: task.id, title: trimmed });
+      message.success('Title updated');
+      setEditingTitle(false);
+      if (onTaskUpdated) onTaskUpdated();
+    } catch (err: unknown) {
+      const apiMsg =
+        (err as { data?: { message?: string } })?.data?.message || 'Failed to update title';
+      message.error(apiMsg);
+    }
   };
 
-  const handleSaveDesc = () => {
-    projectService.saveTask({ id: task.id, description: descValue });
-    message.success('Description updated');
-    setEditingDesc(false);
-    if (onTaskUpdated) onTaskUpdated();
+  const handleSaveDesc = async () => {
+    if (!canEdit) {
+      setEditingDesc(false);
+      return;
+    }
+    try {
+      await updateTaskMutation({
+        id: task.id,
+        data: { task_description: descValue },
+      }).unwrap();
+      projectService.saveTask({ id: task.id, description: descValue });
+      message.success('Description updated');
+      setEditingDesc(false);
+      if (onTaskUpdated) onTaskUpdated();
+    } catch (err: unknown) {
+      const apiMsg =
+        (err as { data?: { message?: string } })?.data?.message || 'Failed to update description';
+      message.error(apiMsg);
+    }
   };
 
-  const handleAddComment = () => {
-    if (!newComment.trim()) return;
-    const authorName = user?.username || 'Team Member';
-    const comments = task.comments || [];
-    const updated = [
-      ...comments,
-      {
-        id: Date.now(),
-        taskId: task.id,
-        userId: user?.id ? Number(user.id) : 1,
-        userName: authorName,
-        content: newComment.trim(),
-        createdAt: new Date().toISOString(),
-      },
-    ];
-    projectService.saveTask({ id: task.id, comments: updated });
-    setNewComment('');
-    message.success('Comment added');
-    if (onTaskUpdated) onTaskUpdated();
+  const handleAddComment = async () => {
+    const trimmed = newComment.trim();
+    if (!trimmed) return;
+    try {
+      await addTaskCommentMutation({ taskId: task.id, comment: trimmed }).unwrap();
+      setNewComment('');
+      message.success('Comment added');
+      if (onTaskUpdated) onTaskUpdated();
+    } catch (err: unknown) {
+      const apiMsg =
+        (err as { data?: { message?: string } })?.data?.message || 'Failed to add comment';
+      message.error(apiMsg);
+    }
   };
 
-  const handleDeleteTask = () => {
-    projectService.deleteTask(task.id);
-    message.success('Task deleted');
-    onClose();
-    if (onTaskUpdated) onTaskUpdated();
+  const handleDeleteTask = async () => {
+    try {
+      await deleteTaskMutation(task.id).unwrap();
+      projectService.deleteTask(task.id);
+      message.success('Task deleted');
+      onClose();
+      if (onTaskUpdated) onTaskUpdated();
+    } catch (err: unknown) {
+      const apiMsg =
+        (err as { data?: { message?: string } })?.data?.message || 'Failed to delete task';
+      message.error(apiMsg);
+    }
   };
 
   return (
@@ -361,23 +402,27 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
       }>
       {/* Task Title (Editable) */}
       <div className="mb-6">
-        {editingTitle ? (
+        {editingTitle && canEdit ? (
           <Input
             value={titleValue}
             onChange={(e) => setTitleValue(e.target.value)}
             onBlur={handleSaveTitle}
             onPressEnter={handleSaveTitle}
+            disabled={isUpdatingTask}
             autoFocus
             className="text-lg font-bold"
           />
         ) : (
           <h2
             onClick={() => {
+              if (!canEdit) return;
               setTitleValue(task.title);
               setEditingTitle(true);
             }}
-            className="text-lg font-black text-foreground cursor-pointer hover:text-primary transition-colors flex items-center gap-2"
-            title="Click to edit title">
+            className={`text-lg font-black text-foreground flex items-center gap-2 ${
+              canEdit ? 'cursor-pointer hover:text-primary transition-colors' : ''
+            }`}
+            title={canEdit ? 'Click to edit title' : undefined}>
             {task.title}
           </h2>
         )}
@@ -399,7 +444,7 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
                     <span className="text-xs font-bold text-muted uppercase tracking-wider">
                       Description
                     </span>
-                    {!editingDesc && (
+                    {!editingDesc && canEdit && (
                       <Button
                         type="link"
                         size="small"
@@ -411,7 +456,7 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
                       </Button>
                     )}
                   </div>
-                  {editingDesc ? (
+                  {editingDesc && canEdit ? (
                     <div>
                       <TextArea
                         rows={4}
@@ -421,10 +466,18 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
                         className="rounded-xl"
                       />
                       <div className="flex justify-end gap-2 mt-2">
-                        <Button size="small" onClick={() => setEditingDesc(false)}>
+                        <Button
+                          size="small"
+                          disabled={isUpdatingTask}
+                          onClick={() => setEditingDesc(false)}>
                           Cancel
                         </Button>
-                        <Button size="small" type="primary" onClick={handleSaveDesc}>
+                        <Button
+                          size="small"
+                          type="primary"
+                          loading={isUpdatingTask}
+                          disabled={isUpdatingTask}
+                          onClick={handleSaveDesc}>
                           Save
                         </Button>
                       </div>
@@ -432,12 +485,17 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
                   ) : (
                     <div
                       onClick={() => {
+                        if (!canEdit) return;
                         setDescValue(task.description || '');
                         setEditingDesc(true);
                       }}
-                      className="p-3 rounded-xl bg-surface-subtle text-xs text-foreground min-h-[60px] cursor-pointer hover:bg-surface-elevated transition-colors whitespace-pre-wrap">
+                      className={`p-3 rounded-xl bg-surface-subtle text-xs text-foreground min-h-[60px] whitespace-pre-wrap ${
+                        canEdit ? 'cursor-pointer hover:bg-surface-elevated transition-colors' : ''
+                      }`}>
                       {task.description || (
-                        <span className="text-muted italic">Click to add description...</span>
+                        <span className="text-muted italic">
+                          {canEdit ? 'Click to add description...' : 'No description provided'}
+                        </span>
                       )}
                     </div>
                   )}
@@ -574,20 +632,30 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
           },
           {
             key: 'comments',
-            label: `Comments (${task.comments?.length || 0})`,
+            label: `Comments (${liveComments.length || task.commentCount || 0})`,
             children: (
               <div className="space-y-4 pt-2">
                 <div className="space-y-3 max-h-80 overflow-y-auto">
-                  {task.comments && task.comments.length > 0 ? (
-                    task.comments.map((c) => (
-                      <div key={c.id} className="p-3 rounded-xl bg-surface-subtle text-xs">
+                  {isLoadingComments ? (
+                    <div className="py-6 flex justify-center">
+                      <Spin size="small" />
+                    </div>
+                  ) : liveComments.length > 0 ? (
+                    liveComments.map((c: Record<string, unknown>) => (
+                      <div key={String(c.id)} className="p-3 rounded-xl bg-surface-subtle text-xs">
                         <div className="flex items-center justify-between mb-1">
-                          <span className="font-bold text-foreground">{c.userName}</span>
+                          <span className="font-bold text-foreground">
+                            {String(c.author_name || c.userName || 'Team Member')}
+                          </span>
                           <span className="text-[10px] text-muted">
-                            {new Date(c.createdAt).toLocaleDateString()}
+                            {c.created_at || c.createdAt
+                              ? new Date(String(c.created_at || c.createdAt)).toLocaleDateString()
+                              : ''}
                           </span>
                         </div>
-                        <p className="text-muted-foreground whitespace-pre-wrap">{c.content}</p>
+                        <p className="text-muted-foreground whitespace-pre-wrap">
+                          {String(c.comment || c.content || '')}
+                        </p>
                       </div>
                     ))
                   ) : (
@@ -604,6 +672,7 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
                     onChange={(e) => setNewComment(e.target.value)}
                     placeholder="Write a comment..."
                     className="rounded-xl text-xs"
+                    disabled={isAddingComment}
                     onPressEnter={(e) => {
                       if (!e.shiftKey) {
                         e.preventDefault();
@@ -614,6 +683,8 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
                   <Button
                     type="primary"
                     icon={<Send size={14} />}
+                    loading={isAddingComment}
+                    disabled={isAddingComment || !newComment.trim()}
                     onClick={handleAddComment}
                     className="h-auto px-4 rounded-xl"
                   />
