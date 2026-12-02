@@ -30,8 +30,8 @@ import { resolveImageUrl } from '@/utils/imageUrl';
 
 const QUICK_EMOJIS = ['👍', '❤️', '😂', '🔥', '👏', '🎉', '🤔', '✅'];
 const MAX_VISIBLE_NOTIFICATIONS = 4;
-const INITIAL_DISMISS_MS = 4500;
-const STAGGER_DISMISS_MS = 1400;
+const INITIAL_DISMISS_MS = 7000;
+const STAGGER_DISMISS_MS = 2000;
 
 interface IncomingMessageToast {
   uid: string;
@@ -346,6 +346,12 @@ export function FloatingMessagingDock() {
       }
 
       if (!cancelled && toastBatch.length > 0) {
+        // Chronological order so oldest appear at the top and latest appear at the bottom
+        toastBatch.sort((a, b) => {
+          const timeDiff =
+            new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+          return timeDiff !== 0 ? timeDiff : a.messageId - b.messageId;
+        });
         enqueueToasts(toastBatch);
       }
     };
@@ -529,7 +535,7 @@ export function FloatingMessagingDock() {
               <motion.div
                 key={toast.uid}
                 layout
-                initial={{ opacity: 0, y: -12, scale: 0.96 }}
+                initial={{ opacity: 0, y: 12, scale: 0.96 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, x: 40, scale: 0.94 }}
                 transition={{ duration: 0.22 }}

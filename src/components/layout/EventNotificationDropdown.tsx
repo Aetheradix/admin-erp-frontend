@@ -70,7 +70,15 @@ export function EventNotificationDropdown() {
   }, []);
 
   const unreadDMConversations = useMemo(
-    () => conversations.filter((c: DMConversation) => (c.unreadCount || 0) > 0),
+    () =>
+      conversations
+        .filter((c: DMConversation) => (c.unreadCount || 0) > 0)
+        .slice()
+        .sort((a, b) => {
+          const tA = new Date(a.lastMessage?.createdAt || a.updatedAt).getTime();
+          const tB = new Date(b.lastMessage?.createdAt || b.updatedAt).getTime();
+          return tA - tB;
+        }),
     [conversations]
   );
 
