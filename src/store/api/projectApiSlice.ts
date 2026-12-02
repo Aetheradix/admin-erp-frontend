@@ -66,6 +66,12 @@ export interface BackendProject {
   sprint_count?: number;
   completed_sprint_count?: number;
   project_is_visible?: number | boolean;
+  is_hidden?: boolean;
+  hidden_from?: {
+    departments: number[];
+    users: number[];
+    roles: number[];
+  };
   progress?: number;
   client_name?: string;
   estimation_unit?: 'points' | 'hours';
@@ -337,14 +343,48 @@ export const projectApiSlice = apiSlice.injectEndpoints({
       transformResponse: (response: unknown) =>
         ((response as { data?: BackendProject })?.data ?? response) as BackendProject,
     }),
-    updateProjectStatus: builder.mutation<BackendProject, { id: number; project_status: string; reason: string }>({
+    updateProjectStatus: builder.mutation<
+      BackendProject,
+      { id: number; project_status: string; reason?: string }
+    >({
       query: ({ id, ...body }) => ({ url: `/projects/${id}/status`, method: 'PUT', body }),
-      invalidatesTags: ['Projects'],
-      transformResponse: (response: unknown) => ((response as { data?: BackendProject })?.data ?? response) as BackendProject,
+      async onQueryStarted({ id, project_status }, { dispatch, queryFulfilled }) {
+        const patchById = dispatch(
+          projectApiSlice.util.updateQueryData('getProjectById', id, (draft) => {
+            if (draft) draft.project_status = project_status;
+          })
+        );
+        const patchList = dispatch(
+          projectApiSlice.util.updateQueryData('getRawProjects', undefined, (draft) => {
+            const target = draft?.find((p) => Number(p.project_id) === Number(id));
+            if (target) target.project_status = project_status;
+          })
+        );
+        try {
+          await queryFulfilled;
+        } catch {
+          patchById.undo();
+          patchList.undo();
+        }
+      },
+      invalidatesTags: (_r, _e, { id }) => [{ type: 'Projects', id }, 'Projects'],
+      transformResponse: (response: unknown) =>
+        ((response as { data?: BackendProject })?.data ?? response) as BackendProject,
     }),
-    updateProjectVisibility: builder.mutation<void, { id: number; scope_type: 'role' | 'user' | 'department'; scope_id: number; is_visible: boolean }>({
+    updateProjectVisibility: builder.mutation<
+      BackendProject,
+      {
+        id: number;
+        hiddenFrom?: { departments: number[]; users: number[]; roles: number[] };
+        scope_type?: 'role' | 'user' | 'department';
+        scope_id?: number;
+        is_visible?: boolean;
+      }
+    >({
       query: ({ id, ...body }) => ({ url: `/projects/${id}/visibility`, method: 'PUT', body }),
-      invalidatesTags: ['Projects'],
+      invalidatesTags: (_r, _e, { id }) => [{ type: 'Projects', id }, 'Projects'],
+      transformResponse: (response: unknown) =>
+        ((response as { data?: BackendProject })?.data ?? response) as BackendProject,
     }),
 
     deleteProject: builder.mutation<void, number>({

@@ -39,11 +39,12 @@ import { TaskDrawer } from '@/components/projects/TaskDrawer';
 import { useTaskPermissions } from '@/hooks/useTaskPermissions';
 import { StatusTag } from '@/components/projects/StatusTag';
 import { AssigneeAvatar } from '@/components/projects/AssigneeAvatar';
-import { Tabs, Button, Tag, Space, message, Spin } from 'antd';
-import { Plus, Settings } from 'lucide-react';
+import { Tabs, Button, Tag, Space, Select, message, Spin } from 'antd';
+import { Plus, Settings, EyeOff } from 'lucide-react';
 import {
   useGetProjectByIdQuery,
   useUpdateProjectMutation,
+  useUpdateProjectStatusMutation,
   useGetProjectTasksQuery,
   useGetProjectMembersQuery,
   useGetMilestonesQuery,
@@ -61,7 +62,12 @@ import type {
   BackendProjectDocument,
 } from '@/store/api/projectApiSlice';
 import { useHasPermission } from '@/hooks/useHasPermission';
-import { PROJECT_PERMISSION_KEYS, PROJECT_TEAM_VIEW_CONFIG } from '@/config/projectModule';
+import {
+  PROJECT_PERMISSION_KEYS,
+  PROJECT_TEAM_VIEW_CONFIG,
+  PROJECT_STATUS_CONFIG,
+  normalizeProjectStatus,
+} from '@/config/projectModule';
 
 // Map BackendProject → local Project shape (best-effort)
 function mapBackendToLocal(bp: BackendProject): Project {
@@ -294,6 +300,8 @@ export function ProjectDetailPage() {
   const timeTrackingEnabled = timeSetting?.enabled ?? true;
 
   const [updateProject] = useUpdateProjectMutation();
+  const [updateProjectStatus, { isLoading: isUpdatingStatus }] = useUpdateProjectStatusMutation();
+  const hasStatusUpdatePerm = useHasPermission(PROJECT_PERMISSION_KEYS.statusUpdate);
 
   // Local state for localStorage fallback data
   const [milestones, setMilestones] = useState<MilestoneType[]>([]);
@@ -645,6 +653,31 @@ export function ProjectDetailPage() {
       : []),
   ];
 
+  const canChangeProjectStatus =
+    Boolean(backendProject) && (hasStatusUpdatePerm || perms.isLead);
+
+  const currentStatusOptionValue =
+    PROJECT_STATUS_CONFIG.statuses.find(
+      (s) => normalizeProjectStatus(s.value) === normalizeProjectStatus(project.status)
+    )?.value || 'Planning';
+
+  const handleHeaderStatusChange = async (newStatus: string) => {
+    if (!backendProject) return;
+    try {
+      await updateProjectStatus({
+        id: backendProject.project_id,
+        project_status: newStatus,
+        reason: 'Status updated from project overview',
+      }).unwrap();
+      message.success(`Project status updated to ${newStatus}`);
+    } catch (err: unknown) {
+      const msg =
+        (err as { data?: { message?: string } })?.data?.message ||
+        'Failed to update project status';
+      message.error(msg);
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* Top Breadcrumb & Action Header */}
@@ -684,7 +717,32 @@ export function ProjectDetailPage() {
                     ? 'At risk'
                     : 'Off track'}
               </Tag>
-              <StatusTag status={project.status} />
+              {canChangeProjectStatus ? (
+                <Select
+                  size="small"
+                  loading={isUpdatingStatus}
+                  disabled={isUpdatingStatus}
+                  value={currentStatusOptionValue}
+                  onChange={handleHeaderStatusChange}
+                  variant="borderless"
+                  popupMatchSelectWidth={false}
+                  className="min-w-[110px]"
+                  aria-label="Project status"
+                  options={PROJECT_STATUS_CONFIG.statuses}
+                  labelRender={() => <StatusTag status={currentStatusOptionValue} />}
+                />
+              ) : (
+                <StatusTag status={project.status} />
+              )}
+              {backendProject?.is_hidden && (
+                <Tag
+                  color="orange"
+                  icon={<EyeOff size={11} />}
+                  className="text-xs font-semibold m-0 inline-flex items-center gap-1"
+                >
+                  Hidden
+                </Tag>
+              )}
             </Space>
             <div className="flex flex-wrap items-center gap-2 text-xs text-muted mt-1">
               <span>{project.projectType || 'General'}</span>

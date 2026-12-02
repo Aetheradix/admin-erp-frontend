@@ -350,16 +350,16 @@ export const SmartTaskCreateModal: React.FC<SmartTaskCreateModalProps> = ({
     () =>
       singleAssigneeId != null
         ? selectableEmployees.find((e) => e.id === Number(singleAssigneeId)) || {
-            id: Number(singleAssigneeId),
-            name:
-              editTask?.assignedToId === Number(singleAssigneeId) && editTask?.assignedToName
-                ? editTask.assignedToName
-                : Number(singleAssigneeId) === Number(user?.id)
-                  ? user?.username || 'Me'
-                  : `User #${singleAssigneeId}`,
-            email: '',
-            isProjectMember: true,
-          }
+          id: Number(singleAssigneeId),
+          name:
+            editTask?.assignedToId === Number(singleAssigneeId) && editTask?.assignedToName
+              ? editTask.assignedToName
+              : Number(singleAssigneeId) === Number(user?.id)
+                ? user?.username || 'Me'
+                : `User #${singleAssigneeId}`,
+          email: '',
+          isProjectMember: true,
+        }
         : null,
     [singleAssigneeId, selectableEmployees, editTask?.assignedToId, editTask?.assignedToName, user?.id, user?.username]
   );
@@ -917,11 +917,10 @@ export const SmartTaskCreateModal: React.FC<SmartTaskCreateModalProps> = ({
                         setTimeout(() => employeeSelectRef.current?.focus(), 0);
                       }
                     }}
-                    className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer transition-all ${
-                      selectedSingleEmployee
-                        ? 'border-primary bg-primary/5 ring-1 ring-primary/30'
-                        : 'border-dashed border-border hover:border-primary/60 hover:bg-primary/5'
-                    }`}
+                    className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer transition-all ${selectedSingleEmployee
+                      ? 'border-primary bg-primary/5 ring-1 ring-primary/30'
+                      : 'border-dashed border-border hover:border-primary/60 hover:bg-primary/5'
+                      }`}
                   >
                     {selectedSingleEmployee ? (
                       <>
@@ -1064,11 +1063,10 @@ export const SmartTaskCreateModal: React.FC<SmartTaskCreateModalProps> = ({
                               setSingleAssigneeId(isSelected ? null : emp.id);
                               setEmployeeDropdownOpen(false);
                             }}
-                            className={`flex items-center justify-between p-2.5 rounded-xl border cursor-pointer transition-all ${
-                              isSelected
-                                ? 'border-primary bg-primary/5 ring-1 ring-primary/30'
-                                : 'border-border/60 hover:border-border'
-                            }`}
+                            className={`flex items-center justify-between p-2.5 rounded-xl border cursor-pointer transition-all ${isSelected
+                              ? 'border-primary bg-primary/5 ring-1 ring-primary/30'
+                              : 'border-border/60 hover:border-border'
+                              }`}
                           >
                             <div className="flex items-center gap-3 min-w-0">
                               <Avatar src={emp.avatar} size={30} className="shrink-0">

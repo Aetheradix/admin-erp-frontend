@@ -11,6 +11,7 @@ import { TaskDrawer } from '@/components/projects/TaskDrawer';
 import { IssueTypeBadge } from '@/components/projects/IssueTypeBadge';
 import { useCreateTaskRealMutation, useUpdateTaskRealMutation } from '@/store/api/projectApiSlice';
 import { useTaskPermissions } from '@/hooks/useTaskPermissions';
+import { useAuth } from '@/hooks/useAuth';
 
 interface BoardTabProps {
   project: Project;
@@ -31,6 +32,7 @@ export function BoardTab({
   isLoading = false,
   isError = false,
 }: BoardTabProps) {
+  const { user } = useAuth();
   const [filterPriority, setFilterPriority] = useState<string>('all');
   const [filterPhase, setFilterPhase] = useState<string>('all');
   const [showStatusSettings, setShowStatusSettings] = useState(false);
@@ -157,6 +159,13 @@ export function BoardTab({
         project_id: project.id,
         task_status: backendStatus,
         priority: 'Medium',
+        ...(user?.id
+          ? {
+              allocated_to: Number(user.id),
+              owner_user_id: Number(user.id),
+              assignee_ids: [Number(user.id)],
+            }
+          : {}),
       }).unwrap();
     } catch {
       // offline fallback

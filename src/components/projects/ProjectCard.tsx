@@ -1,6 +1,6 @@
 import React from 'react';
 import { Card, Space, Tag } from 'antd';
-import { Calendar, ArrowRight, Building2 } from 'lucide-react';
+import { Calendar, ArrowRight, Building2, EyeOff } from 'lucide-react';
 import { StatusTag } from './StatusTag';
 import { ProjectProgress } from './ProjectProgress';
 import { AssigneeAvatar } from './AssigneeAvatar';
@@ -51,7 +51,18 @@ export const ProjectCard: React.FC<ProjectCardProps> = ({ project, onClick, clas
               </Tag>
             )}
           </Space>
-          <StatusTag status={status} />
+          <Space size={4}>
+            {project.is_hidden && (
+              <Tag
+                color="orange"
+                icon={<EyeOff size={10} />}
+                className="m-0 text-[10px] font-semibold inline-flex items-center gap-1"
+              >
+                Hidden
+              </Tag>
+            )}
+            <StatusTag status={status} />
+          </Space>
         </div>
 
         {/* Title & Description */}

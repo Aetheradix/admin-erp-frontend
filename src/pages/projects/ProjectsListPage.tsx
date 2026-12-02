@@ -25,6 +25,8 @@ import {
   Checkbox,
   DatePicker,
   Collapse,
+  Alert,
+  Empty,
 } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { PROJECT_TYPE_TEMPLATES, type ProjectTypeTemplate } from './config/projectTemplates';
@@ -36,7 +38,6 @@ import {
   useCreateProjectMutation,
   useDeleteProjectMutation,
   useUpdateProjectMutation,
-  useUpdateProjectStatusMutation,
   useUpdateProjectVisibilityMutation,
   type BackendProject,
 } from '@/store/api/projectApiSlice';
@@ -146,14 +147,14 @@ export function ProjectsListPage() {
   const {
     data: projects = [],
     isLoading: loadingProjects,
+    isError: projectsError,
     refetch,
-  } = useGetRawProjectsQuery(undefined);
+  } = useGetRawProjectsQuery(undefined, { refetchOnMountOrArgChange: true });
 
   const [createProject, { isLoading: creating }] = useCreateProjectMutation();
   const [deleteProject] = useDeleteProjectMutation();
   const [updateProject, { isLoading: updating }] = useUpdateProjectMutation();
-  const [updateProjectStatus] = useUpdateProjectStatusMutation();
-  const [updateProjectVisibility] = useUpdateProjectVisibilityMutation();
+  const [updateProjectVisibility, { isLoading: savingVisibility }] = useUpdateProjectVisibilityMutation();
 
   // Sync org hierarchy into departmentService
   useEffect(() => {
@@ -166,8 +167,11 @@ export function ProjectsListPage() {
   }, [hierarchyData]);
 
   const availableDepts = useMemo(() => {
-    const live = departmentService.getDepartments();
-    return live.length > 0 ? live : [];
+    const apiDepts = hierarchyData?.data?.departments ?? [];
+    if (apiDepts.length > 0) {
+      return apiDepts.map((d) => ({ id: d.id, name: d.department_name }));
+    }
+    return departmentService.getDepartments();
   }, [hierarchyData]);
 
   // ── Dynamic Stats (all computed from live project data) ──────────────────
@@ -355,30 +359,26 @@ export function ProjectsListPage() {
     }
   };
 
-  // ── Inline Status Change ──────────────────────────────────────────────────
-  const handleStatusChange = async (projectId: number, newStatus: string, reason: string) => {
-    try {
-      await updateProjectStatus({ id: projectId, project_status: newStatus, reason }).unwrap();
-      message.success(`Status updated to ${newStatus}`);
-      refetch();
-    } catch {
-      message.error('Failed to update status');
-    }
-  };
-
   const handleVisibilityChange = async (
     projectId: number,
-    scope_type: 'role' | 'user' | 'department',
-    scope_id: number,
-    is_visible: boolean
+    hiddenFrom: { departments: number[]; users: number[]; roles: number[] }
   ) => {
     try {
-      await updateProjectVisibility({ id: projectId, scope_type, scope_id, is_visible }).unwrap();
-      message.success(`Project ${is_visible ? 'shown' : 'hidden'} for the selected ${scope_type}`);
+      await updateProjectVisibility({ id: projectId, hiddenFrom }).unwrap();
+      const count =
+        hiddenFrom.departments.length + hiddenFrom.users.length + hiddenFrom.roles.length;
+      message.success(
+        count > 0
+          ? 'Project visibility updated'
+          : 'All visibility restrictions cleared — project is visible'
+      );
       refetch();
     } catch (err: unknown) {
-      const msg = (err as { data?: { message?: string } })?.data?.message || 'Could not update project visibility';
+      const msg =
+        (err as { data?: { message?: string } })?.data?.message ||
+        'Could not update project visibility';
       message.error(msg);
+      throw err;
     }
   };
 
@@ -516,7 +516,20 @@ export function ProjectsListPage() {
       </div>
 
       {/* ── Main Content ────────────────────────────────────────────────── */}
-      {loadingProjects ? (
+      {projectsError ? (
+        <Alert
+          type="error"
+          showIcon
+          message="Could not load projects"
+          description="There was a problem loading visible projects. Please try again."
+          action={
+            <Button size="small" onClick={() => refetch()}>
+              Retry
+            </Button>
+          }
+          className="rounded-xl"
+        />
+      ) : loadingProjects ? (
         <div className="flex justify-center items-center py-24">
           <Spin size="large" tip="Loading projects..." />
         </div>
@@ -527,9 +540,16 @@ export function ProjectsListPage() {
           onOpenProject={(proj) => navigate(`/projects/${proj.project_id}`)}
           onEditProject={openEditModal}
           onDeleteProject={handleDelete}
-          onStatusChange={handleStatusChange}
-          onToggleVisibility={handleVisibilityChange}
+          onUpdateVisibility={handleVisibilityChange}
+          visibilitySaving={savingVisibility}
         />
+      ) : filteredProjects.length === 0 ? (
+        <div className="rounded-2xl border border-border-subtle bg-card py-16">
+          <Empty
+            image={Empty.PRESENTED_IMAGE_SIMPLE}
+            description="No projects found"
+          />
+        </div>
       ) : (
         <Row gutter={[16, 16]}>
           {filteredProjects.map((project) => (
