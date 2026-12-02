@@ -44,6 +44,7 @@ export interface Invoice {
   amount: number;
   status: InvoiceStatus;
   date: string;
+  createdAt?: string;
   data?: InvoiceData;
   backendId?: string | number;
 }
@@ -77,6 +78,7 @@ export interface BackendInvoiceRecord {
   invoice_date?: string;
   invoiceDate?: string;
   created_at?: string;
+  createdAt?: string;
   data?: InvoiceData | string;
   invoice_url?: string;
   invoiceUrl?: string;

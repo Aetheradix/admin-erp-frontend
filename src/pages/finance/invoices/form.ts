@@ -312,6 +312,9 @@ export function normalizeBackendInvoice(item: BackendInvoiceRecord): Invoice {
     amount,
     status,
     date,
+    ...(item.created_at || item.createdAt
+      ? { createdAt: String(item.created_at || item.createdAt) }
+      : {}),
     data: {
       ...fullFormData,
       invoiceUrl: item.invoice_url || item.invoiceUrl || storedData?.invoiceUrl,
@@ -322,6 +325,101 @@ export function normalizeBackendInvoice(item: BackendInvoiceRecord): Invoice {
     invoice.backendId = item.id;
   }
   return invoice;
+}
+
+type SortableInvoice = {
+  id: string;
+  date?: string;
+  createdAt?: string;
+  backendId?: string | number;
+  data?: { invoiceDate?: string };
+};
+
+function parseInvoiceDateMs(raw?: string): number {
+  const trimmed = String(raw || '').trim();
+  if (!trimmed) return 0;
+
+  // Normalize YYYY-MM-DD (or ISO prefixes) to UTC midnight so same-day strings match consistently
+  const isoDateMatch = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (isoDateMatch) {
+    return Date.UTC(
+      Number(isoDateMatch[1]),
+      Number(isoDateMatch[2]) - 1,
+      Number(isoDateMatch[3])
+    );
+  }
+
+  const parsed = Date.parse(trimmed);
+  return Number.isNaN(parsed) ? 0 : parsed;
+}
+
+function parseTimestampMs(raw?: string): number {
+  if (!raw) return 0;
+  const parsed = Date.parse(raw);
+  return Number.isNaN(parsed) ? 0 : parsed;
+}
+
+function parseInvoiceNumberParts(rawId?: string): { periodScore: number; seq: number } {
+  const trimmed = String(rawId || '').trim();
+  if (!trimmed) return { periodScore: 0, seq: 0 };
+
+  // Match INV<YY><MM>-<seq> (e.g. INV2612-004)
+  const yymmMatch = trimmed.match(/^INV(\d{2})(\d{2})-(\d+)$/i);
+  if (yymmMatch) {
+    const year = 2000 + Number(yymmMatch[1]);
+    const month = Number(yymmMatch[2]);
+    return {
+      periodScore: year * 100 + month,
+      seq: Number(yymmMatch[3]) || 0,
+    };
+  }
+
+  // Match INV-<YYYY>-<seq> (e.g. INV-2026-005)
+  const yyyyMatch = trimmed.match(/^INV-(\d{4})-(\d+)$/i);
+  if (yyyyMatch) {
+    return {
+      periodScore: Number(yyyyMatch[1]) * 100,
+      seq: Number(yyyyMatch[2]) || 0,
+    };
+  }
+
+  // Fallback trailing numeric sequence (e.g. INV-001)
+  const seqMatch = trimmed.match(/-(\d+)$/);
+  return {
+    periodScore: 0,
+    seq: seqMatch ? Number(seqMatch[1]) || 0 : 0,
+  };
+}
+
+/**
+ * Compares two invoices in chronological order (latest to oldest),
+ * falling back to invoice number period/sequence, created timestamp, and backend ID.
+ */
+export function compareInvoicesChronologically<T extends SortableInvoice>(a: T, b: T): number {
+  const dateDiff =
+    parseInvoiceDateMs(b.date || b.data?.invoiceDate) -
+    parseInvoiceDateMs(a.date || a.data?.invoiceDate);
+  if (dateDiff !== 0) return dateDiff;
+
+  const numA = parseInvoiceNumberParts(a.id);
+  const numB = parseInvoiceNumberParts(b.id);
+  if (numB.periodScore !== numA.periodScore) return numB.periodScore - numA.periodScore;
+  if (numB.seq !== numA.seq) return numB.seq - numA.seq;
+
+  const createdDiff = parseTimestampMs(b.createdAt) - parseTimestampMs(a.createdAt);
+  if (createdDiff !== 0) return createdDiff;
+
+  const backendIdDiff = Number(b.backendId || 0) - Number(a.backendId || 0);
+  if (!Number.isNaN(backendIdDiff) && backendIdDiff !== 0) return backendIdDiff;
+
+  return String(b.id || '').localeCompare(String(a.id || ''), undefined, {
+    numeric: true,
+    sensitivity: 'base',
+  });
+}
+
+export function sortInvoicesChronologically<T extends SortableInvoice>(list: T[]): T[] {
+  return [...list].sort(compareInvoicesChronologically);
 }
 
 export function mergeBackendInvoices(
@@ -342,11 +440,12 @@ export function mergeBackendInvoices(
       amount: localMatch.amount || backendInvoice.amount,
       status: localMatch.status || backendInvoice.status,
       date: localMatch.date || backendInvoice.date,
+      createdAt: localMatch.createdAt || backendInvoice.createdAt,
     };
   });
 
   const localOnly = previous.filter((inv) => !backendIds.has(inv.id.toLowerCase().trim()));
-  return [...mergedBackend, ...localOnly];
+  return sortInvoicesChronologically([...mergedBackend, ...localOnly]);
 }
 
 export function filterInvoices(
@@ -372,5 +471,5 @@ export function filterInvoices(
     result = result.filter((inv) => inv.status.toLowerCase() === normalized);
   }
 
-  return result;
+  return sortInvoicesChronologically(result);
 }

@@ -43,6 +43,8 @@ export interface Invoice {
   amount: number;
   status: 'Paid' | 'Pending' | 'Overdue';
   date: string;
+  createdAt?: string;
+  backendId?: string | number;
   data?: InvoiceForm & {
     invoiceUrl?: string;
   };
