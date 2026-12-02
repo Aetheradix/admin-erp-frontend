@@ -6,11 +6,7 @@ import {
   Search,
   LayoutGrid,
   Table as TableIcon,
-  CheckCircle2,
   AlertTriangle,
-  Clock,
-  Layers,
-  PauseCircle,
 } from 'lucide-react';
 import {
   Modal,
@@ -40,11 +36,14 @@ import {
   useCreateProjectMutation,
   useDeleteProjectMutation,
   useUpdateProjectMutation,
+  useUpdateProjectStatusMutation,
+  useUpdateProjectVisibilityMutation,
   type BackendProject,
 } from '@/store/api/projectApiSlice';
 import { ProjectCard } from '@/components/projects/ProjectCard';
 import { ProjectTable } from '@/components/projects/ProjectTable';
 import { UserSelect } from '@/components/projects/UserSelect';
+import { PROJECT_STATUS_CONFIG, normalizeProjectStatus, isTerminalProjectStatus } from '@/config/projectModule';
 
 const { TextArea } = Input;
 
@@ -55,21 +54,12 @@ const PRIORITY_OPTIONS = [
   { value: 'Critical', label: 'Critical' },
 ];
 
-const STATUS_OPTIONS = [
-  { value: 'Planning', label: 'Planning' },
-  { value: 'Active', label: 'Active' },
-  { value: 'On Hold', label: 'On Hold' },
-  { value: 'Completed', label: 'Completed' },
-  { value: 'Cancelled', label: 'Cancelled' },
-];
-
 const isOverdueProject = (p: BackendProject) => {
   const date = p.end_date || p.deadline;
   return (
     !!date &&
     new Date(date) < new Date() &&
-    p.project_status?.toLowerCase() !== 'completed' &&
-    p.project_status?.toLowerCase() !== 'cancelled'
+    !isTerminalProjectStatus(p.project_status)
   );
 };
 
@@ -85,7 +75,6 @@ type FormValues = {
   methodology?: string;
   priority?: string;
   project_status?: string;
-  progress?: number;
   project_type?: string;
   mode?: 'simple' | 'advanced';
   client_name?: string;
@@ -163,6 +152,8 @@ export function ProjectsListPage() {
   const [createProject, { isLoading: creating }] = useCreateProjectMutation();
   const [deleteProject] = useDeleteProjectMutation();
   const [updateProject, { isLoading: updating }] = useUpdateProjectMutation();
+  const [updateProjectStatus] = useUpdateProjectStatusMutation();
+  const [updateProjectVisibility] = useUpdateProjectVisibilityMutation();
 
   // Sync org hierarchy into departmentService
   useEffect(() => {
@@ -182,18 +173,14 @@ export function ProjectsListPage() {
   // ── Dynamic Stats (all computed from live project data) ──────────────────
   const stats = useMemo(() => {
     const total = projects.length;
-    const active = projects.filter((p) => p.project_status?.toLowerCase() === 'active').length;
-    const planning = projects.filter((p) => p.project_status?.toLowerCase() === 'planning').length;
-    const onHold = projects.filter(
-      (p) =>
-        p.project_status?.toLowerCase() === 'on hold' ||
-        p.project_status?.toLowerCase() === 'on_hold'
-    ).length;
-    const completed = projects.filter(
-      (p) => p.project_status?.toLowerCase() === 'completed'
-    ).length;
+    const statusCounts = Object.fromEntries(
+      PROJECT_STATUS_CONFIG.statuses.map((status) => [
+        status.value,
+        projects.filter((project) => normalizeProjectStatus(project.project_status) === normalizeProjectStatus(status.value)).length,
+      ])
+    );
     const overdue = projects.filter(isOverdueProject).length;
-    return { total, active, planning, onHold, completed, overdue };
+    return { total, statusCounts, overdue };
   }, [projects]);
 
   // ── Client-side filtering ─────────────────────────────────────────────────
@@ -213,7 +200,7 @@ export function ProjectsListPage() {
         if (statusFilter === 'overdue') {
           matchStatus = isOverdueProject(p);
         } else {
-          matchStatus = (p.project_status || '').toLowerCase() === statusFilter.toLowerCase();
+          matchStatus = normalizeProjectStatus(p.project_status) === normalizeProjectStatus(statusFilter);
         }
       }
 
@@ -263,7 +250,6 @@ export function ProjectsListPage() {
         methodology: project.methodology || 'scrum',
         priority: project.priority || 'Medium',
         project_status: project.project_status || 'Planning',
-        progress: project.progress ?? 0,
         project_type: project.project_type || 'Software',
         mode: m,
         client_name: project.client_name || '',
@@ -303,7 +289,6 @@ export function ProjectsListPage() {
         priority: values.priority || 'Medium',
         health: 'on_track',
         visibility: 'team',
-        progress: values.progress ?? 0,
         project_type: modalMode === 'create' ? selectedType.id : values.project_type || 'Software',
         mode: values.mode || configMode,
         client_name: values.client_name || undefined,
@@ -334,7 +319,6 @@ export function ProjectsListPage() {
           project_name: values.project_name?.trim(),
           project_key: values.project_key?.toUpperCase().replace(/\s/g, '').slice(0, 10),
           project_description: values.description,
-          project_status: values.project_status,
           department_id: values.department_id,
           owner_user_id: values.owner_user_id,
           project_manager_id: values.project_manager_id,
@@ -342,7 +326,6 @@ export function ProjectsListPage() {
           end_date: values.end_date ? values.end_date.format('YYYY-MM-DD') : undefined,
           methodology: values.methodology,
           priority: values.priority,
-          progress: values.progress ?? 0,
           project_type: values.project_type,
           mode: configMode,
           client_name: values.client_name,
@@ -373,13 +356,29 @@ export function ProjectsListPage() {
   };
 
   // ── Inline Status Change ──────────────────────────────────────────────────
-  const handleStatusChange = async (projectId: number, newStatus: string) => {
+  const handleStatusChange = async (projectId: number, newStatus: string, reason: string) => {
     try {
-      await updateProject({ id: projectId, data: { project_status: newStatus } }).unwrap();
+      await updateProjectStatus({ id: projectId, project_status: newStatus, reason }).unwrap();
       message.success(`Status updated to ${newStatus}`);
       refetch();
     } catch {
       message.error('Failed to update status');
+    }
+  };
+
+  const handleVisibilityChange = async (
+    projectId: number,
+    scope_type: 'role' | 'user' | 'department',
+    scope_id: number,
+    is_visible: boolean
+  ) => {
+    try {
+      await updateProjectVisibility({ id: projectId, scope_type, scope_id, is_visible }).unwrap();
+      message.success(`Project ${is_visible ? 'shown' : 'hidden'} for the selected ${scope_type}`);
+      refetch();
+    } catch (err: unknown) {
+      const msg = (err as { data?: { message?: string } })?.data?.message || 'Could not update project visibility';
+      message.error(msg);
     }
   };
 
@@ -404,30 +403,14 @@ export function ProjectsListPage() {
       color: '#6366f1',
       accent: '#6366f1',
     },
-    {
-      key: 'active',
-      label: 'Active',
-      value: stats.active,
-      icon: <Clock size={16} />,
-      color: '#22c55e',
-      accent: '#22c55e',
-    },
-    {
-      key: 'planning',
-      label: 'Planning',
-      value: stats.planning,
-      icon: <Layers size={16} />,
-      color: '#f59e0b',
-      accent: '#f59e0b',
-    },
-    {
-      key: 'on hold',
-      label: 'On Hold',
-      value: stats.onHold,
-      icon: <PauseCircle size={16} />,
-      color: '#8b5cf6',
-      accent: '#8b5cf6',
-    },
+    ...PROJECT_STATUS_CONFIG.statuses.map((status) => ({
+      key: normalizeProjectStatus(status.value),
+      label: status.label,
+      value: stats.statusCounts[status.value] || 0,
+      icon: <status.icon size={16} />,
+      color: status.statColor,
+      accent: status.statColor,
+    })),
     {
       key: 'overdue',
       label: 'Overdue',
@@ -435,14 +418,6 @@ export function ProjectsListPage() {
       icon: <AlertTriangle size={16} />,
       color: '#ef4444',
       accent: '#ef4444',
-    },
-    {
-      key: 'completed',
-      label: 'Completed',
-      value: stats.completed,
-      icon: <CheckCircle2 size={16} />,
-      color: '#10b981',
-      accent: '#10b981',
     },
   ];
 
@@ -553,6 +528,7 @@ export function ProjectsListPage() {
           onEditProject={openEditModal}
           onDeleteProject={handleDelete}
           onStatusChange={handleStatusChange}
+          onToggleVisibility={handleVisibilityChange}
         />
       ) : (
         <Row gutter={[16, 16]}>
@@ -876,9 +852,6 @@ export function ProjectsListPage() {
 
               <Row gutter={12}>
                 <Col span={8}>
-                  <Form.Item name="project_status" label="Status">
-                    <Select options={STATUS_OPTIONS} />
-                  </Form.Item>
                 </Col>
                 <Col span={8}>
                   <Form.Item name="priority" label="Priority">
@@ -899,9 +872,6 @@ export function ProjectsListPage() {
                 </Col>
               </Row>
 
-              <Form.Item name="progress" label="Progress (%)">
-                <Input type="number" min={0} max={100} placeholder="0–100" className="rounded-lg" />
-              </Form.Item>
             </>
           )}
 

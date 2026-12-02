@@ -12,6 +12,14 @@ export const taskSlice = apiSlice.injectEndpoints({
         return Array.isArray(data) ? (data as Task[]) : [];
       },
     }),
+    getDashboardTasks: builder.query<Task[], 'my' | 'company'>({
+      query: (scope) => `/task?scope=${scope}`,
+      providesTags: ['Tasks'],
+      transformResponse: (response: unknown) => {
+        const data = (response as { data?: unknown[] })?.data ?? response;
+        return Array.isArray(data) ? (data as Task[]) : [];
+      },
+    }),
     createTask: builder.mutation<{ data: Task }, Task>({
       query: (data) => ({
         url: '/task',
@@ -47,6 +55,7 @@ export const taskSlice = apiSlice.injectEndpoints({
 
 export const {
   useGetTasksQuery,
+  useGetDashboardTasksQuery,
   useCreateTaskMutation,
   useUpdateTaskMutation,
   useDeleteTaskMutation,

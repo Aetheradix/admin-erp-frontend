@@ -1,18 +1,18 @@
-import { useGetProjectsQuery } from '@/store/api/projectSlice';
-import { useGetTasksQuery } from '@/store/api/taskSlice';
+import { useGetRawProjectsQuery } from '@/store/api/projectApiSlice';
+import { useGetDashboardTasksQuery } from '@/store/api/taskSlice';
 import { useGetReimbursementsQuery } from '@/store/api/financeApiSlice';
 import { useGetUsersQuery } from '@/store/api/userSlice';
 import { useGetDashboardSummaryQuery } from '@/store/api/dashboardSlice';
 import { mapDashboardProjects } from '../utils/dashboardProjects';
 import { buildDashboardMetrics } from '../utils/dashboardStats';
 
-export const useDashboardData = () => {
+export const useDashboardData = (allTasks = false) => {
   const { data: summary, isLoading: isLoadingSummary } = useGetDashboardSummaryQuery(undefined, {
     pollingInterval: 30000, // Background revalidation every 30s
   });
 
-  const { data: rawProjects, isLoading: isLoadingProjects } = useGetProjectsQuery();
-  const { data: rawTasks, isLoading: isLoadingTasks } = useGetTasksQuery();
+  const { data: rawProjects, isLoading: isLoadingProjects } = useGetRawProjectsQuery();
+  const { data: rawTasks, isLoading: isLoadingTasks } = useGetDashboardTasksQuery(allTasks ? 'company' : 'my');
   const { data: rawReimbursements } = useGetReimbursementsQuery();
   const { data: rawUsers } = useGetUsersQuery();
 

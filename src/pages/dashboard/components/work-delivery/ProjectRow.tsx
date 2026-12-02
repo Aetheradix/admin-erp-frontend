@@ -1,9 +1,10 @@
 import { useNavigate } from 'react-router-dom';
-import { Tag } from 'antd';
+import { Progress, Tag, Tooltip } from 'antd';
 import { ArrowUpRight } from 'lucide-react';
 import type { Project } from '@/types/models';
 import { resolveProjectTagColor } from '../../utils/workDelivery';
 import { WorkDeliveryRow } from './WorkDeliveryPrimitives';
+import { projectProgressColor } from '@/utils/projectProgress';
 
 export function ProjectRow({ project }: { project: Project }) {
   const navigate = useNavigate();
@@ -40,6 +41,16 @@ export function ProjectRow({ project }: { project: Project }) {
       </div>
 
       <div className="flex items-center gap-2 shrink-0">
+        <Tooltip title={`${project.progressDone ?? 0} of ${project.progressTotal ?? 0} ${project.progressUnit ?? 'tasks'} done`}>
+          <Progress
+            type="circle"
+            percent={project.progress ?? 0}
+            size={30}
+            strokeColor={projectProgressColor(project.progress ?? 0)}
+            format={(value) => <span className="text-[8px] font-bold">{value}%</span>}
+            aria-label={`Progress ${project.progress ?? 0} percent`}
+          />
+        </Tooltip>
         <Tag
           color={resolveProjectTagColor(project)}
           className="text-[9px] font-bold border-none m-0 rounded-md">

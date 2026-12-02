@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Tabs } from 'antd';
+import { Tabs, Radio } from 'antd';
 import { Activity, Calendar, FolderKanban, ListTodo, Package } from 'lucide-react';
 import type { Project, Task } from '@/types/models';
 import type {
@@ -27,6 +27,9 @@ interface CompactWorkDeliveryCardProps {
   inventory: DashboardInventory | null;
   attendance?: DashboardAttendance | null;
   tasks?: Task[];
+  canViewAllTasks?: boolean;
+  taskScope?: 'my' | 'company';
+  onTaskScopeChange?: (scope: 'my' | 'company') => void;
 }
 
 export function CompactWorkDeliveryCard({
@@ -38,6 +41,9 @@ export function CompactWorkDeliveryCard({
   inventory,
   attendance,
   tasks = [],
+  canViewAllTasks = false,
+  taskScope = 'my',
+  onTaskScopeChange,
 }: CompactWorkDeliveryCardProps) {
   const [activeTab, setActiveTab] = useState('projects');
   const [searchQuery, setSearchQuery] = useState('');
@@ -74,7 +80,19 @@ export function CompactWorkDeliveryCard({
             {
               key: 'tasks',
               label: <TabLabel icon={ListTodo}>Tasks ({tasks.length})</TabLabel>,
-              children: <TasksTab tasks={tasks} />,
+              children: (
+                <div>
+                  {canViewAllTasks && (
+                    <Radio.Group
+                      size="small"
+                      value={taskScope}
+                      onChange={(event) => onTaskScopeChange?.(event.target.value)}
+                      options={[{ value: 'my', label: 'My Tasks' }, { value: 'company', label: 'All Tasks' }]}
+                    />
+                  )}
+                  <TasksTab tasks={tasks} />
+                </div>
+              ),
             },
             {
               key: 'activity',

@@ -232,7 +232,6 @@ export const ProjectSettingsTab: React.FC<ProjectSettingsTabProps> = ({
             project_name: project.project_name,
             project_key: project.project_key,
             project_description: project.project_description,
-            project_status: project.project_status || 'planning',
             health: project.health || 'on_track',
             department_id: project.department_id,
             start_date: project.start_date ? String(project.start_date).split('T')[0] : undefined,
@@ -268,20 +267,7 @@ export const ProjectSettingsTab: React.FC<ProjectSettingsTabProps> = ({
           </Form.Item>
 
           <Row gutter={16}>
-            <Col span={8}>
-              <Form.Item name="project_status" label="Status">
-                <Select
-                  options={[
-                    { value: 'planning', label: 'Planning' },
-                    { value: 'active', label: 'Active' },
-                    { value: 'on_hold', label: 'On Hold' },
-                    { value: 'completed', label: 'Completed' },
-                    { value: 'archived', label: 'Archived' },
-                  ]}
-                />
-              </Form.Item>
-            </Col>
-            <Col span={8}>
+            <Col span={12}>
               <Form.Item name="health" label="Health">
                 <Select
                   options={[
@@ -292,7 +278,7 @@ export const ProjectSettingsTab: React.FC<ProjectSettingsTabProps> = ({
                 />
               </Form.Item>
             </Col>
-            <Col span={8}>
+            <Col span={12}>
               <Form.Item name="department_id" label="Department">
                 <Select
                   allowClear

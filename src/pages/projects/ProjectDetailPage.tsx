@@ -32,6 +32,7 @@ import { SprintsTab } from './tabs/SprintsTab';
 import { DocumentsTab } from './tabs/DocumentsTab';
 import { TimeTab } from './tabs/TimeTab';
 import { ActivityTab } from './tabs/ActivityTab';
+import { TeamOverviewTab } from './tabs/TeamOverviewTab';
 import { ProjectSettingsTab } from './tabs/ProjectSettingsTab';
 import { SmartTaskCreateModal } from './modals/SmartTaskCreateModal';
 import { TaskDrawer } from '@/components/projects/TaskDrawer';
@@ -59,6 +60,8 @@ import type {
   BackendDependency,
   BackendProjectDocument,
 } from '@/store/api/projectApiSlice';
+import { useHasPermission } from '@/hooks/useHasPermission';
+import { PROJECT_PERMISSION_KEYS, PROJECT_TEAM_VIEW_CONFIG } from '@/config/projectModule';
 
 // Map BackendProject → local Project shape (best-effort)
 function mapBackendToLocal(bp: BackendProject): Project {
@@ -241,6 +244,7 @@ export function ProjectDetailPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const activeTab = searchParams.get('tab') || 'overview';
+  const canReadTeamView = useHasPermission(PROJECT_PERMISSION_KEYS.teamViewRead);
   const setActiveTab = (tab: string) => {
     setSearchParams({ tab }, { replace: true });
   };
@@ -262,6 +266,10 @@ export function ProjectDetailPage() {
 
   const { data: backendTasks = [], refetch: refetchTasks } = useGetProjectTasksQuery(
     projectId ? { projectId } : undefined,
+    { skip: !projectId || isNaN(projectId) }
+  );
+  const { data: backendMyTasks = [], isLoading: loadingMyTasks, isError: myTasksError, refetch: refetchMyTasks } = useGetProjectTasksQuery(
+    projectId ? { projectId, scope: 'my' } : undefined,
     { skip: !projectId || isNaN(projectId) }
   );
   const { data: backendMembers = [], refetch: refetchMembers } = useGetProjectMembersQuery(
@@ -327,6 +335,7 @@ export function ProjectDetailPage() {
   const loadData = () => {
     refetchReal();
     refetchTasks();
+    refetchMyTasks();
     refetchMembers();
     refetchMilestones();
     refetchSprints();
@@ -364,6 +373,10 @@ export function ProjectDetailPage() {
     }
     return localTasks;
   }, [backendProject, backendTasks, localTasks]);
+  const myTasks: ProjectTask[] = useMemo(
+    () => backendMyTasks.map((task) => mapBackendTaskToProjectTask(task, backendProject?.project_key || 'PRJ')),
+    [backendMyTasks, backendProject?.project_key]
+  );
 
   // Prefer backend data, fall back to local
   const project: Project | null = useMemo(() => {
@@ -425,29 +438,8 @@ export function ProjectDetailPage() {
   }
 
   const handleStartProject = async () => {
-    if (backendProject) {
-      try {
-        await updateProject({
-          id: backendProject.project_id,
-          data: { project_status: 'active' },
-        }).unwrap();
-        message.success(`Project ${project.name} is now ACTIVE!`);
-        refetchReal();
-      } catch {
-        // fallback to local
-        const updated = projectService.updateProjectStatus(project.id, 'active');
-        if (updated) {
-          loadLocalData();
-          message.success(`Project ${project.name} is now ACTIVE!`);
-        }
-      }
-    } else {
-      const updated = projectService.updateProjectStatus(project.id, 'active');
-      if (updated) {
-        loadLocalData();
-        message.success(`Project ${project.name} is now ACTIVE!`);
-      }
-    }
+    setActiveTab('board');
+    message.info('Start a sprint or move a task to In Progress to activate this project.');
   };
 
   const doneDocsCount = effectiveDocuments.filter((d) => d.status === 'done').length;
@@ -483,6 +475,7 @@ export function ProjectDetailPage() {
           project={project}
           milestones={effectiveMilestones}
           tasks={tasks}
+          progressSource={backendProject}
           sprints={effectiveSprints}
           documents={effectiveDocuments}
           onTabChange={setActiveTab}
@@ -518,13 +511,22 @@ export function ProjectDetailPage() {
       children: (
         <BoardTab
           project={project}
-          tasks={tasks}
+          tasks={myTasks}
           phases={phases}
           milestones={effectiveMilestones}
           onTasksUpdated={loadData}
+          isLoading={loadingMyTasks}
+          isError={myTasksError}
         />
       ),
     },
+    ...(canReadTeamView
+      ? [{
+          key: 'team-overview',
+          label: <span className="font-bold">{PROJECT_TEAM_VIEW_CONFIG.label}</span>,
+          children: <TeamOverviewTab projectId={project.id} />,
+        }]
+      : []),
     {
       key: 'documents',
       label: (

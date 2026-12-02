@@ -3,7 +3,7 @@ import type { Project, ProjectTask, Milestone } from '@/types/project';
 import type { ProjectPhase } from '@/types/phase';
 import type { TaskStatus } from '@/types/taskStatus';
 import { Clock, SlidersHorizontal, Plus, Sparkles, CheckSquare, AlertTriangle, Users } from 'lucide-react';
-import { Button, Select, Tag, Card, Input, Badge, Radio, Space, Modal, message, Tooltip, Avatar } from 'antd';
+import { Button, Select, Tag, Card, Input, Badge, Radio, Space, Modal, message, Tooltip, Avatar, Empty, Alert, Spin } from 'antd';
 import { projectService } from '@/services/projectService';
 import { StatusSettingsModal } from '../modals/StatusSettingsModal';
 import { SmartTaskCreateModal } from '../modals/SmartTaskCreateModal';
@@ -18,6 +18,8 @@ interface BoardTabProps {
   phases?: ProjectPhase[];
   milestones?: Milestone[];
   onTasksUpdated: () => void;
+  isLoading?: boolean;
+  isError?: boolean;
 }
 
 export function BoardTab({
@@ -26,6 +28,8 @@ export function BoardTab({
   phases = [],
   milestones: _milestones = [],
   onTasksUpdated,
+  isLoading = false,
+  isError = false,
 }: BoardTabProps) {
   const [filterPriority, setFilterPriority] = useState<string>('all');
   const [filterPhase, setFilterPhase] = useState<string>('all');
@@ -225,6 +229,14 @@ export function BoardTab({
           </Button>
         </Space>
       </div>
+
+      {isLoading ? (
+        <div className="flex justify-center py-8" role="status"><Spin tip="Loading your tasks" /></div>
+      ) : isError ? (
+        <Alert type="error" showIcon message="Could not load your tasks" />
+      ) : filteredTasks.length === 0 ? (
+        <Empty description="No tasks assigned to you" />
+      ) : null}
 
       {/* Dynamic Kanban Board Columns */}
       <div className="flex gap-4 overflow-x-auto pb-4 custom-scrollbar">

@@ -1,10 +1,17 @@
 import React from 'react';
-import { Table, Button, Tag, Empty, Progress, Popconfirm, Tooltip, Select } from 'antd';
+import { Table, Button, Tag, Empty, Progress, Popconfirm, Tooltip, Select, Modal, Input, message, Radio } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import { Calendar, Eye, Pencil, Trash2, AlertCircle } from 'lucide-react';
+import { Calendar, Eye, EyeOff, Pencil, Trash2, AlertCircle } from 'lucide-react';
 import { StatusTag } from './StatusTag';
 import { AssigneeAvatar } from './AssigneeAvatar';
 import type { BackendProject } from '@/store/api/projectApiSlice';
+import { calculateProjectProgress, projectProgressColor } from '@/utils/projectProgress';
+import { useHasPermission } from '@/hooks/useHasPermission';
+import { PROJECT_PERMISSION_KEYS, PROJECT_STATUS_CONFIG, isTerminalProjectStatus } from '@/config/projectModule';
+import { useState } from 'react';
+import { useGetRolesQuery } from '@/store/api/roleApiSlice';
+import { useGetUsersQuery } from '@/store/api/userSlice';
+import { useGetOrganizationHierarchyQuery } from '@/store/api/organizationApiSlice';
 
 interface ProjectTableProps {
   projects: BackendProject[];
@@ -12,7 +19,8 @@ interface ProjectTableProps {
   onOpenProject: (project: BackendProject) => void;
   onEditProject?: (project: BackendProject) => void;
   onDeleteProject?: (projectId: number) => void;
-  onStatusChange?: (projectId: number, newStatus: string) => void;
+  onStatusChange?: (projectId: number, newStatus: string, reason: string) => void;
+  onToggleVisibility?: (projectId: number, scopeType: 'role' | 'user' | 'department', scopeId: number, visible: boolean) => void;
   className?: string;
 }
 
@@ -21,18 +29,9 @@ const isOverdue = (p: BackendProject) => {
   return (
     !!date &&
     new Date(date) < new Date() &&
-    p.project_status?.toLowerCase() !== 'completed' &&
-    p.project_status?.toLowerCase() !== 'cancelled'
+    !isTerminalProjectStatus(p.project_status)
   );
 };
-
-const STATUS_OPTIONS = [
-  { value: 'Planning', label: 'Planning' },
-  { value: 'Active', label: 'Active' },
-  { value: 'On Hold', label: 'On Hold' },
-  { value: 'Completed', label: 'Completed' },
-  { value: 'Cancelled', label: 'Cancelled' },
-];
 
 export const ProjectTable: React.FC<ProjectTableProps> = ({
   projects,
@@ -41,8 +40,46 @@ export const ProjectTable: React.FC<ProjectTableProps> = ({
   onEditProject,
   onDeleteProject,
   onStatusChange,
+  onToggleVisibility,
   className = '',
 }) => {
+  const canUpdateStatus = useHasPermission(PROJECT_PERMISSION_KEYS.statusUpdate);
+  const canManageVisibility = useHasPermission(PROJECT_PERMISSION_KEYS.visibilityManage);
+  const { data: rolesResponse } = useGetRolesQuery(undefined, { skip: !canManageVisibility });
+  const { data: users = [] } = useGetUsersQuery(undefined, { skip: !canManageVisibility });
+  const { data: hierarchy } = useGetOrganizationHierarchyQuery(undefined, { skip: !canManageVisibility });
+  const [statusChange, setStatusChange] = useState<{ projectId: number; status: string } | null>(null);
+  const [statusReason, setStatusReason] = useState('');
+  const [visibilityProject, setVisibilityProject] = useState<BackendProject | null>(null);
+  const [visibilityScope, setVisibilityScope] = useState<'role' | 'user' | 'department'>('user');
+  const [visibilityTargetId, setVisibilityTargetId] = useState<number>();
+  const [visibilityValue, setVisibilityValue] = useState(true);
+
+  const confirmStatusChange = () => {
+    if (!statusChange || !statusReason.trim()) {
+      message.error('Enter a reason for this status change.');
+      return;
+    }
+    onStatusChange?.(statusChange.projectId, statusChange.status, statusReason.trim());
+    setStatusChange(null);
+    setStatusReason('');
+  };
+
+  const confirmVisibilityChange = () => {
+    if (!visibilityProject || !visibilityTargetId) {
+      message.error('Select a visibility target.');
+      return;
+    }
+    onToggleVisibility?.(visibilityProject.project_id, visibilityScope, visibilityTargetId, visibilityValue);
+    setVisibilityProject(null);
+  };
+
+  const visibilityOptions = visibilityScope === 'role'
+    ? (rolesResponse?.data ?? []).map((role) => ({ value: role.id, label: role.name }))
+    : visibilityScope === 'department'
+      ? (hierarchy?.data?.departments ?? []).map((department) => ({ value: Number(department.id), label: department.department_name }))
+      : users.map((user) => ({ value: Number(user.id), label: user.name || user.username || String(user.id) }));
+
   const columns: ColumnsType<BackendProject> = [
     {
       title: 'Project',
@@ -99,31 +136,23 @@ export const ProjectTable: React.FC<ProjectTableProps> = ({
       key: 'progress',
       width: 140,
       sorter: (a, b) => {
-        const pa =
-          a.progress ??
-          (a.task_count ? Math.round(((a.completed_task_count ?? 0) / a.task_count) * 100) : 0);
-        const pb =
-          b.progress ??
-          (b.task_count ? Math.round(((b.completed_task_count ?? 0) / b.task_count) * 100) : 0);
-        return pa - pb;
+        return calculateProjectProgress(a).percent - calculateProjectProgress(b).percent;
       },
       render: (_, record) => {
-        const pct =
-          record.progress ??
-          (record.task_count
-            ? Math.round(((record.completed_task_count ?? 0) / record.task_count) * 100)
-            : 0);
-        const color =
-          pct >= 100 ? '#52c41a' : pct >= 60 ? '#1677ff' : pct >= 30 ? '#faad14' : '#ff4d4f';
+        const progress = calculateProjectProgress(record);
         return (
-          <div className="w-32">
+          <Tooltip title={`${progress.completed} of ${progress.total} ${progress.unit} done`}>
+          <div className="flex items-center gap-2" aria-label={`Progress ${progress.percent} percent`}>
             <Progress
-              percent={pct}
-              size="small"
-              strokeColor={color}
-              format={(p) => <span className="text-[10px] font-bold text-muted">{p}%</span>}
+              type="circle"
+              percent={progress.percent}
+              size={32}
+              strokeColor={projectProgressColor(progress.percent)}
+              format={(p) => <span className="text-[8px] font-bold text-muted">{p}%</span>}
+              aria-label={`Progress ${progress.percent} percent`}
             />
           </div>
+          </Tooltip>
         );
       },
     },
@@ -135,15 +164,15 @@ export const ProjectTable: React.FC<ProjectTableProps> = ({
         const computedOverdue = isOverdue(record);
         const displayStatus = computedOverdue ? 'overdue' : status || 'planning';
 
-        if (onStatusChange) {
+        if (onStatusChange && canUpdateStatus) {
           return (
             <Select
               size="small"
               value={status || 'Planning'}
               className="w-32"
               variant="borderless"
-              onChange={(val) => onStatusChange(record.project_id, val)}
-              options={STATUS_OPTIONS}
+              onChange={(val) => setStatusChange({ projectId: record.project_id, status: val })}
+              options={PROJECT_STATUS_CONFIG.statuses}
               labelRender={() => <StatusTag status={displayStatus} />}
               popupMatchSelectWidth={false}
             />
@@ -183,16 +212,21 @@ export const ProjectTable: React.FC<ProjectTableProps> = ({
       title: 'Actions',
       key: 'actions',
       align: 'right',
-      width: 100,
+      width: 110,
       render: (_, record) => (
         <div className="flex items-center justify-end gap-1">
-          <Tooltip title="View Project">
+          <Tooltip title={canManageVisibility ? 'Manage project visibility' : (record.project_is_visible === false || record.project_is_visible === 0 ? 'Project hidden' : 'Project visible')}>
             <Button
               type="text"
               size="small"
-              icon={<Eye size={14} />}
-              onClick={() => onOpenProject(record)}
-              className="text-muted hover:text-primary hover:bg-primary/10 rounded-lg"
+              disabled={!canManageVisibility || !onToggleVisibility}
+              icon={record.project_is_visible === false || record.project_is_visible === 0 ? <EyeOff size={14} /> : <Eye size={14} />}
+              onClick={() => {
+                setVisibilityProject(record);
+                setVisibilityValue(record.project_is_visible === false || record.project_is_visible === 0);
+                setVisibilityTargetId(undefined);
+              }}
+              className="text-muted hover:text-primary hover:bg-primary/10 rounded-lg disabled:cursor-default"
             />
           </Tooltip>
           {onEditProject && (
@@ -230,28 +264,79 @@ export const ProjectTable: React.FC<ProjectTableProps> = ({
   ];
 
   return (
-    <Table
-      columns={columns}
-      dataSource={projects}
-      rowKey="project_id"
-      loading={loading}
-      className={`rounded-2xl border border-border-subtle overflow-hidden bg-card ${className}`}
-      rowClassName="hover:bg-muted/30 transition-colors"
-      pagination={{
-        pageSize: 10,
-        showSizeChanger: true,
-        pageSizeOptions: ['10', '20', '50'],
-        showTotal: (total) => `${total} project${total !== 1 ? 's' : ''}`,
-      }}
-      locale={{
-        emptyText: (
-          <Empty
-            image={Empty.PRESENTED_IMAGE_SIMPLE}
-            description="No projects found"
-            className="py-12"
+    <>
+      <Table
+        columns={columns}
+        dataSource={projects}
+        rowKey="project_id"
+        loading={loading}
+        className={`rounded-2xl border border-border-subtle overflow-hidden bg-card ${className}`}
+        rowClassName="hover:bg-muted/30 transition-colors"
+        pagination={{
+          pageSize: 10,
+          showSizeChanger: true,
+          pageSizeOptions: ['10', '20', '50'],
+          showTotal: (total) => `${total} project${total !== 1 ? 's' : ''}`,
+        }}
+        locale={{
+          emptyText: (
+            <Empty
+              image={Empty.PRESENTED_IMAGE_SIMPLE}
+              description="No projects found"
+              className="py-12"
+            />
+          ),
+        }}
+      />
+      <Modal
+        title={`Change status to ${statusChange?.status ?? ''}`}
+        open={Boolean(statusChange)}
+        onOk={confirmStatusChange}
+        onCancel={() => {
+          setStatusChange(null);
+          setStatusReason('');
+        }}
+        okText="Confirm status change"
+        okButtonProps={{ disabled: !statusReason.trim() }}>
+        <Input.TextArea
+          autoFocus
+          rows={3}
+          aria-label="Reason for status change"
+          placeholder="Reason for this status change"
+          value={statusReason}
+          onChange={(event) => setStatusReason(event.target.value)}
+        />
+      </Modal>
+      <Modal
+        title={`Project visibility · ${visibilityProject?.project_name ?? ''}`}
+        open={Boolean(visibilityProject)}
+        onOk={confirmVisibilityChange}
+        onCancel={() => setVisibilityProject(null)}
+        okText="Save visibility">
+        <div className="space-y-3">
+          <Select
+            className="w-full"
+            aria-label="Visibility target type"
+            value={visibilityScope}
+            onChange={(value) => { setVisibilityScope(value); setVisibilityTargetId(undefined); }}
+            options={[{ value: 'user', label: 'User' }, { value: 'role', label: 'Role' }, { value: 'department', label: 'Department' }]}
           />
-        ),
-      }}
-    />
+          <Select
+            className="w-full"
+            showSearch
+            optionFilterProp="label"
+            aria-label="Visibility target"
+            placeholder={`Choose ${visibilityScope}`}
+            value={visibilityTargetId}
+            onChange={setVisibilityTargetId}
+            options={visibilityOptions}
+          />
+          <Radio.Group value={visibilityValue} onChange={(event) => setVisibilityValue(event.target.value)}>
+            <Radio value>Visible</Radio>
+            <Radio value={false}>Hidden</Radio>
+          </Radio.Group>
+        </div>
+      </Modal>
+    </>
   );
 };

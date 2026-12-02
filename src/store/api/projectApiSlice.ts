@@ -62,6 +62,10 @@ export interface BackendProject {
   member_count?: number;
   task_count?: number;
   completed_task_count?: number;
+  cancelled_task_count?: number;
+  sprint_count?: number;
+  completed_sprint_count?: number;
+  project_is_visible?: number | boolean;
   progress?: number;
   client_name?: string;
   estimation_unit?: 'points' | 'hours';
@@ -333,6 +337,15 @@ export const projectApiSlice = apiSlice.injectEndpoints({
       transformResponse: (response: unknown) =>
         ((response as { data?: BackendProject })?.data ?? response) as BackendProject,
     }),
+    updateProjectStatus: builder.mutation<BackendProject, { id: number; project_status: string; reason: string }>({
+      query: ({ id, ...body }) => ({ url: `/projects/${id}/status`, method: 'PUT', body }),
+      invalidatesTags: ['Projects'],
+      transformResponse: (response: unknown) => ((response as { data?: BackendProject })?.data ?? response) as BackendProject,
+    }),
+    updateProjectVisibility: builder.mutation<void, { id: number; scope_type: 'role' | 'user' | 'department'; scope_id: number; is_visible: boolean }>({
+      query: ({ id, ...body }) => ({ url: `/projects/${id}/visibility`, method: 'PUT', body }),
+      invalidatesTags: ['Projects'],
+    }),
 
     deleteProject: builder.mutation<void, number>({
       query: (id) => ({ url: `/projects/${id}`, method: 'DELETE' }),
@@ -428,14 +441,19 @@ export const projectApiSlice = apiSlice.injectEndpoints({
     // ── Tasks ─────────────────────────────────────────────────────────────────
     getProjectTasks: builder.query<
       BackendTask[],
-      { projectId?: number; assignedTo?: number; status?: string; search?: string } | void
+      { projectId?: number; assignedTo?: number; scope?: 'my' | 'team'; status?: string; priority?: string; sprintId?: number; dateFrom?: string; dateTo?: string; search?: string } | void
     >({
       query: (filters) => {
         const params = new URLSearchParams();
         if (filters && typeof filters === 'object') {
           if (filters.projectId) params.set('project_id', String(filters.projectId));
           if (filters.assignedTo) params.set('assigned_to', String(filters.assignedTo));
+          if (filters.scope) params.set('scope', filters.scope);
           if (filters.status) params.set('status', filters.status);
+          if (filters.priority) params.set('priority', filters.priority);
+          if (filters.sprintId) params.set('sprint_id', String(filters.sprintId));
+          if (filters.dateFrom) params.set('date_from', filters.dateFrom);
+          if (filters.dateTo) params.set('date_to', filters.dateTo);
           if (filters.search) params.set('search', filters.search);
         }
         const qs = params.toString();
@@ -466,12 +484,12 @@ export const projectApiSlice = apiSlice.injectEndpoints({
 
     updateTaskReal: builder.mutation<BackendTask, { id: number; data: Partial<BackendTask> }>({
       query: ({ id, data }) => ({ url: `/tasks/${id}`, method: 'PUT', body: data }),
-      invalidatesTags: ['Tasks'],
+      invalidatesTags: ['Tasks', 'Projects'],
     }),
 
     deleteTaskReal: builder.mutation<void, number>({
       query: (id) => ({ url: `/tasks/${id}`, method: 'DELETE' }),
-      invalidatesTags: ['Tasks'],
+      invalidatesTags: ['Tasks', 'Projects'],
     }),
 
     reassignTask: builder.mutation<
@@ -826,6 +844,8 @@ export const {
   useGetProjectByIdQuery,
   useCreateProjectMutation,
   useUpdateProjectMutation,
+  useUpdateProjectStatusMutation,
+  useUpdateProjectVisibilityMutation,
   useDeleteProjectMutation,
   useRestoreProjectMutation,
   useGetProjectMembersQuery,
