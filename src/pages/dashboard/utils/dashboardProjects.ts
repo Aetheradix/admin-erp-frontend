@@ -2,6 +2,7 @@ import type { Project, Task } from '@/types/models';
 import { createGroupMap } from '@/shared/utils/lookup';
 import { PRESET_COLORS } from '../constants';
 import type { RawProjectRow } from '../types';
+import { calculateProjectProgress } from '@/utils/projectProgress';
 
 export function mapDashboardProjects(
   rawProjects: unknown,
@@ -16,6 +17,7 @@ export function mapDashboardProjects(
   return (rawProjects as RawProjectRow[]).map((project, index) => {
     const projectId = project?.id || project?.project_id || index + 1;
     const matchingTasks = tasksByProject.get(String(projectId)) ?? [];
+    const progress = calculateProjectProgress(project);
 
     return {
       id: String(projectId),
@@ -33,7 +35,10 @@ export function mapDashboardProjects(
       startDate: project?.startDate || project?.start_date,
       endDate: project?.endDate || project?.end_date,
       status: project?.status || project?.project_status || 'Active',
-      progress: project?.progress ?? 0,
+      progress: progress.percent,
+      progressDone: progress.completed,
+      progressTotal: progress.total,
+      progressUnit: progress.unit,
     };
   });
 }

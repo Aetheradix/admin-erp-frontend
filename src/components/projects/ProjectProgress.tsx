@@ -1,7 +1,15 @@
 import React from 'react';
 import { Progress, Tooltip } from 'antd';
+import { calculateProjectProgress, projectProgressColor } from '@/utils/projectProgress';
 
 interface ProjectProgressProps {
+  project?: {
+    task_count?: number | null;
+    completed_task_count?: number | null;
+    cancelled_task_count?: number | null;
+    sprint_count?: number | null;
+    completed_sprint_count?: number | null;
+  };
   completedCount?: number;
   totalCount?: number;
   health?: 'on_track' | 'at_risk' | 'off_track' | string;
@@ -17,6 +25,7 @@ const HEALTH_COLORS: Record<string, string> = {
 };
 
 export const ProjectProgress: React.FC<ProjectProgressProps> = ({
+  project,
   completedCount = 0,
   totalCount = 0,
   health = 'on_track',
@@ -24,10 +33,17 @@ export const ProjectProgress: React.FC<ProjectProgressProps> = ({
   showLabel = true,
   className = '',
 }) => {
-  const percent = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
-  const strokeColor = HEALTH_COLORS[health] || '#1677ff';
-
-  const tooltipText = `${completedCount} of ${totalCount} tasks completed (${percent}%)`;
+  const summary = project
+    ? calculateProjectProgress(project)
+    : {
+        percent: totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0,
+        completed: completedCount,
+        total: totalCount,
+        unit: 'tasks' as const,
+      };
+  const { percent } = summary;
+  const strokeColor = project ? projectProgressColor(percent) : HEALTH_COLORS[health] || '#1677ff';
+  const tooltipText = `${summary.completed} of ${summary.total} ${summary.unit} done (${percent}%)`;
 
   return (
     <div className={`flex flex-col gap-1 ${className}`}>
@@ -38,16 +54,21 @@ export const ProjectProgress: React.FC<ProjectProgressProps> = ({
         </div>
       )}
       <Tooltip title={tooltipText}>
-        <Progress
-          percent={percent}
-          size={size === 'small' ? 'small' : undefined}
-          strokeColor={strokeColor}
-          showInfo={!showLabel}
-        />
+        <span className="inline-flex items-center gap-2" aria-label={`Progress ${percent} percent`}>
+          <Progress
+            type="circle"
+            percent={percent}
+            size={size === 'small' ? 32 : 44}
+            strokeColor={strokeColor}
+            format={(value) => <span className="text-[8px] font-bold">{value}%</span>}
+            aria-label={`Progress ${percent} percent`}
+          />
+          {!showLabel && <span className="text-xs font-semibold">{percent}%</span>}
+        </span>
       </Tooltip>
       {showLabel && totalCount > 0 && (
         <div className="text-[10px] text-muted-foreground text-right">
-          {completedCount}/{totalCount} tasks
+          {summary.completed}/{summary.total} {summary.unit}
         </div>
       )}
     </div>

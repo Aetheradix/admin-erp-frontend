@@ -1,6 +1,6 @@
+import { useState } from 'react';
 import { useProfile } from '../profile/hooks/useProfile';
 import { useDashboardData } from './hooks/useDashboardData';
-import { resolveTaskMetrics } from './utils/dashboardStats';
 import { DashboardSection } from './components/DashboardSection';
 import { DashboardWelcomeBar } from './components/DashboardWelcomeBar';
 import { CompactKpiRow } from './components/CompactKpiRow';
@@ -10,14 +10,22 @@ import { CompactHolidayCalendarCard } from './components/CompactHolidayCalendarC
 import { CompactPayrollCard } from './components/CompactPayrollCard';
 import { CompactPendingActionsCard } from './components/CompactPendingActionsCard';
 import { CompactQuickActions } from './components/CompactQuickActions';
+import { useHasPermission } from '@/hooks/useHasPermission';
+import { PROJECT_PERMISSION_KEYS } from '@/config/projectModule';
 
 export default function Dashboard() {
-  const { summary, projects, isLoading, stats, tasks } = useDashboardData();
+  const [allTasks, setAllTasks] = useState(false);
+  const canViewAllTasks = useHasPermission(PROJECT_PERMISSION_KEYS.dashboardTasksAll);
+  const { summary, projects, isLoading, tasks } = useDashboardData(allTasks && canViewAllTasks);
   const { user } = useProfile();
 
   const userRole = user.roles?.[0]?.name || user.designation || 'Staff Member';
   const isCheckedIn = summary?.attendance?.todayStatus === 'checked-in';
-  const { totalTasks, completedTasks, taskCompletionRate } = resolveTaskMetrics(stats, summary);
+  const taskMetrics = tasks.length > 0
+    ? { totalTasks: tasks.length, completedTasks: tasks.filter((task) => ['completed', 'done'].includes(task.task_status.toLowerCase())).length }
+    : { totalTasks: 0, completedTasks: 0 };
+  const { totalTasks, completedTasks } = taskMetrics;
+  const taskCompletionRate = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
 
   return (
     <div className="space-y-3.5 pb-8 antialiased">
@@ -52,6 +60,9 @@ export default function Dashboard() {
               inventory={summary?.inventory || null}
               attendance={summary?.attendance || null}
               tasks={tasks}
+              canViewAllTasks={canViewAllTasks}
+              taskScope={allTasks ? 'company' : 'my'}
+              onTaskScopeChange={(scope) => setAllTasks(scope === 'company')}
             />
           </DashboardSection>
         </div>

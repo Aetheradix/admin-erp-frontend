@@ -1,5 +1,6 @@
 import React from 'react';
 import { Tag } from 'antd';
+import { PROJECT_STATUS_CONFIG } from '@/config/projectModule';
 
 interface StatusTagProps {
   status: string;
@@ -32,7 +33,12 @@ const STATUS_CONFIG: Record<string, { color: string; label: string; bg?: string 
 
 export const StatusTag: React.FC<StatusTagProps> = ({ status, className = '' }) => {
   const normalized = (status || '').toLowerCase().trim();
-  const config = STATUS_CONFIG[normalized] || { color: 'default', label: status || 'Unknown' };
+  const projectStatus = PROJECT_STATUS_CONFIG.statuses.find((item) => item.value.toLowerCase() === normalized);
+  const config = normalized === 'overdue'
+    ? { color: PROJECT_STATUS_CONFIG.colors.overdue, label: 'Overdue' }
+    : projectStatus
+      ? { color: projectStatus.color, label: projectStatus.label }
+      : STATUS_CONFIG[normalized] || { color: 'default', label: status || 'Unknown' };
 
   return (
     <Tag

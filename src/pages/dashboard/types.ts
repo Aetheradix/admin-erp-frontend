@@ -21,6 +21,11 @@ export type RawProjectRow = Project & {
   project_status?: string;
   start_date?: string;
   end_date?: string;
+  task_count?: number;
+  completed_task_count?: number;
+  cancelled_task_count?: number;
+  sprint_count?: number;
+  completed_sprint_count?: number;
 };
 
 export interface DashboardKpiItem {

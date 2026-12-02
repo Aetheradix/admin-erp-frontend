@@ -4,11 +4,14 @@ import { Plus, FileText, Activity as ActivityIcon, CheckCircle2, Clock, Users, L
 import { Card, Row, Col, Progress, Tag, Button, Avatar } from 'antd';
 import { useGetProjectActivityQuery, useGetProjectTeamsQuery } from '@/store/api/projectApiSlice';
 import { IssueTypeBadge } from '@/components/projects/IssueTypeBadge';
+import { ProjectProgress } from '@/components/projects/ProjectProgress';
+import type { ProjectProgressSource } from '@/utils/projectProgress';
 
 interface OverviewTabProps {
   project: Project;
   milestones: Milestone[];
   tasks: ProjectTask[];
+  progressSource?: ProjectProgressSource;
   sprints?: Sprint[];
   documents?: ProjectDocument[];
   onTabChange: (tabKey: string) => void;
@@ -20,6 +23,7 @@ export function OverviewTab({
   project,
   milestones,
   tasks,
+  progressSource,
   documents = [],
   onTabChange,
   onAddTask,
@@ -63,6 +67,11 @@ export function OverviewTab({
     <Row gutter={[20, 20]}>
       {/* Left Column: Steps + Next Up */}
       <Col xs={24} lg={16} className="space-y-5">
+        {progressSource && (
+          <Card className="rounded-2xl border-border-subtle bg-card shadow-xs" styles={{ body: { padding: '20px' } }}>
+            <ProjectProgress project={progressSource} size="small" />
+          </Card>
+        )}
         {/* Steps Card (Live Milestones) */}
         <Card
           className="rounded-2xl border-border-subtle bg-card shadow-xs"

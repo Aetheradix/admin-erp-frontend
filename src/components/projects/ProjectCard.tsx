@@ -5,6 +5,7 @@ import { StatusTag } from './StatusTag';
 import { ProjectProgress } from './ProjectProgress';
 import { AssigneeAvatar } from './AssigneeAvatar';
 import type { BackendProject } from '@/store/api/projectApiSlice';
+import { isTerminalProjectStatus } from '@/config/projectModule';
 
 interface ProjectCardProps {
   project: BackendProject;
@@ -13,9 +14,12 @@ interface ProjectCardProps {
 }
 
 export const ProjectCard: React.FC<ProjectCardProps> = ({ project, onClick, className = '' }) => {
-  const status = project.project_status || 'planning';
-  const taskCount = project.task_count ?? 0;
-  const completedCount = project.completed_task_count ?? 0;
+  const dueDate = project.end_date || project.deadline;
+  const isOverdue = Boolean(
+    dueDate && new Date(dueDate) < new Date() &&
+    !isTerminalProjectStatus(project.project_status)
+  );
+  const status = isOverdue ? 'overdue' : project.project_status || 'planning';
 
   return (
     <Card
@@ -76,8 +80,7 @@ export const ProjectCard: React.FC<ProjectCardProps> = ({ project, onClick, clas
 
         {/* Progress Bar */}
         <ProjectProgress
-          completedCount={completedCount}
-          totalCount={taskCount}
+          project={project}
           health={project.health}
           size="small"
           className="mb-2"
