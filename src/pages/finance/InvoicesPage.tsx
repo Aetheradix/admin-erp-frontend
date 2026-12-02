@@ -32,6 +32,7 @@ import { InvoiceFormModal } from './components/InvoiceFormModal';
 import { getInvoiceColumns } from './components/InvoiceColumns';
 
 import type { Invoice, InvoiceForm, InvoiceItem } from './types/invoice.types';
+import { sortInvoicesChronologically } from './invoices/form';
 
 export interface InvoiceAuditLog {
   id: string;
@@ -474,6 +475,9 @@ export function InvoicesPage() {
           amount,
           status,
           date,
+          ...(item.created_at || item.createdAt
+            ? { createdAt: String(item.created_at || item.createdAt) }
+            : {}),
           data: {
             ...fullFormData,
             invoiceUrl: item.invoice_url || item.invoiceUrl || item.data?.invoiceUrl,
@@ -497,11 +501,12 @@ export function InvoicesPage() {
             amount: localMatch.amount || bInv.amount,
             status: localMatch.status || bInv.status,
             date: localMatch.date || bInv.date,
+            createdAt: localMatch.createdAt || bInv.createdAt,
           };
         });
 
         const localOnly = prev.filter((inv) => !backendIds.has(inv.id.toLowerCase().trim()));
-        return [...mergedBackend, ...localOnly];
+        return sortInvoicesChronologically([...mergedBackend, ...localOnly]);
       });
     }
   }, [backendInvoicesData]);
@@ -661,7 +666,7 @@ export function InvoicesPage() {
       result = result.filter((inv) => inv.status.toLowerCase() === statusFilter.toLowerCase());
     }
 
-    return result;
+    return sortInvoicesChronologically(result);
   }, [invoices, searchText, statusFilter]);
 
   const updateField = <K extends keyof InvoiceForm>(field: K, value: InvoiceForm[K]) => {
@@ -876,6 +881,7 @@ export function InvoicesPage() {
 
       const savedInvoice: Invoice = {
         ...invoicePayload,
+        createdAt: editingInvoice?.createdAt || new Date().toISOString(),
         data: {
           ...invoicePayload.data!,
         },

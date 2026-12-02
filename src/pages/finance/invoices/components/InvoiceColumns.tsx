@@ -3,6 +3,7 @@ import { Dropdown } from 'antd';
 import { AlertCircle, CheckCircle, Clock, MoreVertical } from 'lucide-react';
 import type React from 'react';
 import type { Invoice, InvoiceStatus } from '../types';
+import { compareInvoicesChronologically } from '../form';
 import { buildActionMenu, buildStatusMenu } from './invoiceColumnMenus';
 
 const statusIcons: Record<string, { icon: React.ElementType; color: string; bg: string }> = {
@@ -43,6 +44,11 @@ export function getInvoiceColumns({
       title: 'Invoice ID',
       dataIndex: 'id',
       key: 'id',
+      sorter: (a, b) =>
+        String(a.id || '').localeCompare(String(b.id || ''), undefined, {
+          numeric: true,
+          sensitivity: 'base',
+        }),
       render: (text) => (
         <span className="font-mono text-xs font-bold text-foreground bg-surface-subtle border border-border-subtle px-2.5 py-1 rounded-lg">
           {text}
@@ -92,6 +98,7 @@ export function getInvoiceColumns({
       title: 'Date',
       dataIndex: 'date',
       key: 'date',
+      sorter: (a, b) => compareInvoicesChronologically(b, a),
       render: (text) => <span className="text-muted-foreground text-xs font-medium">{text}</span>,
     },
     {
