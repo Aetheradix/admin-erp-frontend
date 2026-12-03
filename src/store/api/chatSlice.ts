@@ -1,4 +1,5 @@
 import { apiSlice } from './apiSlice';
+import { decryptChatMessage } from '@/utils/chatCrypto';
 import type {
   Channel,
   ChannelMember,
@@ -148,6 +149,40 @@ const mapDMMessage = (raw: RawRecord): DMMessage => {
   };
 };
 
+const mapDMConversationAsync = async (raw: RawRecord): Promise<DMConversation> => {
+  const conv = mapDMConversation(raw);
+  if (conv.lastMessage?.content) {
+    const dec = await decryptChatMessage(conv.lastMessage.content, conv.id);
+    conv.lastMessage = {
+      ...conv.lastMessage,
+      content: dec.text,
+      isEncrypted: dec.isEncrypted,
+      decryptionFailed: dec.decryptionFailed,
+    };
+  }
+  return conv;
+};
+
+const mapDMMessageAsync = async (raw: RawRecord): Promise<DMMessage> => {
+  const msg = mapDMMessage(raw);
+  if (!msg.isDeleted && msg.content) {
+    const dec = await decryptChatMessage(msg.content, msg.conversationId);
+    msg.content = dec.text;
+    msg.isEncrypted = dec.isEncrypted;
+    msg.decryptionFailed = dec.decryptionFailed;
+  }
+  if (msg.replyToMessage?.content) {
+    const replyDec = await decryptChatMessage(msg.replyToMessage.content, msg.conversationId);
+    msg.replyToMessage = {
+      ...msg.replyToMessage,
+      content: replyDec.text,
+      isEncrypted: replyDec.isEncrypted,
+      decryptionFailed: replyDec.decryptionFailed,
+    };
+  }
+  return msg;
+};
+
 // ─── Slice ─────────────────────────────────────────────────────────────────────
 
 export const chatApiSlice = apiSlice.injectEndpoints({
@@ -171,7 +206,7 @@ export const chatApiSlice = apiSlice.injectEndpoints({
 
     getDMConversations: builder.query<DMConversation[], void>({
       query: () => '/dm/conversations',
-      transformResponse: (response: unknown): DMConversation[] => {
+      transformResponse: async (response: unknown): Promise<DMConversation[]> => {
         const res = response as { conversations?: RawRecord[]; data?: RawRecord[] } | RawRecord[];
         const list = Array.isArray(res)
           ? res
@@ -180,7 +215,7 @@ export const chatApiSlice = apiSlice.injectEndpoints({
             : Array.isArray(res?.data)
               ? res.data
               : [];
-        return list.map(mapDMConversation);
+        return Promise.all(list.map(mapDMConversationAsync));
       },
       providesTags: (result) =>
         result
@@ -200,10 +235,10 @@ export const chatApiSlice = apiSlice.injectEndpoints({
         method: 'POST',
         body: { targetUserId },
       }),
-      transformResponse: (response: unknown): CreateDMConversationResponse => {
+      transformResponse: async (response: unknown): Promise<CreateDMConversationResponse> => {
         const res = response as { conversation?: RawRecord; isNew?: boolean };
         return {
-          conversation: mapDMConversation((res?.conversation ?? res ?? {}) as RawRecord),
+          conversation: await mapDMConversationAsync((res?.conversation ?? res ?? {}) as RawRecord),
           isNew: Boolean(res?.isNew),
         };
       },
@@ -217,7 +252,7 @@ export const chatApiSlice = apiSlice.injectEndpoints({
         if (before) params.set('before', String(before));
         return `/dm/conversations/${conversationId}/messages?${params.toString()}`;
       },
-      transformResponse: (response: unknown): DMMessagesPage => {
+      transformResponse: async (response: unknown): Promise<DMMessagesPage> => {
         const res = response as {
           messages?: RawRecord[];
           hasMore?: boolean;
@@ -225,7 +260,7 @@ export const chatApiSlice = apiSlice.injectEndpoints({
         };
         const rawMessages = Array.isArray(res?.messages) ? res.messages : [];
         return {
-          messages: rawMessages.map(mapDMMessage),
+          messages: await Promise.all(rawMessages.map(mapDMMessageAsync)),
           hasMore: Boolean(res?.hasMore),
           nextCursor: res?.nextCursor != null ? toNumber(res.nextCursor) : null,
         };
@@ -244,9 +279,9 @@ export const chatApiSlice = apiSlice.injectEndpoints({
           file_url: fileUrl,
         },
       }),
-      transformResponse: (response: unknown): DMMessage => {
+      transformResponse: async (response: unknown): Promise<DMMessage> => {
         const res = response as { message?: RawRecord };
-        return mapDMMessage((res?.message ?? res ?? {}) as RawRecord);
+        return mapDMMessageAsync((res?.message ?? res ?? {}) as RawRecord);
       },
       invalidatesTags: (_r, _e, { conversationId }) => [
         { type: 'DMMessages', id: conversationId },
@@ -260,13 +295,21 @@ export const chatApiSlice = apiSlice.injectEndpoints({
         method: 'PATCH',
         body: { content },
       }),
-      transformResponse: (response: unknown, _meta, arg): EditDMMessageResult => {
+      transformResponse: async (
+        response: unknown,
+        _meta,
+        arg
+      ): Promise<EditDMMessageResult> => {
         const res = response as { message?: RawRecord };
         const msg = res?.message;
+        const rawContent = String(msg?.content ?? arg.content);
+        const dec = await decryptChatMessage(rawContent, arg.conversationId);
         return {
           id: toNumber(msg?.id, arg.id),
-          content: String(msg?.content ?? arg.content),
+          content: dec.text,
           editedAt: String(msg?.edited_at ?? new Date().toISOString()),
+          isEncrypted: dec.isEncrypted,
+          decryptionFailed: dec.decryptionFailed,
         };
       },
       invalidatesTags: (_r, _e, { conversationId }) => [

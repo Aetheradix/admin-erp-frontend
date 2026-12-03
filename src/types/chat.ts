@@ -16,6 +16,8 @@ export interface DMReplyReference {
   content: string;
   senderId: number;
   senderName: string;
+  isEncrypted?: boolean;
+  decryptionFailed?: boolean;
 }
 
 export interface DMMessage {
@@ -31,6 +33,8 @@ export interface DMMessage {
   fileUrl?: string | null;
   isDeleted: boolean;
   isEdited: boolean;
+  isEncrypted?: boolean;
+  decryptionFailed?: boolean;
   editedAt?: string | null;
   createdAt: string;
   replyToId?: number | null;
@@ -43,6 +47,8 @@ export interface DMLastMessagePreview {
   type: DMMessageType;
   senderId: number;
   createdAt: string;
+  isEncrypted?: boolean;
+  decryptionFailed?: boolean;
 }
 
 export interface DMConversation {
@@ -108,6 +114,8 @@ export interface EditDMMessageResult {
   id: number;
   content: string;
   editedAt: string;
+  isEncrypted?: boolean;
+  decryptionFailed?: boolean;
 }
 
 export interface DeleteDMMessagePayload {

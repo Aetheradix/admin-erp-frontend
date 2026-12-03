@@ -16,6 +16,9 @@ import {
   Plus,
   RefreshCw,
   ArrowUpCircle,
+  Lock,
+  ShieldCheck,
+  KeyRound,
 } from 'lucide-react';
 import { message as antMessage } from 'antd';
 import { useAuth } from '@/hooks/useAuth';
@@ -44,10 +47,18 @@ import {
   type ComposerLinkItem,
   type LinkDisplayMode,
 } from '@/components/chat/chatLinkHelpers';
+import { ChatEmojiPicker } from '@/components/chat/ChatEmojiPicker';
+import {
+  clearConversationPassphrase,
+  encryptChatMessage,
+  getConversationKeyFingerprint,
+  getConversationPassphrase,
+  hasChatEncryptionSupport,
+  hasCustomConversationPassphrase,
+  setConversationPassphrase,
+} from '@/utils/chatCrypto';
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
-
-const QUICK_EMOJIS = ['👍', '❤️', '😂', '🔥', '👏', '🎉', '🤔', '✅'];
 
 function getErrorMessage(err: unknown, fallback: string): string {
   if (err && typeof err === 'object') {
@@ -375,21 +386,51 @@ function MessageBubble({ msg, isMine, showAvatar, onReply, onEdit, onDelete }: M
             style={{
               margin: 0,
               fontSize: 14,
-              color: msg.isDeleted ? '#64748b' : isMine ? '#fff' : '#e2e8f0',
-              fontStyle: msg.isDeleted ? 'italic' : 'normal',
+              color: msg.isDeleted
+                ? '#64748b'
+                : msg.decryptionFailed
+                  ? '#94a3b8'
+                  : isMine
+                    ? '#fff'
+                    : '#e2e8f0',
+              fontStyle: msg.isDeleted || msg.decryptionFailed ? 'italic' : 'normal',
               lineHeight: 1.5,
               wordBreak: 'break-word',
               whiteSpace: 'pre-wrap',
             }}>
-            {msg.isDeleted ? msg.content : <RichChatText content={msg.content} isMine={isMine} />}
+            {msg.isDeleted || msg.decryptionFailed ? (
+              msg.content
+            ) : (
+              <RichChatText content={msg.content} isMine={isMine} />
+            )}
           </p>
           <div
             style={{
               display: 'flex',
               justifyContent: isMine ? 'flex-end' : 'flex-start',
+              alignItems: 'center',
               gap: 6,
               marginTop: 4,
             }}>
+            {msg.isEncrypted && !msg.isDeleted && (
+              <span
+                title={
+                  msg.decryptionFailed
+                    ? 'Encrypted (passphrase mismatch)'
+                    : 'End-to-end encrypted (AES-256-GCM)'
+                }
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  color: msg.decryptionFailed
+                    ? '#f59e0b'
+                    : isMine
+                      ? 'rgba(255,255,255,0.68)'
+                      : '#818cf8',
+                }}>
+                <Lock size={10} />
+              </span>
+            )}
             <span
               style={{
                 fontSize: 10,
@@ -435,14 +476,18 @@ function MessageBubble({ msg, isMine, showAvatar, onReply, onEdit, onDelete }: M
             <button type="button" title="Reply" onClick={onReply} style={actionBtnStyle}>
               <Reply size={13} />
             </button>
-            <button type="button" title="Copy" onClick={handleCopy} style={actionBtnStyle}>
-              {copied ? <Check size={13} color="#22c55e" /> : <Copy size={13} />}
-            </button>
+            {!msg.decryptionFailed && (
+              <button type="button" title="Copy" onClick={handleCopy} style={actionBtnStyle}>
+                {copied ? <Check size={13} color="#22c55e" /> : <Copy size={13} />}
+              </button>
+            )}
             {isMine && (
               <>
-                <button type="button" title="Edit" onClick={onEdit} style={actionBtnStyle}>
-                  <Edit2 size={13} />
-                </button>
+                {!msg.decryptionFailed && (
+                  <button type="button" title="Edit" onClick={onEdit} style={actionBtnStyle}>
+                    <Edit2 size={13} />
+                  </button>
+                )}
                 <button
                   type="button"
                   title="Delete"
@@ -687,6 +732,10 @@ export default function ChannelsPage() {
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [composerLinks, setComposerLinks] = useState<ComposerLinkItem[]>([]);
   const [activeComposerLinkId, setActiveComposerLinkId] = useState<string | null>(null);
+  const [showEncryptionPanel, setShowEncryptionPanel] = useState(false);
+  const [passphraseDraft, setPassphraseDraft] = useState('');
+  const [keyFingerprint, setKeyFingerprint] = useState('');
+  const [encryptionVersion, setEncryptionVersion] = useState(0);
   const [dmSearch, setDmSearch] = useState('');
   const [olderMessagesByConv, setOlderMessagesByConv] = useState<Record<number, DMMessage[]>>({});
   const [olderCursorByConv, setOlderCursorByConv] = useState<
@@ -696,6 +745,23 @@ export default function ChannelsPage() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const emojiToggleRef = useRef<HTMLButtonElement>(null);
+
+  const encryptionSupported = hasChatEncryptionSupport();
+  const isCustomKeyActive = activeConversationId
+    ? hasCustomConversationPassphrase(activeConversationId)
+    : false;
+
+  useEffect(() => {
+    let active = true;
+    if (!activeConversationId) return;
+    void getConversationKeyFingerprint(activeConversationId).then((fp) => {
+      if (active) setKeyFingerprint(fp);
+    });
+    return () => {
+      active = false;
+    };
+  }, [activeConversationId, encryptionVersion]);
 
   // Sync URL param changes
   useEffect(() => {
@@ -705,11 +771,14 @@ export default function ChannelsPage() {
   }, [initialConvId, activeConversationId]);
 
   // RTK Query
-  const { data: apiConversations = [], isLoading: isLoadingConversations } =
-    useGetDMConversationsQuery(undefined, {
-      pollingInterval: 10000,
-      skipPollingIfUnfocused: true,
-    });
+  const {
+    data: apiConversations = [],
+    isLoading: isLoadingConversations,
+    refetch: refetchConversations,
+  } = useGetDMConversationsQuery(undefined, {
+    pollingInterval: 10000,
+    skipPollingIfUnfocused: true,
+  });
 
   const {
     data: messagesPage,
@@ -841,6 +910,7 @@ export default function ChannelsPage() {
     setReplyTo(null);
     setEditingMsgId(null);
     setShowEmojiPicker(false);
+    setShowEncryptionPanel(false);
     setComposerLinks([]);
     setActiveComposerLinkId(null);
     inputRef.current?.focus();
@@ -1000,6 +1070,7 @@ export default function ChannelsPage() {
     const rawTrimmed = messageInput.trim();
     if (!rawTrimmed || !activeConversationId) return;
 
+    const prevLinks = composerLinks;
     const content = serializeMessageWithLinks(rawTrimmed, composerLinks);
     const tempId = -Date.now();
     const convId = activeConversationId;
@@ -1016,6 +1087,7 @@ export default function ChannelsPage() {
       type: 'text',
       isDeleted: false,
       isEdited: false,
+      isEncrypted: encryptionSupported,
       createdAt: new Date().toISOString(),
       replyToId: currentReply?.id ?? null,
       replyToMessage: currentReply
@@ -1039,14 +1111,16 @@ export default function ChannelsPage() {
     setShowEmojiPicker(false);
 
     try {
+      const encryptedContent = await encryptChatMessage(content, convId);
       await sendDMMessage({
         conversationId: convId,
-        content,
+        content: encryptedContent,
         type: 'text',
         replyToId: currentReply?.id ?? null,
       }).unwrap();
     } catch (err: unknown) {
       setMessageInput(rawTrimmed);
+      setComposerLinks(prevLinks);
       antMessage.error(getErrorMessage(err, 'Failed to send message'));
     } finally {
       setOptimisticMessages((prev) => ({
@@ -1076,9 +1150,10 @@ export default function ChannelsPage() {
         return;
       }
 
+      const encryptedCaption = await encryptChatMessage(messageInput.trim() || file.name, convId);
       await sendDMMessage({
         conversationId: convId,
-        content: messageInput.trim() || file.name,
+        content: encryptedCaption,
         type: 'image',
         fileUrl,
         replyToId: replyTo?.id ?? null,
@@ -1098,10 +1173,61 @@ export default function ChannelsPage() {
     setEditingMsgId(null);
 
     try {
-      await editDMMessage({ id: msgId, conversationId: convId, content }).unwrap();
+      const encryptedContent = await encryptChatMessage(content, convId);
+      await editDMMessage({ id: msgId, conversationId: convId, content: encryptedContent }).unwrap();
     } catch (err: unknown) {
       antMessage.error(getErrorMessage(err, 'Failed to edit message'));
     }
+  };
+
+  const insertEmojiAtCursor = (emoji: string) => {
+    const input = inputRef.current;
+    const start = input?.selectionStart ?? messageInput.length;
+    const end = input?.selectionEnd ?? messageInput.length;
+    const nextValue = `${messageInput.slice(0, start)}${emoji}${messageInput.slice(end)}`;
+    setMessageInput(nextValue);
+    requestAnimationFrame(() => {
+      if (inputRef.current) {
+        const nextPos = start + emoji.length;
+        inputRef.current.focus();
+        inputRef.current.setSelectionRange(nextPos, nextPos);
+      }
+    });
+  };
+
+  const handleSavePassphrase = () => {
+    if (!activeConversationId) return;
+    setConversationPassphrase(activeConversationId, passphraseDraft);
+    setEncryptionVersion((v) => v + 1);
+    setOlderMessagesByConv((prev) => {
+      const next = { ...prev };
+      delete next[activeConversationId];
+      return next;
+    });
+    setShowEncryptionPanel(false);
+    void refetchMessages();
+    void refetchConversations();
+    antMessage.success(
+      passphraseDraft.trim()
+        ? 'Custom encryption passphrase applied for this chat'
+        : 'Restored default conversation encryption'
+    );
+  };
+
+  const handleClearPassphrase = () => {
+    if (!activeConversationId) return;
+    clearConversationPassphrase(activeConversationId);
+    setPassphraseDraft('');
+    setEncryptionVersion((v) => v + 1);
+    setOlderMessagesByConv((prev) => {
+      const next = { ...prev };
+      delete next[activeConversationId];
+      return next;
+    });
+    setShowEncryptionPanel(false);
+    void refetchMessages();
+    void refetchConversations();
+    antMessage.success('Restored default conversation encryption');
   };
 
   const handleDelete = async (msgId: number) => {
@@ -1345,7 +1471,175 @@ export default function ChannelsPage() {
                 </div>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, position: 'relative' }}>
+                <button
+                  type="button"
+                  title="Encryption settings & fingerprint"
+                  onClick={() => {
+                    if (!showEncryptionPanel && activeConversationId) {
+                      setPassphraseDraft(getConversationPassphrase(activeConversationId));
+                    }
+                    setShowEncryptionPanel((prev) => !prev);
+                  }}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    padding: '5px 10px',
+                    borderRadius: 999,
+                    cursor: 'pointer',
+                    fontSize: 11,
+                    fontWeight: 600,
+                    background: isCustomKeyActive
+                      ? 'rgba(16,185,129,0.14)'
+                      : encryptionSupported
+                        ? 'rgba(99,102,241,0.12)'
+                        : 'rgba(245,158,11,0.14)',
+                    border: isCustomKeyActive
+                      ? '1px solid rgba(16,185,129,0.35)'
+                      : encryptionSupported
+                        ? '1px solid rgba(99,102,241,0.3)'
+                        : '1px solid rgba(245,158,11,0.35)',
+                    color: isCustomKeyActive
+                      ? '#34d399'
+                      : encryptionSupported
+                        ? '#a5b4fc'
+                        : '#fbbf24',
+                  }}>
+                  {isCustomKeyActive ? <KeyRound size={12} /> : <ShieldCheck size={12} />}
+                  <span>
+                    {isCustomKeyActive
+                      ? 'Custom E2EE'
+                      : encryptionSupported
+                        ? 'AES-256 Encrypted'
+                        : 'HTTPS Required'}
+                  </span>
+                </button>
+
+                {showEncryptionPanel && (
+                  <div
+                    style={{
+                      position: 'absolute',
+                      top: 42,
+                      right: 0,
+                      width: 310,
+                      zIndex: 30,
+                      background: '#0f172a',
+                      border: '1px solid rgba(99,102,241,0.35)',
+                      borderRadius: 14,
+                      padding: 14,
+                      boxShadow: '0 16px 40px rgba(0,0,0,0.55)',
+                    }}>
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        marginBottom: 8,
+                      }}>
+                      <span
+                        style={{
+                          fontSize: 12,
+                          fontWeight: 700,
+                          color: '#f1f5f9',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 6,
+                        }}>
+                        <Lock size={13} color="#818cf8" />
+                        Chat Message Encryption
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setShowEncryptionPanel(false)}
+                        style={{
+                          background: 'transparent',
+                          border: 'none',
+                          color: '#64748b',
+                          cursor: 'pointer',
+                          padding: 2,
+                        }}>
+                        <X size={13} />
+                      </button>
+                    </div>
+                    <p style={{ margin: '0 0 8px', fontSize: 11, color: '#94a3b8', lineHeight: 1.45 }}>
+                      Messages are encrypted client-side with AES-256-GCM before leaving your browser.
+                      Optionally set a shared secret passphrase with {activeRecipient.username}.
+                    </p>
+                    <div
+                      style={{
+                        fontSize: 10,
+                        fontFamily: 'monospace',
+                        color: '#a5b4fc',
+                        background: 'rgba(99,102,241,0.1)',
+                        border: '1px solid rgba(99,102,241,0.2)',
+                        borderRadius: 8,
+                        padding: '5px 8px',
+                        marginBottom: 10,
+                      }}>
+                      Key Fingerprint: {keyFingerprint || 'Deriving…'}
+                    </div>
+                    <input
+                      type="password"
+                      value={passphraseDraft}
+                      onChange={(e) => setPassphraseDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleSavePassphrase();
+                        }
+                      }}
+                      placeholder="Optional shared secret passphrase…"
+                      style={{
+                        width: '100%',
+                        boxSizing: 'border-box',
+                        padding: '7px 10px',
+                        borderRadius: 8,
+                        background: 'rgba(255,255,255,0.06)',
+                        border: '1px solid rgba(255,255,255,0.12)',
+                        color: '#f1f5f9',
+                        fontSize: 12,
+                        outline: 'none',
+                        marginBottom: 8,
+                      }}
+                    />
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6 }}>
+                      {isCustomKeyActive && (
+                        <button
+                          type="button"
+                          onClick={handleClearPassphrase}
+                          style={{
+                            background: 'rgba(255,255,255,0.06)',
+                            border: '1px solid rgba(255,255,255,0.12)',
+                            color: '#cbd5e1',
+                            borderRadius: 8,
+                            padding: '5px 10px',
+                            fontSize: 11,
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                          }}>
+                          Use Default
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={handleSavePassphrase}
+                        style={{
+                          background: '#6366f1',
+                          border: 'none',
+                          color: '#fff',
+                          borderRadius: 8,
+                          padding: '5px 12px',
+                          fontSize: 11,
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                        }}>
+                        Apply Key
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 <button
                   type="button"
                   title="Refresh messages"
@@ -1610,7 +1904,7 @@ export default function ChannelsPage() {
                 )}
               </AnimatePresence>
 
-              {/* Quick Emoji Picker */}
+              {/* Emoji Library Picker */}
               <AnimatePresence>
                 {showEmojiPicker && (
                   <motion.div
@@ -1619,37 +1913,16 @@ export default function ChannelsPage() {
                     exit={{ opacity: 0, y: 6 }}
                     style={{
                       position: 'absolute',
-                      right: 76,
-                      bottom: 70,
-                      background: '#0f172a',
-                      border: '1px solid rgba(255,255,255,0.12)',
-                      borderRadius: 12,
-                      padding: 8,
-                      display: 'flex',
-                      gap: 4,
-                      zIndex: 20,
-                      boxShadow: '0 10px 30px rgba(0,0,0,0.45)',
+                      right: 20,
+                      bottom: 72,
+                      zIndex: 30,
                     }}>
-                    {QUICK_EMOJIS.map((emoji) => (
-                      <button
-                        key={emoji}
-                        type="button"
-                        onClick={() => {
-                          setMessageInput((prev) => `${prev}${emoji}`);
-                          setShowEmojiPicker(false);
-                          inputRef.current?.focus();
-                        }}
-                        style={{
-                          background: 'transparent',
-                          border: 'none',
-                          cursor: 'pointer',
-                          fontSize: 18,
-                          padding: '3px 6px',
-                          borderRadius: 6,
-                        }}>
-                        {emoji}
-                      </button>
-                    ))}
+                    <ChatEmojiPicker
+                      colorScheme="dark"
+                      toggleRef={emojiToggleRef}
+                      onSelect={insertEmojiAtCursor}
+                      onClose={() => setShowEmojiPicker(false)}
+                    />
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -1752,6 +2025,7 @@ export default function ChannelsPage() {
                   <Paperclip size={18} />
                 </button>
                 <button
+                  ref={emojiToggleRef}
                   type="button"
                   title="Emoji"
                   onClick={() => setShowEmojiPicker((prev) => !prev)}

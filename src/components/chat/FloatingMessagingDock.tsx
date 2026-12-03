@@ -14,6 +14,7 @@ import {
   Smile,
   ArrowLeft,
   MessageSquare,
+  Lock,
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import {
@@ -38,8 +39,9 @@ import {
   type ComposerLinkItem,
   type LinkDisplayMode,
 } from './chatLinkHelpers';
+import { ChatEmojiPicker } from './ChatEmojiPicker';
+import { encryptChatMessage, hasChatEncryptionSupport } from '@/utils/chatCrypto';
 
-const QUICK_EMOJIS = ['👍', '❤️', '😂', '🔥', '👏', '🎉', '🤔', '✅'];
 const MAX_VISIBLE_NOTIFICATIONS = 4;
 const INITIAL_DISMISS_MS = 7000;
 const STAGGER_DISMISS_MS = 2000;
@@ -172,6 +174,7 @@ export function FloatingMessagingDock() {
   const [optimisticByConv, setOptimisticByConv] = useState<Record<number, DMMessage[]>>({});
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const emojiToggleRef = useRef<HTMLButtonElement>(null);
 
   const visibleDockLinks = useMemo(
     () => dockLinks.filter((item) => draft.includes(item.textInInput)),
@@ -558,6 +561,21 @@ export function FloatingMessagingDock() {
     setActiveDockLinkId(null);
   };
 
+  const handleInsertDockEmoji = (emoji: string) => {
+    const input = inputRef.current;
+    const start = input?.selectionStart ?? draft.length;
+    const end = input?.selectionEnd ?? draft.length;
+    const nextValue = `${draft.slice(0, start)}${emoji}${draft.slice(end)}`;
+    setDraft(nextValue);
+    requestAnimationFrame(() => {
+      if (inputRef.current) {
+        const nextPos = start + emoji.length;
+        inputRef.current.focus();
+        inputRef.current.setSelectionRange(nextPos, nextPos);
+      }
+    });
+  };
+
   const handleSendMiniMessage = async () => {
     const rawContent = draft.trim();
     if (!rawContent || !openConvId) return;
@@ -578,6 +596,7 @@ export function FloatingMessagingDock() {
       type: 'text',
       isDeleted: false,
       isEdited: false,
+      isEncrypted: hasChatEncryptionSupport(),
       createdAt: new Date().toISOString(),
     };
 
@@ -591,9 +610,10 @@ export function FloatingMessagingDock() {
     setShowEmojiPicker(false);
 
     try {
+      const encryptedContent = await encryptChatMessage(content, convId);
       await sendDMMessage({
         conversationId: convId,
-        content,
+        content: encryptedContent,
         type: 'text',
       }).unwrap();
     } catch (err: unknown) {
@@ -684,8 +704,13 @@ export function FloatingMessagingDock() {
                     showOnline={true}
                   />
                   <div className="min-w-0">
-                    <div className="text-xs font-bold text-foreground truncate">
-                      {resolvedRecipient.username}
+                    <div className="text-xs font-bold text-foreground truncate flex items-center gap-1">
+                      <span className="truncate">{resolvedRecipient.username}</span>
+                      {hasChatEncryptionSupport() && (
+                        <span title="AES-256-GCM Encrypted" className="text-primary shrink-0">
+                          <Lock size={10} />
+                        </span>
+                      )}
                     </div>
                     <div className="text-[10px] text-muted truncate">
                       {resolvedRecipient.designation || resolvedRecipient.email || 'Direct Message'}
@@ -775,18 +800,21 @@ export function FloatingMessagingDock() {
                                   />
                                 </a>
                               )}
-                              {msg.isDeleted ? (
-                                <p className="m-0 whitespace-pre-wrap">{msg.content}</p>
+                              {msg.isDeleted || msg.decryptionFailed ? (
+                                <p className="m-0 whitespace-pre-wrap italic">{msg.content}</p>
                               ) : (
                                 <RichChatText content={msg.content} isMine={isMine} />
                               )}
                               <div
-                                className={`text-[9px] mt-1 ${
+                                className={`text-[9px] mt-1 flex items-center gap-1 ${
                                   isMine && !msg.isDeleted
-                                    ? 'text-white/75 text-right'
+                                    ? 'text-white/75 justify-end'
                                     : 'text-muted'
                                 }`}>
-                                {isPending ? 'Sending…' : formatMsgTime(msg.createdAt)}
+                                {msg.isEncrypted && !msg.isDeleted && (
+                                  <Lock size={8} className="shrink-0 opacity-80" />
+                                )}
+                                <span>{isPending ? 'Sending…' : formatMsgTime(msg.createdAt)}</span>
                               </div>
                             </div>
                           </div>
@@ -796,22 +824,16 @@ export function FloatingMessagingDock() {
                     <div ref={messagesEndRef} />
                   </div>
 
-                  {/* Emoji Picker */}
+                  {/* Emoji Library Picker */}
                   {showEmojiPicker && (
-                    <div className="absolute bottom-14 right-3 bg-surface-elevated border border-border-subtle rounded-xl shadow-xl p-1.5 flex gap-1 z-20">
-                      {QUICK_EMOJIS.map((emoji) => (
-                        <button
-                          key={emoji}
-                          type="button"
-                          onClick={() => {
-                            setDraft((prev) => `${prev}${emoji}`);
-                            setShowEmojiPicker(false);
-                            inputRef.current?.focus();
-                          }}
-                          className="text-base px-1.5 py-0.5 rounded-md hover:bg-surface-subtle cursor-pointer">
-                          {emoji}
-                        </button>
-                      ))}
+                    <div className="absolute bottom-14 right-2 z-30">
+                      <ChatEmojiPicker
+                        compact
+                        colorScheme="auto"
+                        toggleRef={emojiToggleRef}
+                        onSelect={handleInsertDockEmoji}
+                        onClose={() => setShowEmojiPicker(false)}
+                      />
                     </div>
                   )}
 
@@ -870,6 +892,7 @@ export function FloatingMessagingDock() {
                       className="flex-1 bg-surface-elevated border border-border-subtle rounded-xl px-3 py-1.5 text-xs text-foreground placeholder:text-muted outline-none focus:border-primary"
                     />
                     <button
+                      ref={emojiToggleRef}
                       type="button"
                       title="Emoji"
                       onClick={() => setShowEmojiPicker((prev) => !prev)}
