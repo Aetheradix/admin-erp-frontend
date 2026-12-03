@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   FolderKanban,
@@ -312,7 +312,7 @@ export function ProjectDetailPage() {
   const [documents, setDocuments] = useState<ProjectDocument[]>([]);
   const [localProject, setLocalProject] = useState<Project | null>(null);
 
-  const loadLocalData = () => {
+  const loadLocalData = useCallback(() => {
     if (!id) return;
     const numId = Number(id);
     // Load supporting data from localStorage service
@@ -334,11 +334,12 @@ export function ProjectDetailPage() {
       setSprints([]);
       setDocuments([]);
     }
-  };
+  }, [id]);
 
   useEffect(() => {
-    loadLocalData();
-  }, [id]);
+    const frame = window.requestAnimationFrame(loadLocalData);
+    return () => window.cancelAnimationFrame(frame);
+  }, [loadLocalData]);
 
   const loadData = () => {
     refetchReal();
@@ -368,9 +369,9 @@ export function ProjectDetailPage() {
   }, [backendDeps, dependencies]);
 
   const effectiveDocuments: ProjectDocument[] = useMemo(() => {
-    if (backendDocs.length > 0) return backendDocs.map(mapBackendDocToLocal);
+    if (backendProject) return backendDocs.map(mapBackendDocToLocal);
     return documents;
-  }, [backendDocs, documents]);
+  }, [backendDocs, backendProject, documents]);
 
   // Prefer live backend tasks when backendProject is loaded; fall back to local only when offline
   const tasks: ProjectTask[] = useMemo(() => {
@@ -452,6 +453,7 @@ export function ProjectDetailPage() {
 
   const doneDocsCount = effectiveDocuments.filter((d) => d.status === 'done').length;
   const activeDocsCount = effectiveDocuments.filter((d) => d.status !== 'not_needed').length;
+  const overdueDocsCount = effectiveDocuments.filter((d) => ['not_started', 'in_progress'].includes(d.status) && Boolean(d.dueDate && new Date(d.dueDate) < new Date())).length;
   const isAdvancedMode = project.mode === 'advanced';
 
   const handleToggleMode = async () => {
@@ -775,11 +777,12 @@ export function ProjectDetailPage() {
         <Space wrap>
           <Button
             onClick={() => setActiveTab('documents')}
-            className="rounded-xl font-semibold text-xs shadow-xs">
+            className={`rounded-xl font-semibold text-xs shadow-xs ${overdueDocsCount ? 'border-rose-300 text-rose-600' : ''}`}>
             Documents{' '}
             <span className="ml-1 font-mono text-emerald-600 font-bold">
               {doneDocsCount}/{activeDocsCount}
             </span>
+            {overdueDocsCount > 0 && <span className="ml-1 text-rose-600">· {overdueDocsCount} overdue</span>}
           </Button>
 
           <Button

@@ -106,6 +106,8 @@ export const apiSlice = createApi({
     'Teams',
     'TeamMembers',
     'StickyNotes',
+    'DocTemplates',
+    'ProjectDocuments',
   ],
   endpoints: () => ({}),
 });

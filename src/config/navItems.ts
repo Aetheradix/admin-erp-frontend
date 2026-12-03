@@ -431,6 +431,10 @@ export const navItems: NavItem[] = [
         path: '/settings/audit-log',
         roles: ['SuperAdmin', 'FinanceAdmin'],
       },
+      {
+        label: 'Document Templates',
+        path: '/settings/doc-templates',
+      },
     ],
   },
 ];
