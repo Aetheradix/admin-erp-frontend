@@ -5,6 +5,7 @@ import { IntegrationsPage } from './IntegrationsPage';
 import { AuditLogPage } from './AuditLogPage';
 import AssignmentPermissionsPage from './AssignmentPermissionsPage';
 import { RoutePermissionGuard } from '@/components/auth/RoutePermissionGuard';
+import { DocTemplatesPage } from '@/pages/projects/DocTemplatesPage';
 
 const SettingsModule = () => {
   return (
@@ -21,6 +22,7 @@ const SettingsModule = () => {
       <Route path="/assignment-permissions" element={<AssignmentPermissionsPage />} />
       <Route path="/integrations" element={<IntegrationsPage />} />
       <Route path="/audit-log" element={<AuditLogPage />} />
+      <Route path="/doc-templates" element={<DocTemplatesPage />} />
     </Routes>
   );
 };

@@ -6,6 +6,7 @@ import { useGetProjectActivityQuery, useGetProjectTeamsQuery } from '@/store/api
 import { IssueTypeBadge } from '@/components/projects/IssueTypeBadge';
 import { ProjectProgress } from '@/components/projects/ProjectProgress';
 import type { ProjectProgressSource } from '@/utils/projectProgress';
+import { useGetProjectDocumentSummaryQuery } from '@/features/documents/api/documentsApi';
 
 interface OverviewTabProps {
   project: Project;
@@ -30,6 +31,7 @@ export function OverviewTab({
 }: OverviewTabProps) {
   const { data: activities = [] } = useGetProjectActivityQuery({ id: project.id, limit: 6 });
   const { data: projectTeams = [] } = useGetProjectTeamsQuery(project.id);
+  const { data: documentSummary } = useGetProjectDocumentSummaryQuery(project.id);
 
   const issueCounts = useMemo(() => {
     const counts: Record<string, number> = { epic: 0, story: 0, task: 0, bug: 0, subtask: 0 };
@@ -330,6 +332,14 @@ export function OverviewTab({
             </span>
           </div>
           <Progress percent={docsPct} showInfo={false} size="small" strokeColor="#10b981" />
+          {Array.isArray((documentSummary as { next_due?: { name: string; due_date: string }[] } | undefined)?.next_due) && (
+            <div className="mt-3 space-y-1">
+              <div className="text-[11px] font-bold uppercase tracking-wide text-muted">Next documents due</div>
+              {((documentSummary as { next_due: { name: string; due_date: string }[] }).next_due).length ?
+                ((documentSummary as { next_due: { name: string; due_date: string }[] }).next_due).map((doc) => <div key={doc.name} className="flex justify-between gap-2 text-xs"><span className="truncate">{doc.name}</span><span className="shrink-0 text-muted">{formatShortDate(doc.due_date)}</span></div>) :
+                <div className="text-xs text-muted">No upcoming document deadlines</div>}
+            </div>
+          )}
         </Card>
 
         {/* Live Activity Card */}

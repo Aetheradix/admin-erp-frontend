@@ -230,6 +230,7 @@ export type DocumentPhase =
   | 'design'
   | 'build'
   | 'testing'
+  | 'feedback'
   | 'release'
   | 'closure'
   | 'throughout';
@@ -240,6 +241,8 @@ export interface ProjectDocument {
   id: number;
   projectId: number;
   templateId?: number;
+  templateVersion?: number;
+  isCustom?: boolean;
   name: string;
   phase: DocumentPhase;
   ownerRole: string;
@@ -255,6 +258,7 @@ export interface ProjectDocument {
   externalLink?: string;
   templateFormat?: 'docx' | 'xlsx';
   updatedAt?: string;
+  currentVersionId?: number;
 }
 
 export interface DocumentTemplate {
