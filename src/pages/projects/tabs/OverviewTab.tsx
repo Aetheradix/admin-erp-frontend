@@ -1,10 +1,27 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import type { Project, Milestone, ProjectTask, Sprint, ProjectDocument } from '@/types/project';
-import { Plus, FileText, Activity as ActivityIcon, CheckCircle2, Clock, Users, Layers } from 'lucide-react';
+import {
+  Plus,
+  FileText,
+  Activity as ActivityIcon,
+  CheckCircle2,
+  Clock,
+  Users,
+  Layers,
+  Link2,
+  ExternalLink,
+} from 'lucide-react';
 import { Card, Row, Col, Progress, Tag, Button, Avatar } from 'antd';
-import { useGetProjectActivityQuery, useGetProjectTeamsQuery } from '@/store/api/projectApiSlice';
+import {
+  useGetProjectActivityQuery,
+  useGetProjectTeamsQuery,
+  useGetProjectQuickLinksQuery,
+} from '@/store/api/projectApiSlice';
 import { IssueTypeBadge } from '@/components/projects/IssueTypeBadge';
 import { ProjectProgress } from '@/components/projects/ProjectProgress';
+import { QuickLinkAvatar } from '@/components/projects/QuickLinkAvatar';
+import { getQuickLinkCategoryColor } from '@/utils/quickLinks';
+import { QuickLinkModal } from '../modals/QuickLinkModal';
 import type { ProjectProgressSource } from '@/utils/projectProgress';
 import { useGetProjectDocumentSummaryQuery } from '@/features/documents/api/documentsApi';
 
@@ -15,6 +32,7 @@ interface OverviewTabProps {
   progressSource?: ProjectProgressSource;
   sprints?: Sprint[];
   documents?: ProjectDocument[];
+  canManageQuickLinks?: boolean;
   onTabChange: (tabKey: string) => void;
   onAddTask?: () => void;
   onProjectUpdated?: () => void;
@@ -26,12 +44,17 @@ export function OverviewTab({
   tasks,
   progressSource,
   documents = [],
+  canManageQuickLinks = true,
   onTabChange,
   onAddTask,
 }: OverviewTabProps) {
+  const [quickLinkModalOpen, setQuickLinkModalOpen] = useState(false);
   const { data: activities = [] } = useGetProjectActivityQuery({ id: project.id, limit: 6 });
   const { data: projectTeams = [] } = useGetProjectTeamsQuery(project.id);
   const { data: documentSummary } = useGetProjectDocumentSummaryQuery(project.id);
+  const { data: quickLinks = [] } = useGetProjectQuickLinksQuery(project.id, {
+    skip: !project.id,
+  });
 
   const issueCounts = useMemo(() => {
     const counts: Record<string, number> = { epic: 0, story: 0, task: 0, bug: 0, subtask: 0 };
@@ -340,6 +363,92 @@ export function OverviewTab({
                 <div className="text-xs text-muted">No upcoming document deadlines</div>}
             </div>
           )}
+        </Card>
+
+        {/* Compact Quick Links Card */}
+        <Card
+          className="rounded-2xl border-border-subtle bg-card shadow-xs"
+          styles={{ body: { padding: '20px' } }}>
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="text-sm font-black text-foreground flex items-center gap-1.5 m-0">
+              <Link2 size={14} className="text-primary" /> Quick Links ({quickLinks.length})
+            </h3>
+            <div className="flex items-center gap-1.5">
+              {canManageQuickLinks && (
+                <Button
+                  size="small"
+                  icon={<Plus size={12} />}
+                  onClick={() => setQuickLinkModalOpen(true)}
+                  className="rounded-lg text-xs font-semibold">
+                  Add
+                </Button>
+              )}
+              <Button
+                type="link"
+                size="small"
+                onClick={() => onTabChange('quick-links')}
+                className="text-xs p-0">
+                View all
+              </Button>
+            </div>
+          </div>
+
+          {quickLinks.length === 0 ? (
+            <div className="text-xs text-muted py-2 flex items-center justify-between gap-2">
+              <span>No external links added yet.</span>
+              {canManageQuickLinks && (
+                <Button
+                  size="small"
+                  type="link"
+                  onClick={() => setQuickLinkModalOpen(true)}
+                  className="p-0 text-xs font-semibold">
+                  + Add your first link
+                </Button>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {quickLinks.slice(0, 4).map((link) => (
+                <a
+                  key={link.id}
+                  href={link.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-between gap-2 p-2 rounded-xl bg-surface-subtle/60 border border-border-subtle hover:border-primary/40 hover:bg-surface-subtle transition-all group">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <QuickLinkAvatar
+                      name={link.name}
+                      url={link.url}
+                      faviconUrl={link.favicon_url}
+                      customIcon={link.custom_icon}
+                      size="sm"
+                    />
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-foreground group-hover:text-primary truncate">
+                        {link.name}
+                      </div>
+                      <Tag
+                        color={getQuickLinkCategoryColor(link.category)}
+                        className="text-[9px] font-bold uppercase m-0 leading-tight">
+                        {link.category || 'Other'}
+                      </Tag>
+                    </div>
+                  </div>
+                  <ExternalLink
+                    size={13}
+                    className="text-muted group-hover:text-primary shrink-0 transition-colors"
+                  />
+                </a>
+              ))}
+            </div>
+          )}
+
+          <QuickLinkModal
+            open={quickLinkModalOpen}
+            projectId={project.id}
+            existingLinks={quickLinks}
+            onClose={() => setQuickLinkModalOpen(false)}
+          />
         </Card>
 
         {/* Live Activity Card */}

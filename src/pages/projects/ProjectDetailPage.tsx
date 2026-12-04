@@ -12,6 +12,7 @@ import {
   ListTodo,
   Layers,
   Activity,
+  Link2,
 } from 'lucide-react';
 import { projectService } from '@/services/projectService';
 import type {
@@ -30,6 +31,7 @@ import { PhasesTab } from './tabs/PhasesTab';
 import { TimelineTab } from './tabs/TimelineTab';
 import { SprintsTab } from './tabs/SprintsTab';
 import { DocumentsTab } from './tabs/DocumentsTab';
+import { QuickLinksTab } from './tabs/QuickLinksTab';
 import { TimeTab } from './tabs/TimeTab';
 import { ActivityTab } from './tabs/ActivityTab';
 import { TeamOverviewTab } from './tabs/TeamOverviewTab';
@@ -51,6 +53,7 @@ import {
   useGetSprintsQuery,
   useGetDependenciesQuery,
   useGetProjectDocumentsQuery,
+  useGetProjectQuickLinksQuery,
   useGetTimeSettingQuery,
 } from '@/store/api/projectApiSlice';
 import type {
@@ -296,6 +299,9 @@ export function ProjectDetailPage() {
   const { data: backendDocs = [], refetch: refetchDocs } = useGetProjectDocumentsQuery(projectId!, {
     skip: !projectId || isNaN(projectId),
   });
+  const { data: quickLinks = [] } = useGetProjectQuickLinksQuery(projectId!, {
+    skip: !projectId || isNaN(projectId),
+  });
   const { data: timeSetting } = useGetTimeSettingQuery();
   const timeTrackingEnabled = timeSetting?.enabled ?? true;
 
@@ -488,6 +494,7 @@ export function ProjectDetailPage() {
           progressSource={backendProject}
           sprints={effectiveSprints}
           documents={effectiveDocuments}
+          canManageQuickLinks={!perms.isViewer}
           onTabChange={setActiveTab}
           onAddTask={() => setShowSmartTaskModal(true)}
           onProjectUpdated={loadData}
@@ -553,6 +560,22 @@ export function ProjectDetailPage() {
           documents={effectiveDocuments}
           onDocumentsUpdated={loadData}
         />
+      ),
+    },
+    {
+      key: 'quick-links',
+      label: (
+        <span className="flex items-center gap-1.5 font-bold">
+          <Link2 size={14} /> Quick Links
+          {quickLinks.length > 0 && (
+            <Tag className="ml-1 text-[10px] m-0 rounded-full" color="default">
+              {quickLinks.length}
+            </Tag>
+          )}
+        </span>
+      ),
+      children: (
+        <QuickLinksTab projectId={project.id} canManageLinks={!perms.isViewer} />
       ),
     },
     ...(isAdvancedMode
