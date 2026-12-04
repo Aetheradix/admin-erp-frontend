@@ -33,6 +33,11 @@ import { getInvoiceColumns } from './components/InvoiceColumns';
 
 import type { Invoice, InvoiceForm, InvoiceItem } from './types/invoice.types';
 import { sortInvoicesChronologically } from './invoices/form';
+import {
+  generateNextInvoiceNumberFromList,
+  sanitizeInvoiceNumberValue,
+  validateInvoiceNumberFormat,
+} from './invoices/invoiceNumber';
 
 export interface InvoiceAuditLog {
   id: string;
@@ -51,120 +56,22 @@ const initialAuditLogs: InvoiceAuditLog[] = [];
 
 /**
  * Intelligent invoice number generator:
- * Generates invoice numbers in format: INV<YY><MM>-<unique_number>
- * e.g., INV2610-004 (26 = 2026, 10 = October, 004 = 3 to 4 digit unique number)
- * Strictly limits the unique suffix to 3 to 4 digits (001 - 9999), never allowing long timestamps.
+ * Generates invoice numbers in format: INV<YY><MM><LETTERS><001-099>
+ * e.g., INV2612A001 -> A099 -> B001 -> Z099 -> AA001 -> AB001 -> ... -> ZZZ099
+ * Continuous sequence independent of month, strictly capped at ZZZ099.
  */
 export function generateNextInvoiceNumber(
   existingInvoices: Invoice[] = [],
   targetDate?: string
 ): string {
-  let dateObj = new Date();
-  if (targetDate) {
-    const parsed = new Date(targetDate);
-    if (!isNaN(parsed.getTime())) {
-      dateObj = parsed;
-    }
-  }
-
-  const currentYear = dateObj.getFullYear();
-  const currentMonth = dateObj.getMonth() + 1;
-  const yy = String(currentYear).slice(-2);
-  const mm = String(currentMonth).padStart(2, '0');
-  const prefix = `INV${yy}${mm}-`;
-
-  const usedSequences = new Set<number>();
-  // Match prefix followed by 1 to 4 digits ONLY (strictly ignores timestamps / numbers > 4 digits)
-  const exactRegex = new RegExp(`^INV${yy}${mm}-(\\d{1,4})$`, 'i');
-
-  let maxSeq = 0;
-
-  existingInvoices.forEach((inv) => {
-    const id = String(
-      inv.id || (inv as any).invoice_number || (inv as any).invoiceNumber || ''
-    ).trim();
-
-    const match = id.match(exactRegex);
-    if (match && match[1]) {
-      const num = parseInt(match[1], 10);
-      if (!isNaN(num) && num > 0 && num <= 9999) {
-        usedSequences.add(num);
-        if (num > maxSeq) maxSeq = num;
-      }
-    } else {
-      // In case invoice from the same month had another format with a 1-4 digit numeric suffix
-      const invDate = (inv as any).date || (inv as any).invoice_date || (inv as any).invoiceDate;
-      const endMatch = id.match(/-(\d{1,4})$/);
-      if (invDate && endMatch && endMatch[1]) {
-        const d = new Date(invDate);
-        if (
-          !isNaN(d.getTime()) &&
-          d.getFullYear() === currentYear &&
-          d.getMonth() + 1 === currentMonth
-        ) {
-          const num = parseInt(endMatch[1], 10);
-          if (!isNaN(num) && num > 0 && num <= 9999) {
-            usedSequences.add(num);
-            if (num > maxSeq) maxSeq = num;
-          }
-        }
-      }
-    }
-  });
-
-  let nextSeq = maxSeq + 1;
-  while (usedSequences.has(nextSeq) && nextSeq <= 9999) {
-    nextSeq++;
-  }
-
-  if (nextSeq > 9999) {
-    nextSeq = 1;
-    while (usedSequences.has(nextSeq) && nextSeq <= 9999) {
-      nextSeq++;
-    }
-    if (nextSeq > 9999) nextSeq = 9999;
-  }
-
-  // Format as 3 to 4 digits only (001 - 9999)
-  const seqStr = nextSeq <= 999 ? String(nextSeq).padStart(3, '0') : String(nextSeq);
-  return `${prefix}${seqStr}`;
+  return generateNextInvoiceNumberFromList(existingInvoices, targetDate).nextInvoiceNumber;
 }
 
 /**
- * Ensures any invoice number string strictly adheres to INV<YY><MM>-<3-to-4 digits>
+ * Normalizes INV<YY><MM><A-ZZZ><001-099> invoice numbers.
  */
 export function sanitizeInvoiceNumber(raw: string, fallbackDate?: string): string {
-  const trimmed = String(raw || '').trim();
-  const d = fallbackDate ? new Date(fallbackDate) : new Date();
-  const yy = String(isNaN(d.getTime()) ? new Date().getFullYear() : d.getFullYear()).slice(-2);
-  const mm = String(isNaN(d.getTime()) ? new Date().getMonth() + 1 : d.getMonth() + 1).padStart(
-    2,
-    '0'
-  );
-  const standardPrefix = `INV${yy}${mm}-`;
-
-  if (!trimmed) {
-    return `${standardPrefix}001`;
-  }
-
-  // If already in INV<YY><MM>-<3-to-4 digits> format
-  const exactMatch = trimmed.match(/^(INV\d{4}-)(\d{1,4})$/i);
-  if (exactMatch) {
-    const num = parseInt(exactMatch[2], 10);
-    const padded = num <= 999 ? String(num).padStart(3, '0') : String(num);
-    return `${exactMatch[1].toUpperCase()}${padded}`;
-  }
-
-  // If matches INV<YY><MM>- with longer suffix (e.g. 5+ digits or timestamp), clamp to 3-4 digits
-  const longMatch = trimmed.match(/^(INV\d{4}-)(\d+)$/i);
-  if (longMatch) {
-    const parsed = parseInt(longMatch[2], 10);
-    const clamped = isNaN(parsed) || parsed <= 0 ? 1 : ((parsed - 1) % 9999) + 1;
-    const padded = clamped <= 999 ? String(clamped).padStart(3, '0') : String(clamped);
-    return `${longMatch[1].toUpperCase()}${padded}`;
-  }
-
-  return trimmed;
+  return sanitizeInvoiceNumberValue(raw, fallbackDate);
 }
 
 /**
@@ -190,45 +97,45 @@ export const getInvoiceFormData = (inv: Invoice): InvoiceForm => {
   // Resolve invoiceNumber
   const invoiceNumber = String(
     parsedData.invoiceNumber ||
-      parsedData.invoice_number ||
-      raw.invoice_number ||
-      raw.invoiceNumber ||
-      inv.id ||
-      ''
+    parsedData.invoice_number ||
+    raw.invoice_number ||
+    raw.invoiceNumber ||
+    inv.id ||
+    ''
   ).trim();
 
   // Resolve billToName
   const billToName = String(
     parsedData.billToName ||
-      parsedData.bill_to_name ||
-      parsedData.client ||
-      inv.client ||
-      raw.bill_to_name ||
-      raw.billToName ||
-      ''
+    parsedData.bill_to_name ||
+    parsedData.client ||
+    inv.client ||
+    raw.bill_to_name ||
+    raw.billToName ||
+    ''
   ).trim();
 
   // Resolve billToPhone
   const billToPhone = String(
     parsedData.billToPhone ||
-      parsedData.bill_to_phone ||
-      raw.bill_to_phone ||
-      raw.billToPhone ||
-      raw.vendor_phone ||
-      raw.vendorPhone ||
-      raw.phone ||
-      ''
+    parsedData.bill_to_phone ||
+    raw.bill_to_phone ||
+    raw.billToPhone ||
+    raw.vendor_phone ||
+    raw.vendorPhone ||
+    raw.phone ||
+    ''
   ).trim();
 
   // Resolve dates
   const invoiceDate = String(
     parsedData.invoiceDate ||
-      parsedData.invoice_date ||
-      parsedData.date ||
-      inv.date ||
-      raw.invoice_date ||
-      raw.date ||
-      new Date().toISOString().slice(0, 10)
+    parsedData.invoice_date ||
+    parsedData.date ||
+    inv.date ||
+    raw.invoice_date ||
+    raw.date ||
+    new Date().toISOString().slice(0, 10)
   );
 
   const dueDate = String(parsedData.dueDate || parsedData.due_date || invoiceDate);
@@ -290,8 +197,8 @@ export const getInvoiceFormData = (inv: Invoice): InvoiceForm => {
     ),
     companyAddress: String(
       parsedData.companyAddress ||
-        parsedData.company_address ||
-        'F-N 507, Crystal Tower, IBD Kings Park'
+      parsedData.company_address ||
+      'F-N 507, Crystal Tower, IBD Kings Park'
     ),
     companyCity: String(
       parsedData.companyCity || parsedData.company_city || 'Bawadia Kalan, Bhopal'
@@ -453,9 +360,9 @@ export function InvoicesPage() {
         ) as 'Paid' | 'Pending' | 'Overdue';
         const date = String(
           item.date ||
-            item.invoice_date ||
-            item.invoiceDate ||
-            new Date().toISOString().slice(0, 10)
+          item.invoice_date ||
+          item.invoiceDate ||
+          new Date().toISOString().slice(0, 10)
         );
 
         const partialInv: Invoice = {
@@ -794,12 +701,12 @@ export function InvoicesPage() {
       return;
     }
 
-    if (!form.invoiceNumber.trim()) {
-      message.error('Invoice number is required.');
+    const isUpdating = Boolean(editingInvoice);
+    const numberError = validateInvoiceNumberFormat(form.invoiceNumber, isUpdating);
+    if (numberError) {
+      message.error(numberError);
       return;
     }
-
-    const isUpdating = Boolean(editingInvoice);
 
     // Duplicate check - ignore current invoice if editing
     const isDuplicate = invoices.some(
@@ -895,7 +802,7 @@ export function InvoicesPage() {
         setInvoices((prev) =>
           prev.map((inv) =>
             inv.id.toLowerCase().trim() === editingInvoice.id.toLowerCase().trim() ||
-            ((inv as any).backendId && (inv as any).backendId === (editingInvoice as any).backendId)
+              ((inv as any).backendId && (inv as any).backendId === (editingInvoice as any).backendId)
               ? savedInvoice
               : inv
           )
@@ -1417,13 +1324,12 @@ export function InvoicesPage() {
               </span>
               <span className="text-sm font-bold text-slate-800">{viewingInvoice?.client}</span>
               <span
-                className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                  viewingInvoice?.status === 'Paid'
+                className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${viewingInvoice?.status === 'Paid'
                     ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
                     : viewingInvoice?.status === 'Overdue'
                       ? 'bg-rose-100 text-rose-800 border border-rose-200'
                       : 'bg-amber-100 text-amber-800 border border-amber-200'
-                }`}>
+                  }`}>
                 {viewingInvoice?.status}
               </span>
             </div>

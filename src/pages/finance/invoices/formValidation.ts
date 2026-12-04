@@ -1,4 +1,5 @@
 import type { InvoiceForm } from './types';
+import { validateInvoiceNumberFormat } from './invoiceNumber';
 
 export type InvoiceFormErrors = Record<string, string>;
 
@@ -6,8 +7,9 @@ export function validateInvoiceForm(form: InvoiceForm): InvoiceFormErrors {
   const errors: InvoiceFormErrors = {};
   const items = Array.isArray(form.items) ? form.items : [];
 
-  if (!form.invoiceNumber?.trim()) {
-    errors.invoiceNumber = 'Invoice number is required.';
+  const numberError = validateInvoiceNumberFormat(form.invoiceNumber);
+  if (numberError) {
+    errors.invoiceNumber = numberError;
   }
   if (!form.billToName?.trim()) {
     errors.billToName = 'Vendor or customer name is required.';

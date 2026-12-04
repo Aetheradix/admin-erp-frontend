@@ -35,7 +35,7 @@ export function InvoiceSpecSection({
             error={errors.invoiceNumber}
             required
             disabled={isEditing}
-            placeholder="e.g. INV-2026-005"
+            placeholder="e.g. INV2612A001"
           />
           {isEditing && (
             <p className="text-[10px] text-gray-500 mt-1">Invoice ID is locked during editing</p>

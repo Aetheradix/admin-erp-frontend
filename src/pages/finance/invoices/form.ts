@@ -14,6 +14,10 @@ import type {
   InvoiceItem,
   InvoiceStatus,
 } from './types';
+import {
+  generateNextInvoiceNumberFromList,
+  parseInvoiceNumberSequence,
+} from './invoiceNumber';
 
 type AnyRecord = Record<string, unknown>;
 
@@ -29,58 +33,14 @@ const todayIso = (): string => new Date().toISOString().slice(0, 10);
 
 /**
  * Intelligent invoice number generator:
- * Scans all existing invoices, parses the current year and highest sequential suffix,
- * and increments by 1 with 3-digit zero-padding (e.g. INV-2026-005).
+ * Scans all existing invoices across all months, parses INV<YY><MM><A-ZZZ><001-099>,
+ * and increments continuously up to ZZZ099.
  */
 export function generateNextInvoiceNumber(
   existingInvoices: Invoice[],
   targetDate?: string
 ): string {
-  let dateObj = new Date();
-  if (targetDate) {
-    const parsed = new Date(targetDate);
-    if (!isNaN(parsed.getTime())) {
-      dateObj = parsed;
-    }
-  }
-
-  const currentYear = dateObj.getFullYear();
-  const currentMonth = dateObj.getMonth() + 1;
-  const yy = String(currentYear).slice(-2);
-  const mm = String(currentMonth).padStart(2, '0');
-  const prefix = `INV${yy}${mm}-`;
-
-  const usedSequences = new Set<number>();
-  const exactRegex = new RegExp(`^INV${yy}${mm}-(\\d{1,4})$`, 'i');
-
-  let maxSeq = 0;
-
-  existingInvoices.forEach((inv) => {
-    const match = (inv.id || '').match(exactRegex) || (inv.id || '').match(/-(\d{1,4})$/);
-    if (match && match[1]) {
-      const num = parseInt(match[1], 10);
-      if (!isNaN(num) && num > 0 && num <= 9999) {
-        usedSequences.add(num);
-        if (num > maxSeq) maxSeq = num;
-      }
-    }
-  });
-
-  let nextSeq = maxSeq + 1;
-  while (usedSequences.has(nextSeq) && nextSeq <= 9999) {
-    nextSeq++;
-  }
-
-  if (nextSeq > 9999) {
-    nextSeq = 1;
-    while (usedSequences.has(nextSeq) && nextSeq <= 9999) {
-      nextSeq++;
-    }
-    if (nextSeq > 9999) nextSeq = 9999;
-  }
-
-  const seqStr = nextSeq <= 999 ? String(nextSeq).padStart(3, '0') : String(nextSeq);
-  return `${prefix}${seqStr}`;
+  return generateNextInvoiceNumberFromList(existingInvoices, targetDate).nextInvoiceNumber;
 }
 
 export function createEmptyForm(existingInvoices: Invoice[]): InvoiceForm {
@@ -363,7 +323,16 @@ function parseInvoiceNumberParts(rawId?: string): { periodScore: number; seq: nu
   const trimmed = String(rawId || '').trim();
   if (!trimmed) return { periodScore: 0, seq: 0 };
 
-  // Match INV<YY><MM>-<seq> (e.g. INV2612-004)
+  // Match new INV<YY><MM><A-ZZZ><001-099> format (e.g. INV2612A001 .. ZZZ099)
+  const newSeq = parseInvoiceNumberSequence(trimmed);
+  if (newSeq) {
+    return {
+      periodScore: (2000 + Number(newSeq.yy)) * 100 + Number(newSeq.mm),
+      seq: newSeq.seqIndex,
+    };
+  }
+
+  // Match legacy INV<YY><MM>-<seq> (e.g. INV2612-004)
   const yymmMatch = trimmed.match(/^INV(\d{2})(\d{2})-(\d+)$/i);
   if (yymmMatch) {
     const year = 2000 + Number(yymmMatch[1]);

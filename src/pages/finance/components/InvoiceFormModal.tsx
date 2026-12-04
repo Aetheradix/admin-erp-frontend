@@ -29,6 +29,12 @@ import {
 } from '@/store/api/financeApiSlice';
 import { useGetInventoryItemsQuery } from '@/store/api/inventorySlice';
 import type { InvoiceForm, InvoiceItem } from '../types/invoice.types';
+import {
+  formatInvoiceDatePrefix,
+  parseInvoiceNumberSequence,
+  sanitizeInvoiceNumberValue,
+  validateInvoiceNumberFormat,
+} from '../invoices/invoiceNumber';
 
 interface InvoiceFormModalProps {
   visible: boolean;
@@ -136,32 +142,33 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
     try {
       const res = await fetchNextInvoiceNumber({ date: dateToQuery }).unwrap();
       if (res && res.nextInvoiceNumber) {
-        // Ensure strictly 3 to 4 digits suffix
-        const rawNum = String(res.nextInvoiceNumber).trim();
-        const cleanNum = rawNum.replace(/^(INV\d{4}-)(\d+)$/i, (_, pfx, digits) => {
-          const parsed = parseInt(digits, 10);
-          const clamped = isNaN(parsed) || parsed <= 0 ? 1 : ((parsed - 1) % 9999) + 1;
-          const padded = clamped <= 999 ? String(clamped).padStart(3, '0') : String(clamped);
-          return `${pfx}${padded}`;
-        });
-        updateField('invoiceNumber', cleanNum);
+        updateField('invoiceNumber', sanitizeInvoiceNumberValue(res.nextInvoiceNumber, dateToQuery));
       }
-    } catch (_) {
-      const d = new Date(dateToQuery);
-      const yy = String(d.getFullYear()).slice(-2);
-      const mm = String(d.getMonth() + 1).padStart(2, '0');
-      updateField('invoiceNumber', `INV${yy}${mm}-001`);
+    } catch (err: unknown) {
+      const apiMsg =
+        err && typeof err === 'object' && 'data' in err
+          ? (err as { data?: { message?: string } }).data?.message
+          : undefined;
+      if (apiMsg && apiMsg.includes('ZZZ099')) {
+        message.error(apiMsg);
+        return;
+      }
+      const prefix = formatInvoiceDatePrefix(dateToQuery);
+      const parsedCurrent = parseInvoiceNumberSequence(form.invoiceNumber);
+      const suffix = parsedCurrent
+        ? `${parsedCurrent.letters}${String(parsedCurrent.num).padStart(3, '0')}`
+        : 'A001';
+      updateField('invoiceNumber', `${prefix}${suffix}`);
     }
   };
 
   // Auto-sync next invoice number from DB when modal opens for creation
   useEffect(() => {
     if (visible && !isEditing) {
-      // Re-sync if empty, legacy pattern, or long suffix (>4 digits)
+      // Re-sync if empty or still using legacy hyphenated/oversized format
       if (
         !form.invoiceNumber ||
-        /^INV-\d{4}/i.test(form.invoiceNumber) ||
-        /-\d{5,}$/.test(form.invoiceNumber) ||
+        !parseInvoiceNumberSequence(form.invoiceNumber) ||
         form.invoiceNumber.length > 15
       ) {
         syncInvoiceNumberFromDB(form.invoiceDate);
@@ -311,8 +318,9 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
     e.preventDefault();
     const newErrors: Record<string, string> = {};
 
-    if (!form.invoiceNumber?.trim()) {
-      newErrors.invoiceNumber = 'Invoice number is required.';
+    const invoiceNumberError = validateInvoiceNumberFormat(form.invoiceNumber, isEditing);
+    if (invoiceNumberError) {
+      newErrors.invoiceNumber = invoiceNumberError;
     }
     if (!form.billToName?.trim()) {
       newErrors.billToName = 'Vendor or customer name is required.';
@@ -458,15 +466,15 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
                 </div>
                 <Input
                   value={form.invoiceNumber}
-                  onChange={(e) => updateField('invoiceNumber', e.target.value)}
+                  onChange={(e) => updateField('invoiceNumber', e.target.value.toUpperCase())}
                   error={errors.invoiceNumber}
                   disabled={isEditing}
-                  placeholder="e.g. INV2610-004"
+                  placeholder="e.g. INV2612A001"
                 />
                 <p className="text-[10px] text-gray-500 mt-1">
                   {isEditing
                     ? 'Invoice ID is locked during editing'
-                    : 'Format: INV<YY><MM>-<unique_number> (e.g. INV2610-004)'}
+                    : 'Format: INV<YY><MM><A-ZZZ><001-099> (max ZZZ099, e.g. INV2612A001)'}
                 </p>
               </div>
 
@@ -925,11 +933,10 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
                   return (
                     <div
                       key={idx}
-                      className={`flex flex-col gap-2.5 bg-white p-3 rounded-2xl border transition ${
-                        isInsufficient
+                      className={`flex flex-col gap-2.5 bg-white p-3 rounded-2xl border transition ${isInsufficient
                           ? 'border-red-300 bg-red-50/20 shadow-xs'
                           : 'border-gray-200 hover:border-gray-300'
-                      }`}>
+                        }`}>
                       {/* Inventory Item Selector Ribbon */}
                       <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-gray-100 text-xs">
                         <div className="flex items-center gap-2 flex-1 min-w-[240px]">
@@ -1030,11 +1037,10 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
                                 onChange={(e) =>
                                   updateItem(idx, 'quantity', Number(e.target.value))
                                 }
-                                className={`w-20 border rounded-lg px-2.5 py-2 text-xs text-center font-mono outline-none ${
-                                  isInsufficient
+                                className={`w-20 border rounded-lg px-2.5 py-2 text-xs text-center font-mono outline-none ${isInsufficient
                                     ? 'border-red-500 bg-red-50 text-red-900 font-bold ring-2 ring-red-200'
                                     : 'border-gray-200 focus:border-black bg-white'
-                                }`}
+                                  }`}
                               />
                             </div>
                           </div>
@@ -1166,11 +1172,10 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
             type="button"
             disabled={isSubmitting || hasStockError}
             onClick={handleFormSubmit}
-            className={`px-6 py-2.5 rounded-xl text-sm font-semibold transition flex items-center gap-2 shadow-xs cursor-pointer ${
-              hasStockError
+            className={`px-6 py-2.5 rounded-xl text-sm font-semibold transition flex items-center gap-2 shadow-xs cursor-pointer ${hasStockError
                 ? 'bg-red-600 text-white hover:bg-red-700 cursor-not-allowed opacity-90'
                 : 'bg-black text-white hover:bg-gray-800 disabled:opacity-50'
-            }`}>
+              }`}>
             {isSubmitting && <Loader2 size={16} className="animate-spin" />}
             {hasStockError
               ? 'Insufficient Stock (Cannot Create)'
