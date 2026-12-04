@@ -64,6 +64,7 @@ export const apiSlice = createApi({
     'Grievances',
     'GuestPasses',
     'Projects',
+    'ProjectQuickLinks',
     'Permissions',
     'Tasks',
     'Settings',

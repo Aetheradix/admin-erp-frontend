@@ -287,6 +287,33 @@ export interface BackendDocumentTemplate {
   created_at?: string;
 }
 
+export interface BackendProjectQuickLink {
+  id: number;
+  project_id: number;
+  name: string;
+  url: string;
+  normalized_url?: string;
+  category: string;
+  description?: string | null;
+  favicon_url?: string | null;
+  custom_icon?: string | null;
+  created_by?: number | null;
+  updated_by?: number | null;
+  created_by_name?: string | null;
+  created_by_image?: string | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface SaveProjectQuickLinkPayload {
+  name: string;
+  url: string;
+  category: string;
+  description?: string | null;
+  favicon_url?: string | null;
+  custom_icon?: string | null;
+}
+
 // ─── API Slice ────────────────────────────────────────────────────────────────
 
 export const projectApiSlice = apiSlice.injectEndpoints({
@@ -799,6 +826,60 @@ export const projectApiSlice = apiSlice.injectEndpoints({
       invalidatesTags: ['Projects'],
     }),
 
+    // ── Project Quick Links ──────────────────────────────────────────────────
+    getProjectQuickLinks: builder.query<BackendProjectQuickLink[], number>({
+      query: (projectId) => `/projects/${projectId}/quick-links`,
+      transformResponse: (res: unknown) =>
+        ((res as { data?: BackendProjectQuickLink[] })?.data ??
+          res ??
+          []) as BackendProjectQuickLink[],
+      providesTags: (_res, _err, projectId) => [
+        { type: 'ProjectQuickLinks', id: projectId },
+      ],
+    }),
+    createProjectQuickLink: builder.mutation<
+      BackendProjectQuickLink,
+      { projectId: number; data: SaveProjectQuickLinkPayload }
+    >({
+      query: ({ projectId, data }) => ({
+        url: `/projects/${projectId}/quick-links`,
+        method: 'POST',
+        body: data,
+      }),
+      transformResponse: (res: unknown) =>
+        ((res as { data?: BackendProjectQuickLink })?.data ?? res) as BackendProjectQuickLink,
+      invalidatesTags: (_res, _err, { projectId }) => [
+        { type: 'ProjectQuickLinks', id: projectId },
+        'Projects',
+      ],
+    }),
+    updateProjectQuickLink: builder.mutation<
+      BackendProjectQuickLink,
+      { projectId: number; linkId: number; data: Partial<SaveProjectQuickLinkPayload> }
+    >({
+      query: ({ projectId, linkId, data }) => ({
+        url: `/projects/${projectId}/quick-links/${linkId}`,
+        method: 'PUT',
+        body: data,
+      }),
+      transformResponse: (res: unknown) =>
+        ((res as { data?: BackendProjectQuickLink })?.data ?? res) as BackendProjectQuickLink,
+      invalidatesTags: (_res, _err, { projectId }) => [
+        { type: 'ProjectQuickLinks', id: projectId },
+        'Projects',
+      ],
+    }),
+    deleteProjectQuickLink: builder.mutation<void, { projectId: number; linkId: number }>({
+      query: ({ projectId, linkId }) => ({
+        url: `/projects/${projectId}/quick-links/${linkId}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: (_res, _err, { projectId }) => [
+        { type: 'ProjectQuickLinks', id: projectId },
+        'Projects',
+      ],
+    }),
+
     // ── Project Teams & Assignments ──────────────────────────────────────────
     getProjectTeams: builder.query<Record<string, unknown>[], number>({
       query: (projectId) => `/projects/${projectId}/teams`,
@@ -963,4 +1044,8 @@ export const {
   useAddTaskAttachmentMutation,
   useDeleteTaskAttachmentMutation,
   useGetTaskActivityQuery,
+  useGetProjectQuickLinksQuery,
+  useCreateProjectQuickLinkMutation,
+  useUpdateProjectQuickLinkMutation,
+  useDeleteProjectQuickLinkMutation,
 } = projectApiSlice;
