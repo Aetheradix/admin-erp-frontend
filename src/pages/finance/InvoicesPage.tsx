@@ -1083,7 +1083,7 @@ export function InvoicesPage() {
       // 1. Fetch latest invoice record from database
       try {
         const token = localStorage.getItem('token') || '';
-        const response = await fetch(`/api/finance/invoices/${apiId}`, {
+        const response = await fetch(`/api/finance/invoices/${encodeURIComponent(String(apiId))}`, {
           headers: token ? { Authorization: `Bearer ${token}` } : {},
         });
         if (response.ok) {
@@ -1325,10 +1325,10 @@ export function InvoicesPage() {
               <span className="text-sm font-bold text-slate-800">{viewingInvoice?.client}</span>
               <span
                 className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${viewingInvoice?.status === 'Paid'
-                    ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                    : viewingInvoice?.status === 'Overdue'
-                      ? 'bg-rose-100 text-rose-800 border border-rose-200'
-                      : 'bg-amber-100 text-amber-800 border border-amber-200'
+                  ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                  : viewingInvoice?.status === 'Overdue'
+                    ? 'bg-rose-100 text-rose-800 border border-rose-200'
+                    : 'bg-amber-100 text-amber-800 border border-amber-200'
                   }`}>
                 {viewingInvoice?.status}
               </span>
