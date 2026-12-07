@@ -3,6 +3,7 @@ import { Filter, IndianRupee, TrendingDown, TrendingUp } from 'lucide-react';
 import { message as antMessage } from 'antd';
 import { useGetInvoicesQuery } from '@/store/api/financeApiSlice';
 import { useGetAllExpensesQuery } from '@/store/api/expenseSlice';
+import { useCompanyDefaults } from '@/hooks/useCompanyDefaults';
 import { AuditBookHeader } from './audit/components/AuditBookHeader';
 import { AuditDisclaimer } from './audit/components/AuditDisclaimer';
 import { KPICard } from './audit/components/KPICard';
@@ -15,6 +16,7 @@ import { exportAuditBookPdf } from './audit/pdf';
 export type { FinancialEntry } from './audit/types';
 
 export default function AuditBookPage() {
+  const { companyName } = useCompanyDefaults();
   const [selectedYear, setSelectedYear] = useState(DEFAULT_AUDIT_YEAR);
   const [selectedQuarter, setSelectedQuarter] = useState(DEFAULT_AUDIT_QUARTER);
   const [isGenerating, setIsGenerating] = useState(false);
@@ -41,7 +43,7 @@ export default function AuditBookPage() {
   const handleExportPDF = async () => {
     setIsGenerating(true);
     try {
-      exportAuditBookPdf(metrics, selectedYear, selectedQuarter);
+      exportAuditBookPdf(metrics, selectedYear, selectedQuarter, companyName);
       antMessage.success('Audit Book PDF exported successfully!');
     } catch (err) {
       antMessage.error('Failed to generate PDF');

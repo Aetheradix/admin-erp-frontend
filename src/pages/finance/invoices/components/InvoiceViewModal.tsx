@@ -1,5 +1,6 @@
 import { Download, Edit3 } from 'lucide-react';
 import { Modal } from 'antd';
+import { useCompanyDefaults } from '@/hooks/useCompanyDefaults';
 import { getInvoiceFormData } from '../form';
 import type { Invoice } from '../types';
 import InvoiceTemplate from './InvoiceTemplate';
@@ -29,6 +30,8 @@ export function InvoiceViewModal({
   onEdit,
   onDownload,
 }: InvoiceViewModalProps) {
+  const { profile: companyProfile } = useCompanyDefaults();
+
   return (
     <Modal
       open={open}
@@ -78,7 +81,7 @@ export function InvoiceViewModal({
       <div className="flex flex-col gap-4 max-h-[80vh] overflow-y-auto p-4">
         {invoice && (
           <div className="flex justify-center bg-slate-100 p-4 rounded-xl border border-slate-200 shadow-inner">
-            <InvoiceTemplate invoice={getInvoiceFormData(invoice)} />
+            <InvoiceTemplate invoice={getInvoiceFormData(invoice, companyProfile)} />
           </div>
         )}
       </div>

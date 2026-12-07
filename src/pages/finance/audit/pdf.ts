@@ -7,7 +7,12 @@ interface AutoTableDocument extends jsPDF {
   lastAutoTable?: { finalY?: number };
 }
 
-export function exportAuditBookPdf(metrics: AuditBookMetrics, year: string, quarter: string): void {
+export function exportAuditBookPdf(
+  metrics: AuditBookMetrics,
+  year: string,
+  quarter: string,
+  companyName = 'Aetheradix'
+): void {
   const { income, expenses, totalRevenue, totalExpenses, netProfitLoss, grossMargin } = metrics;
   const fmt = formatAuditCurrency;
 
@@ -166,7 +171,7 @@ export function exportAuditBookPdf(metrics: AuditBookMetrics, year: string, quar
     doc.setFontSize(8);
     doc.setTextColor(100, 116, 139);
     doc.text(
-      `Page ${i} of ${pageCount} | Aetheradix ERP — Financial Audit Book ${quarter} ${year}`,
+      `Page ${i} of ${pageCount} | ${companyName} ERP — Financial Audit Book ${quarter} ${year}`,
       pageW / 2,
       doc.internal.pageSize.getHeight() - 8,
       { align: 'center' }

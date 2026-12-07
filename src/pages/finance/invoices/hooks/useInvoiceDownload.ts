@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import { message } from 'antd';
+import { useCompanyDefaults } from '@/hooks/useCompanyDefaults';
 import { getInvoiceFormData } from '../form';
 import { getInvoiceApiId, getInvoiceDisplayNumber } from '../payloads';
 import type { AuditLogExtra, BackendInvoiceRecord, Invoice } from '../types';
@@ -10,6 +11,7 @@ interface UseInvoiceDownloadOptions {
 }
 
 export function useInvoiceDownload({ recordAuditLog }: UseInvoiceDownloadOptions) {
+  const { profile: companyProfile } = useCompanyDefaults();
   const { invoicePdfRef, pdfInvoice, downloadInvoicePDF } = useInvoicePdf();
 
   const downloadInvoice = useCallback(
@@ -37,7 +39,7 @@ export function useInvoiceDownload({ recordAuditLog }: UseInvoiceDownloadOptions
           console.info('Using loaded invoice state for generation:', fetchError);
         }
 
-        const formData = getInvoiceFormData(invoiceToDownload);
+        const formData = getInvoiceFormData(invoiceToDownload, companyProfile);
         const downloadFileName = `${getInvoiceDisplayNumber(invoiceToDownload) || invoice.id}.pdf`;
         await downloadInvoicePDF(formData, downloadFileName);
 
@@ -64,7 +66,7 @@ export function useInvoiceDownload({ recordAuditLog }: UseInvoiceDownloadOptions
         });
       }
     },
-    [downloadInvoicePDF, recordAuditLog]
+    [companyProfile, downloadInvoicePDF, recordAuditLog]
   );
 
   return { invoicePdfRef, pdfInvoice, downloadInvoice };

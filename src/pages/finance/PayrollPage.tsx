@@ -33,6 +33,12 @@ import {
   useGetPayrollAdjustmentsQuery,
 } from '@/store/api/financeApiSlice';
 import { useAuth } from '@/hooks/useAuth';
+import {
+  getCompanyFullAddress,
+  getCompanyShortName,
+  useCompanyDefaults,
+} from '@/hooks/useCompanyDefaults';
+import type { CompanyProfileData } from '@/store/api/organizationApiSlice';
 import { recordAuditLog as recordSystemAuditLog } from '@/services/auditService';
 import {
   exportPayrollAuditLogs,
@@ -162,7 +168,13 @@ export const resolvePayrollStatus = (item: Record<string, any>): 'void' | 'paid'
   return 'pending';
 };
 
-const formatApiRecord = (item: Record<string, any>, fallbackSeq?: number): PayrollRecord => {
+const formatApiRecord = (
+  item: Record<string, any>,
+  fallbackSeq?: number,
+  companyProfile?: CompanyProfileData | null
+): PayrollRecord => {
+  const defaultCompanyName = getCompanyShortName(companyProfile);
+  const defaultCompanyAddress = getCompanyFullAddress(companyProfile);
   const monthNames = [
     'JANUARY',
     'FEBRUARY',
@@ -245,9 +257,7 @@ const formatApiRecord = (item: Record<string, any>, fallbackSeq?: number): Payro
       ''
   ).trim();
   const fullAddress = String(
-    item.company_address ||
-      item.companyAddress ||
-      'F-N 507, Crystal Tower, IBD Kings Park, Bawadia Kalan, Bhopal, MP | 462039'
+    item.company_address || item.companyAddress || defaultCompanyAddress
   );
 
   const rawId = item.id || item.salary_slip_id || item.slip_id;
@@ -276,8 +286,8 @@ const formatApiRecord = (item: Record<string, any>, fallbackSeq?: number): Payro
     pan: rawPan,
     totalCompensation: Number(item.total_compensation || item.totalCompensation || 0),
     referencedPeriod: item.referenced_period || item.referencedPeriod || '',
-    companyName: item.company_name || item.companyName || 'AETHERADIX',
-    company_name: item.company_name || item.companyName || 'AETHERADIX',
+    companyName: item.company_name || item.companyName || defaultCompanyName,
+    company_name: item.company_name || item.companyName || defaultCompanyName,
     companyAddress: fullAddress,
     company_address: fullAddress,
     employeeId: String(item.employee_code || item.user_id),
@@ -364,6 +374,7 @@ export default function PayrollPage() {
   });
 
   const { user: authUser } = useAuth();
+  const { profile: companyProfile, companyShortName, companyAddress } = useCompanyDefaults();
 
   const [payroll, setPayroll] = useState<PayrollRecord[]>([]);
   const [filteredPayroll, setFilteredPayroll] = useState<PayrollRecord[]>([]);
@@ -509,7 +520,7 @@ export default function PayrollPage() {
       Object.values(monthGroups).forEach((group) => {
         const sorted = [...group].sort((a, b) => Number(a.id || 0) - Number(b.id || 0));
         sorted.forEach((item, index) => {
-          formattedRecords.push(formatApiRecord(item, index + 1));
+          formattedRecords.push(formatApiRecord(item, index + 1, companyProfile));
         });
       });
 
@@ -522,7 +533,7 @@ export default function PayrollPage() {
       setPayroll(formattedRecords);
       setFilteredPayroll(formattedRecords);
     }
-  }, [rawData]);
+  }, [rawData, companyProfile]);
 
   useEffect(() => {
     let result = [...payroll];
@@ -709,8 +720,8 @@ export default function PayrollPage() {
                 employeeName: String(data.employeeName || r.employeeName),
                 position: String(data.position || r.position || 'N/A'),
                 accountNumber: String(data.accountNumber || r.accountNumber || ''),
-                companyName: String(data.companyName || r.companyName || 'AETHERADIX'),
-                companyAddress: String(data.companyAddress || r.companyAddress || ''),
+                companyName: String(data.companyName || r.companyName || companyShortName),
+                companyAddress: String(data.companyAddress || r.companyAddress || companyAddress),
                 authorizedSignatory: String(
                   data.authorizedSignatory || r.authorizedSignatory || 'Seema Srivastava'
                 ),
@@ -753,8 +764,8 @@ export default function PayrollPage() {
                 employeeName: String(data.employeeName || r.employeeName),
                 position: String(data.position || r.position || 'N/A'),
                 accountNumber: String(data.accountNumber || r.accountNumber || ''),
-                companyName: String(data.companyName || r.companyName || 'AETHERADIX'),
-                companyAddress: String(data.companyAddress || r.companyAddress || ''),
+                companyName: String(data.companyName || r.companyName || companyShortName),
+                companyAddress: String(data.companyAddress || r.companyAddress || companyAddress),
                 authorizedSignatory: String(
                   data.authorizedSignatory || r.authorizedSignatory || 'Seema Srivastava'
                 ),

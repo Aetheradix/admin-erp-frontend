@@ -29,6 +29,7 @@ import {
   type Vendor,
 } from '@/store/api/financeApiSlice';
 import { useGetInventoryItemsQuery } from '@/store/api/inventorySlice';
+import { useCompanyDefaults } from '@/hooks/useCompanyDefaults';
 import type { InvoiceForm, InvoiceItem } from '../types/invoice.types';
 import {
   formatInvoiceDatePrefix,
@@ -91,6 +92,7 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
   isEditing = false,
 }) => {
   const [showIssuerDetails, setShowIssuerDetails] = useState(false);
+  const { invoiceCompanyDefaults } = useCompanyDefaults();
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   // Vendor autofill & creation states
@@ -831,16 +833,16 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
             {!showIssuerDetails ? (
               <div className="p-3.5 bg-gray-50 rounded-2xl border border-gray-200 flex flex-wrap items-center gap-3 text-xs text-gray-600 font-medium">
                 <span>
-                  <strong>Company:</strong> {form.companyName || 'Aetheradix Private Limited'}
+                  <strong>Company:</strong> {form.companyName || invoiceCompanyDefaults.companyName}
                 </span>
                 <span>•</span>
                 <span>
-                  <strong>GSTIN:</strong> {form.companyGSTIN || '23ABDCA8625L1ZJ'}
+                  <strong>GSTIN:</strong> {form.companyGSTIN || invoiceCompanyDefaults.companyGSTIN}
                 </span>
                 <span>•</span>
                 <span>
-                  <strong>Address:</strong> {form.companyCity || 'Bhopal'},{' '}
-                  {form.companyState || 'Madhya Pradesh'}
+                  <strong>Address:</strong> {form.companyCity || invoiceCompanyDefaults.companyCity},{' '}
+                  {form.companyState || invoiceCompanyDefaults.companyState}
                 </span>
               </div>
             ) : (

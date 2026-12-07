@@ -18,6 +18,12 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
+import {
+  getCompanyFullAddress,
+  getCompanyShortName,
+  useCompanyDefaults,
+} from '@/hooks/useCompanyDefaults';
+import type { CompanyProfileData } from '@/store/api/organizationApiSlice';
 import { message } from 'antd';
 import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
@@ -111,7 +117,12 @@ const parseNum = (val: any): number => {
 };
 
 // Converts raw API payload into a clean, normalized PayrollRecord object
-export const formatApiRecord = (item: Record<string, unknown>): PayrollRecord => {
+export const formatApiRecord = (
+  item: Record<string, unknown>,
+  companyProfile?: CompanyProfileData | null
+): PayrollRecord => {
+  const defaultCompanyName = getCompanyShortName(companyProfile);
+  const defaultCompanyAddress = getCompanyFullAddress(companyProfile);
   const employeeName = String(
     findDeepValue(item, ['username', 'employeeName', 'employee_name', 'name', 'full_name']) ||
       'Unnamed Employee'
@@ -222,10 +233,11 @@ export const formatApiRecord = (item: Record<string, unknown>): PayrollRecord =>
     monthYear: monthYear,
     paySlipNo: normalizedSlipNo,
     payPeriod: String(findDeepValue(item, ['pay_period', 'payPeriod']) || monthYear),
-    companyName: String(findDeepValue(item, ['company_name', 'companyAddress']) || 'AETHERADIX'),
+    companyName: String(
+      findDeepValue(item, ['company_name', 'companyName']) || defaultCompanyName
+    ),
     companyAddress: String(
-      findDeepValue(item, ['company_address', 'companyAddress']) ||
-        'F-N 507, Crystal Tower, IBD Kings Park, Bawadia Kalan, Bhopal, MP | 462039'
+      findDeepValue(item, ['company_address', 'companyAddress']) || defaultCompanyAddress
     ),
     employeeId: String(
       findDeepValue(item, ['employee_code', 'employee_id', 'employeeId', 'user_id']) || userId
@@ -274,6 +286,7 @@ const MyPaySlipPage = () => {
 
   // Extract user details directly from useAuth hook
   const { user } = useAuth();
+  const { profile: companyProfile } = useCompanyDefaults();
   const userId = user?.id;
 
   const hiddenPdfRef = useRef<HTMLDivElement>(null);
@@ -488,7 +501,7 @@ const MyPaySlipPage = () => {
     });
 
     const parsed = userRecords.map((item): ParsedSalarySlip => {
-      const formatted = formatApiRecord(item);
+      const formatted = formatApiRecord(item, companyProfile);
 
       return {
         id: formatted.id,
@@ -571,7 +584,7 @@ const MyPaySlipPage = () => {
     });
 
     return parsed;
-  }, [empSlipsData, allSlipsData, user, statusVersion]);
+  }, [empSlipsData, allSlipsData, user, statusVersion, companyProfile]);
 
   // Auto-sync selectedSlip if open in view modal
   useEffect(() => {

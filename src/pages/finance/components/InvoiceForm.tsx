@@ -1,5 +1,17 @@
 import { useState } from 'react';
 import { X, Plus, Trash2, FileText, Building2, User, IndianRupee, AlertCircle } from 'lucide-react';
+import {
+  buildInvoiceCompanyDefaults,
+  FALLBACK_COMPANY_CITY,
+  FALLBACK_COMPANY_CONTACT,
+  FALLBACK_COMPANY_COUNTRY,
+  FALLBACK_COMPANY_GSTIN,
+  FALLBACK_COMPANY_NAME,
+  FALLBACK_COMPANY_PINCODE,
+  FALLBACK_COMPANY_STATE,
+  FALLBACK_COMPANY_STREET,
+  useCompanyDefaults,
+} from '@/hooks/useCompanyDefaults';
 
 interface InvoiceItem {
   description: string;
@@ -50,14 +62,14 @@ const initialForm: InvoiceFormData = {
   dueDate: '2026-04-15',
   placeOfSupply: 'Madhya Pradesh',
 
-  companyName: 'Aetheradix Private Limited',
-  companyContact: 'Pratyush Shrivastava',
-  companyAddress: 'F-N 507, Crystal Tower, IBD Kings Park',
-  companyCity: 'Bawadia Kalan, Bhopal',
-  companyState: 'Madhya Pradesh',
-  companyCountry: 'India',
-  companyPincode: '462039',
-  companyGSTIN: '23ABDCA8625L1ZJ',
+  companyName: FALLBACK_COMPANY_NAME,
+  companyContact: FALLBACK_COMPANY_CONTACT,
+  companyAddress: FALLBACK_COMPANY_STREET,
+  companyCity: FALLBACK_COMPANY_CITY,
+  companyState: FALLBACK_COMPANY_STATE,
+  companyCountry: FALLBACK_COMPANY_COUNTRY,
+  companyPincode: FALLBACK_COMPANY_PINCODE,
+  companyGSTIN: FALLBACK_COMPANY_GSTIN,
 
   billToName: 'SFA Technologies Private Limited',
   billToAddress: 'SFA Tower, Sector-A, Kasturba Nagar',
@@ -85,9 +97,27 @@ const GSTIN_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/i
 const PINCODE_REGEX = /^[1-9][0-9]{5}$/;
 
 export default function InvoiceFormModal({ open, onClose, onSubmit }: InvoiceFormModalProps) {
-  const [form, setForm] = useState<InvoiceFormData>(initialForm);
+  const { profile: companyProfile } = useCompanyDefaults();
+  const [form, setForm] = useState<InvoiceFormData>(() => ({
+    ...initialForm,
+    ...buildInvoiceCompanyDefaults(companyProfile),
+  }));
+  const [syncedProfile, setSyncedProfile] = useState(companyProfile);
+  const [touchedCompany, setTouchedCompany] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [, setTouched] = useState<Record<string, boolean>>({});
+
+  if (companyProfile !== syncedProfile) {
+    setSyncedProfile(companyProfile);
+    if (!touchedCompany && companyProfile) {
+      const defaults = buildInvoiceCompanyDefaults(companyProfile);
+      setForm((prev) => ({
+        ...prev,
+        ...defaults,
+        placeOfSupply: defaults.companyState || prev.placeOfSupply,
+      }));
+    }
+  }
 
   if (!open) return null;
 
@@ -157,6 +187,9 @@ export default function InvoiceFormModal({ open, onClose, onSubmit }: InvoiceFor
   };
 
   const updateField = <K extends keyof InvoiceFormData>(field: K, value: InvoiceFormData[K]) => {
+    if (String(field).startsWith('company')) {
+      setTouchedCompany(true);
+    }
     setForm((prev) => ({
       ...prev,
       [field]: value,

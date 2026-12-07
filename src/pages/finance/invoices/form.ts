@@ -1,6 +1,7 @@
+import { buildInvoiceCompanyDefaults } from '@/hooks/useCompanyDefaults';
+import type { CompanyProfileData } from '@/store/api/organizationApiSlice';
 import {
   DEFAULT_BILL_TO_PROFILE,
-  DEFAULT_COMPANY_PROFILE,
   DEFAULT_GST_RATE,
   DEFAULT_ITEM_DESCRIPTION,
   DEFAULT_PAYMENT_TERMS,
@@ -43,18 +44,22 @@ export function generateNextInvoiceNumber(
   return generateNextInvoiceNumberFromList(existingInvoices, targetDate).nextInvoiceNumber;
 }
 
-export function createEmptyForm(existingInvoices: Invoice[]): InvoiceForm {
+export function createEmptyForm(
+  existingInvoices: Invoice[],
+  companyProfile?: CompanyProfileData | null
+): InvoiceForm {
   const today = new Date();
   const due = new Date(today);
   due.setDate(due.getDate() + 15);
+  const companyDefaults = buildInvoiceCompanyDefaults(companyProfile);
 
   return {
     invoiceNumber: generateNextInvoiceNumber(existingInvoices),
     invoiceDate: today.toISOString().slice(0, 10),
     dueDate: due.toISOString().slice(0, 10),
-    placeOfSupply: DEFAULT_PLACE_OF_SUPPLY,
+    placeOfSupply: companyDefaults.companyState || DEFAULT_PLACE_OF_SUPPLY,
 
-    ...DEFAULT_COMPANY_PROFILE,
+    ...companyDefaults,
 
     billToName: '',
     billToPhone: '',
@@ -107,7 +112,11 @@ function resolveItems(parsedData: AnyRecord, raw: AnyRecord, totalAmount: number
  * Ensures any invoice has a complete, valid InvoiceForm structure
  * so it can be previewed on-screen, edited, and printed without missing-file errors.
  */
-export function getInvoiceFormData(inv: Invoice | BackendInvoiceRecord): InvoiceForm {
+export function getInvoiceFormData(
+  inv: Invoice | BackendInvoiceRecord,
+  companyProfile?: CompanyProfileData | null
+): InvoiceForm {
+  const companyDefaults = buildInvoiceCompanyDefaults(companyProfile);
   let parsedData: AnyRecord = {};
   const rawData = (inv as { data?: unknown }).data;
 
@@ -154,42 +163,42 @@ export function getInvoiceFormData(inv: Invoice | BackendInvoiceRecord): Invoice
     status: (parsedData.status || (inv as Invoice).status || 'Pending') as InvoiceStatus,
 
     companyName: toText(
-      DEFAULT_COMPANY_PROFILE.companyName,
+      companyDefaults.companyName,
       parsedData.companyName,
       parsedData.company_name
     ),
     companyContact: toText(
-      DEFAULT_COMPANY_PROFILE.companyContact,
+      companyDefaults.companyContact,
       parsedData.companyContact,
       parsedData.company_contact
     ),
     companyAddress: toText(
-      DEFAULT_COMPANY_PROFILE.companyAddress,
+      companyDefaults.companyAddress,
       parsedData.companyAddress,
       parsedData.company_address
     ),
     companyCity: toText(
-      DEFAULT_COMPANY_PROFILE.companyCity,
+      companyDefaults.companyCity,
       parsedData.companyCity,
       parsedData.company_city
     ),
     companyState: toText(
-      DEFAULT_COMPANY_PROFILE.companyState,
+      companyDefaults.companyState,
       parsedData.companyState,
       parsedData.company_state
     ),
     companyCountry: toText(
-      DEFAULT_COMPANY_PROFILE.companyCountry,
+      companyDefaults.companyCountry,
       parsedData.companyCountry,
       parsedData.company_country
     ),
     companyPincode: toText(
-      DEFAULT_COMPANY_PROFILE.companyPincode,
+      companyDefaults.companyPincode,
       parsedData.companyPincode,
       parsedData.company_pincode
     ),
     companyGSTIN: toText(
-      DEFAULT_COMPANY_PROFILE.companyGSTIN,
+      companyDefaults.companyGSTIN,
       parsedData.companyGSTIN,
       parsedData.company_gstin
     ),
@@ -246,7 +255,10 @@ export function getInvoiceFormData(inv: Invoice | BackendInvoiceRecord): Invoice
   };
 }
 
-export function normalizeBackendInvoice(item: BackendInvoiceRecord): Invoice {
+export function normalizeBackendInvoice(
+  item: BackendInvoiceRecord,
+  companyProfile?: CompanyProfileData | null
+): Invoice {
   const invoiceNumber = String(item.invoice_number || item.invoiceNumber || item.id || 'INV-000');
   const client = String(item.client || item.bill_to_name || item.billToName || 'Client');
   const amount = Number(item.amount || item.total || 0);
@@ -265,7 +277,7 @@ export function normalizeBackendInvoice(item: BackendInvoiceRecord): Invoice {
     data: storedData,
   };
 
-  const fullFormData = getInvoiceFormData(partial);
+  const fullFormData = getInvoiceFormData(partial, companyProfile);
   const invoice: Invoice = {
     id: invoiceNumber,
     client,

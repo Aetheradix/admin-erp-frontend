@@ -1,11 +1,13 @@
 import { useCallback, useState } from 'react';
+import { useCompanyDefaults } from '@/hooks/useCompanyDefaults';
 import { createEmptyForm, getInvoiceFormData } from '../form';
 import type { Invoice, InvoiceForm, InvoiceItem } from '../types';
 
 export function useInvoiceFormState(invoices: Invoice[]) {
+  const { profile: companyProfile } = useCompanyDefaults();
   const [showForm, setShowForm] = useState(false);
   const [editingInvoice, setEditingInvoice] = useState<Invoice | null>(null);
-  const [form, setForm] = useState<InvoiceForm>(() => createEmptyForm(invoices));
+  const [form, setForm] = useState<InvoiceForm>(() => createEmptyForm(invoices, companyProfile));
 
   const [showViewModal, setShowViewModal] = useState(false);
   const [viewingInvoice, setViewingInvoice] = useState<Invoice | null>(null);
@@ -45,15 +47,18 @@ export function useInvoiceFormState(invoices: Invoice[]) {
 
   const handleCreateNew = useCallback(() => {
     setEditingInvoice(null);
-    setForm(createEmptyForm(invoices));
+    setForm(createEmptyForm(invoices, companyProfile));
     setShowForm(true);
-  }, [invoices]);
+  }, [invoices, companyProfile]);
 
-  const handleEditInvoice = useCallback((invoice: Invoice) => {
-    setForm(getInvoiceFormData(invoice));
-    setEditingInvoice(invoice);
-    setShowForm(true);
-  }, []);
+  const handleEditInvoice = useCallback(
+    (invoice: Invoice) => {
+      setForm(getInvoiceFormData(invoice, companyProfile));
+      setEditingInvoice(invoice);
+      setShowForm(true);
+    },
+    [companyProfile]
+  );
 
   const handleViewInvoice = useCallback((invoice: Invoice) => {
     setViewingInvoice(invoice);

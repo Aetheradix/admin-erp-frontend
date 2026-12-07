@@ -28,6 +28,12 @@ import {
 } from '@/store/api/financeApiSlice';
 import { useSelector } from 'react-redux'; // Added to access current logged-in user if available
 import { useAuth } from '@/hooks/useAuth';
+import {
+  getCompanyFullAddress,
+  getCompanyShortName,
+  useCompanyDefaults,
+} from '@/hooks/useCompanyDefaults';
+import type { CompanyProfileData } from '@/store/api/organizationApiSlice';
 import type { PayrollRecord } from '../PayrollPage';
 import { getStoredPayrollSettings } from '@/types/payrollSettings';
 import { calculateTaxForEmployee, type TaxCalculationResult } from '@/utils/taxCalculation';
@@ -300,7 +306,7 @@ export const isProvidentFundName = (name: string): boolean => {
   return n.includes('pf') || n.includes('provident');
 };
 
-const getInitialForm = (): SalarySlipData => {
+const getInitialForm = (companyProfile?: CompanyProfileData | null): SalarySlipData => {
   const storedSettings = getStoredPayrollSettings();
   const today = new Date();
   const year = today.getFullYear();
@@ -346,8 +352,8 @@ const getInitialForm = (): SalarySlipData => {
     adjustmentNotes: '',
     cyclePart: 1,
 
-    companyName: 'AETHERADIX',
-    companyAddress: 'F-N 507, Crystal Tower, IBD Kings Park, Bawadia Kalan, Bhopal, MP | 462039',
+    companyName: getCompanyShortName(companyProfile),
+    companyAddress: getCompanyFullAddress(companyProfile),
 
     userId: '',
     employeeId: '',
@@ -396,13 +402,27 @@ const SalarySlipForm = ({
 }: SalarySlipFormProps) => {
   const loggedInUser = useSelector((state: any) => state.auth?.user || state.user?.currentUser);
   const { user } = useAuth();
+  const { profile: companyProfile, companyShortName, companyAddress } = useCompanyDefaults();
   const [formData, setFormData] = useState<SalarySlipData>(() => {
-    const initial = getInitialForm();
+    const initial = getInitialForm(companyProfile);
     if (loggedInUser) {
       initial.userId = loggedInUser.id || loggedInUser._id || loggedInUser.userId || '';
     }
     return initial;
   });
+  const [syncedCompanyProfile, setSyncedCompanyProfile] = useState(companyProfile);
+  const [touchedCompanyFields, setTouchedCompanyFields] = useState(false);
+
+  if (companyProfile !== syncedCompanyProfile) {
+    setSyncedCompanyProfile(companyProfile);
+    if (!isEditing && !initialValues && !touchedCompanyFields && companyProfile) {
+      setFormData((prev) => ({
+        ...prev,
+        companyName: getCompanyShortName(companyProfile),
+        companyAddress: getCompanyFullAddress(companyProfile),
+      }));
+    }
+  }
 
   const [slipSequence, setSlipSequence] = useState<number>(1);
   const [slipSeqInput, setSlipSeqInput] = useState<string>('001');
@@ -672,12 +692,12 @@ const SalarySlipForm = ({
       monthYear: defaultMonthYear,
       payPeriod: String(computedPayPeriod || ''),
       paySlipNo: detectedInitialSlipNo || (isEditing && generatedSlipNo ? generatedSlipNo : ''),
-      companyName: String(initialValues.companyName || 'AETHERADIX'),
+      companyName: String(initialValues.companyName || companyShortName),
       companyAddress: String(
         initialValues.companyAddress ||
           raw.company_address ||
           raw.companyAddress ||
-          'F-N 507, Crystal Tower, IBD Kings Park, Bawadia Kalan, Bhopal, MP | 462039'
+          companyAddress
       ),
       paidDays: Number(raw.days_worked ?? raw.paid_days ?? initialValues.paidDays ?? 30),
       lopDays: Number(raw.leave_days ?? raw.lop_days ?? initialValues.lopDays ?? 0),
@@ -718,7 +738,7 @@ const SalarySlipForm = ({
         (d: any) => isIncomeTaxTdsName(d.name || '') && Number(d.amount || 0) > 0
       );
     setDeductIncomeTax(hasTds);
-  }, [initialValues]);
+  }, [initialValues, isEditing, companyShortName, companyAddress]);
 
   const months: string[] = [
     'JANUARY',
@@ -740,6 +760,9 @@ const SalarySlipForm = ({
   const years = Array.from({ length: 11 }, (_, i) => currentYear - 5 + i);
 
   const updateField = (field: keyof SalarySlipData, value: any) => {
+    if (field === 'companyName' || field === 'companyAddress') {
+      setTouchedCompanyFields(true);
+    }
     setFormData((prev) => ({ ...prev, [field]: value }));
     if (errors[field as string]) {
       setErrors((prev) => {
@@ -2250,14 +2273,10 @@ const SalarySlipForm = ({
         monthYear: formData.monthYear,
         pay_period: formData.payPeriod || null,
         payPeriod: formData.payPeriod || null,
-        company_name: formData.companyName || 'AETHERADIX',
-        companyName: formData.companyName || 'AETHERADIX',
-        company_address:
-          formData.companyAddress ||
-          'F-N 507, Crystal Tower, IBD Kings Park, Bawadia Kalan, Bhopal, MP | 462039',
-        companyAddress:
-          formData.companyAddress ||
-          'F-N 507, Crystal Tower, IBD Kings Park, Bawadia Kalan, Bhopal, MP | 462039',
+        company_name: formData.companyName || companyShortName,
+        companyName: formData.companyName || companyShortName,
+        company_address: formData.companyAddress || companyAddress,
+        companyAddress: formData.companyAddress || companyAddress,
         pay_period_month: payPeriodMonth,
         payPeriodMonth: payPeriodMonth,
         pay_period_year: payPeriodYear,
@@ -2484,12 +2503,11 @@ const SalarySlipForm = ({
                     <div className="flex items-center gap-2">
                       <h2 className="text-sm font-bold text-gray-900">Company Details</h2>
                       <span className="text-[11px] font-semibold text-gray-600 bg-gray-200/70 px-2 py-0.5 rounded-md">
-                        {formData.companyName || 'AETHERADIX'}
+                        {formData.companyName || companyShortName}
                       </span>
                     </div>
                     <p className="text-xs text-gray-500 line-clamp-1 max-w-md">
-                      {formData.companyAddress ||
-                        'F-N 507, Crystal Tower, IBD Kings Park, Bawadia Kalan, Bhopal, MP | 462039'}
+                      {formData.companyAddress || companyAddress}
                     </p>
                   </div>
                 </div>

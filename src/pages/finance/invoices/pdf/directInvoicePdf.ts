@@ -1,5 +1,12 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import {
+  FALLBACK_COMPANY_NAME,
+  FALLBACK_COMPANY_SHORT_NAME,
+  FALLBACK_COMPANY_TAGLINE,
+  getCompanyDisplayName,
+} from '@/hooks/useCompanyDefaults';
+import type { CompanyProfileData } from '@/store/api/organizationApiSlice';
 import type { InvoiceForm } from '../types';
 
 interface AutoTableDocument extends jsPDF {
@@ -11,23 +18,31 @@ interface AutoTableDocument extends jsPDF {
  * High-performance vector PDF rendering using jsPDF & autoTable.
  * Serves as an instant, infallible fallback if DOM canvas snapshot fails.
  */
-export function generateDirectInvoicePdf(invoice: InvoiceForm): jsPDF {
+export function generateDirectInvoicePdf(
+  invoice: InvoiceForm,
+  companyProfile?: CompanyProfileData | null
+): jsPDF {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const pageW = doc.internal.pageSize.getWidth();
   const margin = 14;
+  const resolvedCompanyName =
+    invoice.companyName || getCompanyDisplayName(companyProfile, FALLBACK_COMPANY_NAME);
+  const bannerTitle =
+    companyProfile?.name?.trim() || invoice.companyName || FALLBACK_COMPANY_SHORT_NAME;
+  const bannerTagline = companyProfile?.tagline?.trim() || FALLBACK_COMPANY_TAGLINE;
 
   doc.setFillColor(17, 24, 39);
   doc.rect(0, 0, pageW, 36, 'F');
 
   doc.setTextColor(186, 230, 253);
-  doc.setFontSize(22);
+  doc.setFontSize(bannerTitle.length > 22 ? 15 : 22);
   doc.setFont('helvetica', 'bold');
-  doc.text('AETHERADIX', margin, 18);
+  doc.text(bannerTitle.toUpperCase(), margin, 18);
 
   doc.setFontSize(9);
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(209, 213, 219);
-  doc.text('Enterprise Cloud & ERP Solutions', margin, 26);
+  doc.text(bannerTagline, margin, 26);
 
   doc.setTextColor(255, 255, 255);
   doc.setFontSize(18);
@@ -50,7 +65,7 @@ export function generateDirectInvoicePdf(invoice: InvoiceForm): jsPDF {
   doc.text('ISSUER DETAILS:', margin, y);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9);
-  doc.text(invoice.companyName || 'Aetheradix Private Limited', margin, y + 6);
+  doc.text(resolvedCompanyName, margin, y + 6);
   if (invoice.companyContact) doc.text(`Contact: ${invoice.companyContact}`, margin, y + 11);
   if (invoice.companyAddress) doc.text(invoice.companyAddress, margin, y + 16);
   const compLoc = [invoice.companyCity, invoice.companyState, invoice.companyPincode]

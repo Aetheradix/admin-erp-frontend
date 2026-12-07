@@ -1,10 +1,12 @@
 import { useRef, useState } from 'react';
 import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
+import { useCompanyDefaults } from '@/hooks/useCompanyDefaults';
 import type { InvoiceForm } from '../types';
 import { generateDirectInvoicePdf } from '../pdf/directInvoicePdf';
 
 export function useInvoicePdf() {
+  const { profile: companyProfile } = useCompanyDefaults();
   const invoicePdfRef = useRef<HTMLDivElement>(null);
   const [pdfInvoice, setPdfInvoice] = useState<InvoiceForm | null>(null);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
@@ -91,7 +93,7 @@ export function useInvoicePdf() {
         'html2canvas snapshot failed, using direct jsPDF generator fallback:',
         html2canvasErr
       );
-      return generateDirectInvoicePdf(invoiceData).output('blob');
+      return generateDirectInvoicePdf(invoiceData, companyProfile).output('blob');
     } finally {
       setIsGeneratingPdf(false);
       setPdfInvoice(null);
@@ -107,7 +109,7 @@ export function useInvoicePdf() {
         'html2canvas snapshot failed, using direct jsPDF download fallback:',
         html2canvasErr
       );
-      generateDirectInvoicePdf(invoiceData).save(fileName);
+      generateDirectInvoicePdf(invoiceData, companyProfile).save(fileName);
     } finally {
       setIsGeneratingPdf(false);
       setPdfInvoice(null);

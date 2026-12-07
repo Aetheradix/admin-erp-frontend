@@ -1,5 +1,6 @@
 import { forwardRef } from 'react';
 import arxLogoFromAssets from '@/assets/ARX_Logo_White_v9SVG.svg';
+import { useCompanyDefaults } from '@/hooks/useCompanyDefaults';
 import {
   generateSlipNumber,
   formatEmployeeCode,
@@ -204,9 +205,25 @@ export const formatPayPeriodDisplay = (payPeriod?: string, monthYear?: string): 
   return `01 ${capMonth} – ${totalDays} ${capMonth} ${foundYear}`;
 };
 
+function getPayslipWatermark(companyName: string): string {
+  const trimmed = companyName.trim();
+  if (!trimmed || /aetheradix/i.test(trimmed)) return 'ARX';
+  const words = trimmed.split(/\s+/).filter(Boolean);
+  if (words.length >= 2) {
+    return words
+      .slice(0, 4)
+      .map((w) => w[0].toUpperCase())
+      .join('');
+  }
+  return trimmed.slice(0, 4).toUpperCase();
+}
+
 const SalarySlipTemplate = forwardRef<HTMLDivElement, SalarySlipTemplateProps>(({ data }, ref) => {
+  const { companyShortName, companyAddress, companyLogoUrl } = useCompanyDefaults();
+  const displayCompanyName = data.companyName || companyShortName;
+  const displayCompanyAddress = data.companyAddress || companyAddress;
   const currencySymbol = data.currencySymbol || '₹';
-  const watermarkText = data.watermarkText || 'ARX';
+  const watermarkText = data.watermarkText || getPayslipWatermark(displayCompanyName);
 
   // Inside SalarySlipTemplate.tsx
 
@@ -427,8 +444,8 @@ const SalarySlipTemplate = forwardRef<HTMLDivElement, SalarySlipTemplateProps>((
                   flexShrink: 0,
                 }}>
                 <img
-                  src={arxLogoFromAssets}
-                  alt={data.companyName || 'ARX'}
+                  src={companyLogoUrl || arxLogoFromAssets}
+                  alt={displayCompanyName}
                   className="arx-logo-img-asset"
                   style={{
                     width: '72px',
@@ -458,7 +475,7 @@ const SalarySlipTemplate = forwardRef<HTMLDivElement, SalarySlipTemplateProps>((
                     wordBreak: 'break-word',
                     paddingBottom: '2px',
                   }}>
-                  {data.companyName || 'A E T H E R A D I X'}
+                  {displayCompanyName || 'A E T H E R A D I X'}
                 </h3>
 
                 <p
@@ -473,8 +490,7 @@ const SalarySlipTemplate = forwardRef<HTMLDivElement, SalarySlipTemplateProps>((
                     overflowWrap: 'break-word',
                     paddingBottom: '2px',
                   }}>
-                  {data.companyAddress ||
-                    'F-N 507, Crystal Tower, IBD Kings Park, Bawadia Kalan, Bhopal, MP | 462039'}
+                  {displayCompanyAddress}
                 </p>
               </div>
             </div>

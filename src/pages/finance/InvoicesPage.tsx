@@ -25,6 +25,8 @@ import {
 } from '@/store/api/financeApiSlice';
 import { recordAuditLog as recordSystemAuditLog } from '@/services/auditService';
 import { useAuth } from '@/hooks/useAuth';
+import { buildInvoiceCompanyDefaults, useCompanyDefaults } from '@/hooks/useCompanyDefaults';
+import type { CompanyProfileData } from '@/store/api/organizationApiSlice';
 
 import InvoiceTemplate from './components/InvoiceTemplate';
 import { useInvoicePdf } from './hooks/useInvoicePdf';
@@ -78,7 +80,11 @@ export function sanitizeInvoiceNumber(raw: string, fallbackDate?: string): strin
  * Ensures any invoice has complete, valid InvoiceForm structure
  * so it can be previewed on-screen, edited, and printed without missing-file errors.
  */
-export const getInvoiceFormData = (inv: Invoice): InvoiceForm => {
+export const getInvoiceFormData = (
+  inv: Invoice,
+  companyProfile?: CompanyProfileData | null
+): InvoiceForm => {
+  const companyDefaults = buildInvoiceCompanyDefaults(companyProfile);
   let parsedData: any = {};
 
   if (typeof inv.data === 'string') {
@@ -190,23 +196,29 @@ export const getInvoiceFormData = (inv: Invoice): InvoiceForm => {
     status: (parsedData.status || inv.status || 'Pending') as 'Paid' | 'Pending' | 'Overdue',
 
     companyName: String(
-      parsedData.companyName || parsedData.company_name || 'Aetheradix Private Limited'
+      parsedData.companyName || parsedData.company_name || companyDefaults.companyName
     ),
     companyContact: String(
-      parsedData.companyContact || parsedData.company_contact || 'Pratyush Shrivastava'
+      parsedData.companyContact || parsedData.company_contact || companyDefaults.companyContact
     ),
     companyAddress: String(
-      parsedData.companyAddress ||
-      parsedData.company_address ||
-      'F-N 507, Crystal Tower, IBD Kings Park'
+      parsedData.companyAddress || parsedData.company_address || companyDefaults.companyAddress
     ),
     companyCity: String(
-      parsedData.companyCity || parsedData.company_city || 'Bawadia Kalan, Bhopal'
+      parsedData.companyCity || parsedData.company_city || companyDefaults.companyCity
     ),
-    companyState: String(parsedData.companyState || parsedData.company_state || 'Madhya Pradesh'),
-    companyCountry: String(parsedData.companyCountry || parsedData.company_country || 'India'),
-    companyPincode: String(parsedData.companyPincode || parsedData.company_pincode || '462039'),
-    companyGSTIN: String(parsedData.companyGSTIN || parsedData.company_gstin || '23ABDCA8625L1ZJ'),
+    companyState: String(
+      parsedData.companyState || parsedData.company_state || companyDefaults.companyState
+    ),
+    companyCountry: String(
+      parsedData.companyCountry || parsedData.company_country || companyDefaults.companyCountry
+    ),
+    companyPincode: String(
+      parsedData.companyPincode || parsedData.company_pincode || companyDefaults.companyPincode
+    ),
+    companyGSTIN: String(
+      parsedData.companyGSTIN || parsedData.company_gstin || companyDefaults.companyGSTIN
+    ),
 
     billToName,
     billToPhone,
@@ -227,7 +239,12 @@ export const getInvoiceFormData = (inv: Invoice): InvoiceForm => {
   };
 };
 
-const createEmptyForm = (existingInvoices: Invoice[], defaultDate?: string): InvoiceForm => {
+const createEmptyForm = (
+  existingInvoices: Invoice[],
+  defaultDate?: string,
+  companyProfile?: CompanyProfileData | null
+): InvoiceForm => {
+  const companyDefaults = buildInvoiceCompanyDefaults(companyProfile);
   const today = defaultDate ? new Date(defaultDate) : new Date();
   const todayStr = isNaN(today.getTime())
     ? new Date().toISOString().slice(0, 10)
@@ -241,16 +258,9 @@ const createEmptyForm = (existingInvoices: Invoice[], defaultDate?: string): Inv
     invoiceNumber: nextNum,
     invoiceDate: todayStr,
     dueDate: dueStr,
-    placeOfSupply: 'Madhya Pradesh',
+    placeOfSupply: companyDefaults.companyState || 'Madhya Pradesh',
 
-    companyName: 'Aetheradix Private Limited',
-    companyContact: 'Pratyush Shrivastava',
-    companyAddress: 'F-N 507, Crystal Tower, IBD Kings Park',
-    companyCity: 'Bawadia Kalan, Bhopal',
-    companyState: 'Madhya Pradesh',
-    companyCountry: 'India',
-    companyPincode: '462039',
-    companyGSTIN: '23ABDCA8625L1ZJ',
+    ...companyDefaults,
 
     billToName: '',
     billToPhone: '',
@@ -277,6 +287,7 @@ const createEmptyForm = (existingInvoices: Invoice[], defaultDate?: string): Inv
 export function InvoicesPage() {
   const { user } = useAuth();
   const currentUserName = user?.username || 'Admin';
+  const { profile: companyProfile } = useCompanyDefaults();
 
   const {
     data: backendInvoicesData,
@@ -341,7 +352,9 @@ export function InvoicesPage() {
 
   const [showForm, setShowForm] = useState(false);
   const [editingInvoice, setEditingInvoice] = useState<Invoice | null>(null);
-  const [form, setForm] = useState<InvoiceForm>(() => createEmptyForm(invoices));
+  const [form, setForm] = useState<InvoiceForm>(() =>
+    createEmptyForm(invoices, undefined, companyProfile)
+  );
   const [isSaving, setIsSaving] = useState(false);
 
   // Sync backend invoices if available
@@ -374,7 +387,7 @@ export function InvoicesPage() {
           data: typeof item.data === 'object' ? item.data : undefined,
         };
 
-        const fullFormData = getInvoiceFormData(partialInv);
+        const fullFormData = getInvoiceFormData(partialInv, companyProfile);
 
         return {
           id: invNum,
@@ -416,7 +429,7 @@ export function InvoicesPage() {
         return sortInvoicesChronologically([...mergedBackend, ...localOnly]);
       });
     }
-  }, [backendInvoicesData]);
+  }, [backendInvoicesData, companyProfile]);
 
   // View Modal state
   const [showViewModal, setShowViewModal] = useState(false);
@@ -626,7 +639,7 @@ export function InvoicesPage() {
 
   const handleCreateNew = async () => {
     setEditingInvoice(null);
-    const initialForm = createEmptyForm(invoices);
+    const initialForm = createEmptyForm(invoices, undefined, companyProfile);
     setForm(initialForm);
     setShowForm(true);
 
@@ -644,7 +657,7 @@ export function InvoicesPage() {
   };
 
   const handleEditInvoice = (invoice: Invoice) => {
-    const formData = getInvoiceFormData(invoice);
+    const formData = getInvoiceFormData(invoice, companyProfile);
     setForm(formData);
     setEditingInvoice(invoice);
     setShowForm(true);
@@ -992,7 +1005,7 @@ export function InvoicesPage() {
       refetchLogs();
 
       setEditingInvoice(null);
-      setForm(createEmptyForm(invoices));
+      setForm(createEmptyForm(invoices, undefined, companyProfile));
       setShowForm(false);
     } catch (error) {
       console.error('Invoice operation failed:', error);
@@ -1097,7 +1110,7 @@ export function InvoicesPage() {
       }
 
       // 2. Generate PDF directly from database values using high-fidelity vector / canvas generator
-      const formData = getInvoiceFormData(invoiceToDownload);
+      const formData = getInvoiceFormData(invoiceToDownload, companyProfile);
       const downloadFileName = `${(invoiceToDownload as any).invoice_number || (invoiceToDownload as any).invoiceNumber || invoiceToDownload.id}.pdf`;
       await downloadInvoicePDF(formData, downloadFileName);
 
@@ -1303,7 +1316,7 @@ export function InvoicesPage() {
         addItem={addItem}
         removeItem={removeItem}
         onSubmit={handleSubmit}
-        emptyForm={createEmptyForm(invoices)}
+        emptyForm={createEmptyForm(invoices, undefined, companyProfile)}
         setForm={setForm}
         isSubmitting={isSaving || isUploadingPdf}
       />
@@ -1360,7 +1373,7 @@ export function InvoicesPage() {
         <div className="flex flex-col gap-4 max-h-[80vh] overflow-y-auto p-4">
           {viewingInvoice && (
             <div className="flex justify-center bg-slate-100 p-4 rounded-xl border border-slate-200 shadow-inner">
-              <InvoiceTemplate invoice={getInvoiceFormData(viewingInvoice)} />
+              <InvoiceTemplate invoice={getInvoiceFormData(viewingInvoice, companyProfile)} />
             </div>
           )}
         </div>

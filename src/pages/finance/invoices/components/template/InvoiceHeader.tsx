@@ -1,4 +1,5 @@
 import arxLogoFromAssets from '@/assets/ARX_Logo_White_v9SVG.svg';
+import { useCompanyDefaults } from '@/hooks/useCompanyDefaults';
 import type { InvoiceForm } from '../../types';
 
 interface InvoiceHeaderProps {
@@ -6,6 +7,9 @@ interface InvoiceHeaderProps {
 }
 
 export function InvoiceHeader({ invoice }: InvoiceHeaderProps) {
+  const { companyShortName, companyLogoUrl } = useCompanyDefaults();
+  const displayName = invoice.companyName || companyShortName;
+
   return (
     <div
       style={{
@@ -30,8 +34,8 @@ export function InvoiceHeader({ invoice }: InvoiceHeaderProps) {
             flexShrink: 0,
           }}>
           <img
-            src={arxLogoFromAssets}
-            alt={invoice.companyName || 'AETHERADIX'}
+            src={companyLogoUrl || arxLogoFromAssets}
+            alt={displayName}
             style={{
               maxWidth: '100%',
               maxHeight: '100%',
@@ -51,7 +55,7 @@ export function InvoiceHeader({ invoice }: InvoiceHeaderProps) {
               color: '#111827',
               letterSpacing: '-0.5px',
             }}>
-            {invoice.companyName || 'AETHERADIX'}
+            {displayName}
           </h2>
           {invoice.companyContact && (
             <p style={{ margin: '3px 0 0 0', fontSize: '11px', color: '#6B7280', fontWeight: 500 }}>

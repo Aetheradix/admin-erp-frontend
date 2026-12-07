@@ -1,3 +1,13 @@
+import {
+  FALLBACK_COMPANY_CITY,
+  FALLBACK_COMPANY_CONTACT,
+  FALLBACK_COMPANY_COUNTRY,
+  FALLBACK_COMPANY_GSTIN,
+  FALLBACK_COMPANY_NAME,
+  FALLBACK_COMPANY_PINCODE,
+  FALLBACK_COMPANY_STATE,
+  FALLBACK_COMPANY_STREET,
+} from '@/hooks/useCompanyDefaults';
 import type { InvoiceForm, InvoiceStatus } from './types';
 
 export const INVOICE_STORAGE_KEY = 'aether_erp_invoices_data';
@@ -21,14 +31,14 @@ export const DEFAULT_COMPANY_PROFILE: Pick<
   | 'companyPincode'
   | 'companyGSTIN'
 > = {
-  companyName: 'Aetheradix Private Limited',
-  companyContact: 'Pratyush Shrivastava',
-  companyAddress: 'F-N 507, Crystal Tower, IBD Kings Park',
-  companyCity: 'Bawadia Kalan, Bhopal',
-  companyState: 'Madhya Pradesh',
-  companyCountry: 'India',
-  companyPincode: '462039',
-  companyGSTIN: '23ABDCA8625L1ZJ',
+  companyName: FALLBACK_COMPANY_NAME,
+  companyContact: FALLBACK_COMPANY_CONTACT,
+  companyAddress: FALLBACK_COMPANY_STREET,
+  companyCity: FALLBACK_COMPANY_CITY,
+  companyState: FALLBACK_COMPANY_STATE,
+  companyCountry: FALLBACK_COMPANY_COUNTRY,
+  companyPincode: FALLBACK_COMPANY_PINCODE,
+  companyGSTIN: FALLBACK_COMPANY_GSTIN,
 };
 
 export const DEFAULT_BILL_TO_PROFILE: Pick<
