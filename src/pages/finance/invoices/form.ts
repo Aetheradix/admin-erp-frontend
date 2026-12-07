@@ -405,9 +405,10 @@ export function sortInvoicesChronologically<T extends SortableInvoice>(list: T[]
 
 export function mergeBackendInvoices(
   previous: Invoice[],
-  backendRecords: BackendInvoiceRecord[]
+  backendRecords: BackendInvoiceRecord[],
+  companyProfile?: CompanyProfileData | null
 ): Invoice[] {
-  const formatted = backendRecords.map(normalizeBackendInvoice);
+  const formatted = backendRecords.map((item) => normalizeBackendInvoice(item, companyProfile));
   const previousById = new Map(previous.map((inv) => [inv.id.toLowerCase().trim(), inv]));
   const backendIds = new Set(formatted.map((inv) => inv.id.toLowerCase().trim()));
 
