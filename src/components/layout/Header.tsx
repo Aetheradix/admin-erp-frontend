@@ -1,10 +1,9 @@
-import { Menu, Settings, Sparkles } from 'lucide-react';
+import { Avatar, Button, Space, Tooltip } from 'antd';
+import { Menu, Search, Settings, Sparkles } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { useNavigate } from 'react-router-dom';
 import { SearchBar } from '@/components/ui/composed/SearchBar';
 import { useGlobalSearch } from '@/hooks/useGlobalSearch';
-import { Avatar } from '@/components/ui/primitives/Avatar';
-import { Button } from '@/components/ui/primitives/Button';
 import { EventNotificationDropdown } from './EventNotificationDropdown';
 
 interface HeaderProps {
@@ -18,19 +17,18 @@ export default function Header({ onMenuClick, onCopilotClick }: HeaderProps) {
   const search = useGlobalSearch();
 
   return (
-    <header className="app-header h-16 sm:h-20 lg:h-24 w-full flex items-center justify-between px-3 sm:px-6 lg:px-10 z-20 bg-background/80 backdrop-blur-md border-b border-border-subtle">
-      <div className="flex items-center gap-4 w-full max-w-2xl">
-        {/* Mobile & Desktop Menu Toggle */}
-        <Button
-          onClick={onMenuClick}
-          aria-label="Toggle navigation menu"
-          variant="secondary"
-          className="p-2.5! rounded-pill! bg-surface-subtle! hover:bg-surface-elevated! transition-colors">
-          <Menu size={20} className="text-muted" />
-        </Button>
-
-        {/* Inline Search Bar with Dropdown */}
-        <div className="hidden md:block flex-1">
+    <header className="app-header relative h-16 w-full flex items-center justify-between px-3 sm:px-5 lg:px-6 z-20 bg-background border-b border-border-subtle">
+      <div className="flex items-center gap-3 w-full max-w-2xl min-w-0">
+        <Tooltip title="Toggle navigation">
+          <Button
+            type="text"
+            icon={<Menu size={18} />}
+            onClick={onMenuClick}
+            aria-label="Toggle navigation menu"
+            className="!h-9 !w-9 !min-w-9 !text-muted"
+          />
+        </Tooltip>
+        <div className="hidden md:block flex-1 min-w-0">
           <SearchBar
             isOpen={search.isOpen}
             open={search.open}
@@ -45,58 +43,75 @@ export default function Header({ onMenuClick, onCopilotClick }: HeaderProps) {
             selectItem={search.selectItem}
           />
         </div>
+        <Tooltip title="Search (Ctrl K)">
+          <Button
+            type="text"
+            icon={<Search size={17} />}
+            onClick={search.open}
+            aria-label="Search"
+            className="md:!hidden !h-9 !w-9 !min-w-9 !text-muted"
+          />
+        </Tooltip>
       </div>
 
-      {/* Right Actions */}
-      <div className="flex items-center gap-3 sm:gap-4 ml-auto">
-        {/* Gemini AI Copilot Button */}
-        <Button
-          variant="ghost"
-          onClick={onCopilotClick}
-          aria-label="Gemini AI Copilot"
-          title="Aether Copilot (Gemini AI)"
-          className="w-10! h-10! sm:w-13! sm:h-13! rounded-pill! bg-primary/10! border-primary/20! hover:bg-primary/20! text-primary transition-all duration-150 relative group">
-          <Sparkles
-            size={20}
-            className="animate-pulse group-hover:scale-110 transition-transform"
+      <Space size={6} className="ml-3 shrink-0">
+        <Tooltip title="Aether Copilot">
+          <Button
+            type="text"
+            icon={<Sparkles size={17} />}
+            onClick={onCopilotClick}
+            aria-label="Open Aether Copilot"
+            className="!h-9 !w-9 !min-w-9 !text-primary"
           />
-        </Button>
-
-        <Button
-          variant="ghost"
-          onClick={() => navigate('/settings')}
-          aria-label="Settings"
-          className="hidden sm:flex w-13! h-13! rounded-pill! bg-surface-subtle! border-border-subtle! hover:bg-surface-elevated! transition-all duration-150">
-          <Settings size={18} className="text-muted transition-transform hover:rotate-45" />
-        </Button>
-
-        {/* Notifications Dropdown */}
+        </Tooltip>
+        <Tooltip title="Settings">
+          <Button
+            type="text"
+            icon={<Settings size={17} />}
+            onClick={() => navigate('/settings')}
+            aria-label="Settings"
+            className="hidden sm:inline-flex !h-9 !w-9 !min-w-9 !text-muted"
+          />
+        </Tooltip>
         <EventNotificationDropdown />
-
-        <div className="h-10 w-px bg-border-subtle mx-1 hidden sm:block"></div>
-
-        {/* User Profile */}
-        <div
-          onClick={() => navigate('/profile')}
-          role="button"
-          tabIndex={0}
-          onKeyDown={(e) => e.key === 'Enter' && navigate('/profile')}
-          aria-label="View user profile"
-          className="flex items-center gap-3 pl-2 pr-1.5 py-1.5 rounded-pill border border-border-subtle bg-surface-subtle cursor-pointer hover:bg-surface-elevated hover:border-border-strong transition-all duration-300 shadow-sm">
-          <span className="hidden sm:block text-xs font-bold text-foreground ml-2">
-            {user?.username || 'Admin User'}
-          </span>
-          <Avatar
-            image={
-              user?.image_url ||
-              `https://api.dicebear.com/7.x/notionists/svg?seed=${user?.username || 'Felix'}`
-            }
-            width={32}
-            height={32}
-            className="w-8 h-8 rounded-pill border-2 border-white shadow-soft"
+        <div className="h-6 w-px bg-border-subtle mx-1" aria-hidden="true" />
+        <Tooltip title={`${user?.username || 'My'} profile`}>
+          <Button
+            type="text"
+            onClick={() => navigate('/profile')}
+            aria-label="View user profile"
+            className="!h-9 !px-1.5">
+            <span className="hidden sm:inline text-xs font-medium text-foreground max-w-32 truncate">
+              {user?.username || 'My profile'}
+            </span>
+            <Avatar
+              size={28}
+              src={
+                user?.image_url ||
+                `https://api.dicebear.com/7.x/notionists/svg?seed=${user?.username || 'Felix'}`
+              }
+            />
+          </Button>
+        </Tooltip>
+      </Space>
+      {search.isOpen && (
+        <div className="absolute left-0 top-full z-30 w-full border-b border-border-subtle bg-background p-3 shadow-md md:hidden">
+          <SearchBar
+            isOpen={search.isOpen}
+            open={search.open}
+            close={search.close}
+            query={search.query}
+            setQuery={search.setQuery}
+            groupedResults={search.groupedResults}
+            flatResults={search.flatResults}
+            activeIndex={search.activeIndex}
+            setActiveIndex={search.setActiveIndex}
+            onKeyDown={search.onKeyDown}
+            selectItem={search.selectItem}
+            className="max-w-none"
           />
         </div>
-      </div>
+      )}
     </header>
   );
 }

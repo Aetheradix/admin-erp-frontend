@@ -31,9 +31,9 @@ const variantClasses = {
 };
 
 const sizeClasses = {
-  small: '!h-8 !px-3 !text-sm',
-  medium: '!h-10 !px-4',
-  large: '!h-12 !px-6 !text-lg',
+  small: '!h-7 !px-2.5 !text-xs',
+  medium: '!h-9 !px-3.5 !text-sm',
+  large: '!h-10 !px-4 !text-sm',
 };
 
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
@@ -63,7 +63,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         danger={variant === 'danger' || dangerProp}
         icon={resolvedIcon}
         className={cn(
-          'transition-all duration-200 font-medium shadow-sm flex items-center justify-center gap-2',
+          'transition-colors duration-150 font-medium flex items-center justify-center gap-2',
           !className?.includes('rounded-') && '!rounded-md',
           variantClasses[variant],
           sizeClasses[size],

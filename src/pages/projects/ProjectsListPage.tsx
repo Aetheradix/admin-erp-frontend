@@ -106,22 +106,23 @@ interface StatCardProps {
 
 function StatCard({ label, value, icon, color, accent, onClick, active }: StatCardProps) {
   return (
-    <div
+    <button
+      type="button"
+      aria-pressed={active}
       onClick={onClick}
-      className={`
-        relative flex flex-col gap-2 p-4 rounded-xl border cursor-pointer
-        transition-all duration-150 select-none
-        ${active ? `border-[${accent}] bg-[${accent}]/5 shadow-sm` : 'border-border-subtle bg-card hover:border-primary/30 hover:shadow-sm'}
-      `}
-      style={active ? { borderColor: accent, backgroundColor: `${accent}10` } : undefined}>
-      <div className="flex items-center justify-between">
-        <span className="text-xs font-medium text-muted">{label}</span>
-        <span style={{ color }}>{icon}</span>
-      </div>
-      <span className="text-2xl font-black" style={{ color: active ? color : undefined }}>
-        {value}
+      className={`erp-project-status-filter flex min-w-28 items-center gap-2 rounded-md border px-3 py-2 text-left transition-colors ${
+        active ? 'font-semibold' : 'text-muted hover:bg-surface-subtle'
+      }`}
+      style={{
+        borderColor: active ? accent : 'var(--border-subtle)',
+        background: active ? `color-mix(in srgb, ${accent} 8%, var(--surface-elevated))` : 'var(--surface-elevated)',
+      }}>
+      <span className="shrink-0" style={{ color }}>{icon}</span>
+      <span className="min-w-0">
+        <span className="block text-[11px] leading-4">{label}</span>
+        <span className="block text-sm font-semibold tabular-nums text-foreground">{value}</span>
       </span>
-    </div>
+    </button>
   );
 }
 
@@ -445,21 +446,20 @@ export function ProjectsListPage() {
       </div>
 
       {/* ── Stats Cards ─────────────────────────────────────────────────── */}
-      <Row gutter={[12, 12]}>
+      <div role="group" aria-label="Filter projects by status" className="flex gap-2 overflow-x-auto pb-1">
         {statCards.map((card) => (
-          <Col xs={12} sm={8} lg={4} key={card.key}>
-            <StatCard
-              label={card.label}
-              value={card.value}
-              icon={card.icon}
-              color={card.color}
-              accent={card.accent}
-              active={statusFilter === card.key}
-              onClick={() => setStatusFilter((prev) => (prev === card.key ? 'all' : card.key))}
-            />
-          </Col>
+          <StatCard
+            key={card.key}
+            label={card.label}
+            value={card.value}
+            icon={card.icon}
+            color={card.color}
+            accent={card.accent}
+            active={statusFilter === card.key}
+            onClick={() => setStatusFilter((prev) => (prev === card.key ? 'all' : card.key))}
+          />
         ))}
-      </Row>
+      </div>
 
       {/* ── Filters & View Toggle ───────────────────────────────────────── */}
       <div className="flex flex-col sm:flex-row items-center justify-between gap-3">

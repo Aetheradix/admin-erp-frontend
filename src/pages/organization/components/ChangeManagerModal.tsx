@@ -204,7 +204,7 @@ export const ChangeManagerModal: React.FC<ChangeManagerModalProps> = ({
             type="primary"
             htmlType="submit"
             loading={isLoading}
-            style={{ backgroundColor: '#E8583A' }}
+            style={{ backgroundColor: 'var(--primary)' }}
             disabled={hasCycleWarning}>
             Confirm Manager Change
           </Button>

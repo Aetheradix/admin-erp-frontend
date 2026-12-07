@@ -1,15 +1,16 @@
 import type { KeyboardEvent, ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
+import { Statistic, Typography } from 'antd';
 import { TrendingDown, TrendingUp } from 'lucide-react';
 import { cn } from '@/utils/cn';
 import { StatCard, type StatTone, type StatTrend } from './StatCard';
 
 const TONE_COLOR: Record<StatTone, string> = {
-  primary: 'text-primary',
-  success: 'text-success',
-  warning: 'text-warning',
-  error: 'text-error',
-  info: 'text-info',
+  primary: 'var(--primary)',
+  success: 'var(--success)',
+  warning: 'var(--warning)',
+  error: 'var(--error)',
+  info: 'var(--info)',
 };
 
 export interface StatCardItem {
@@ -31,24 +32,12 @@ export interface StatCardGridProps {
   className?: string;
 }
 
-const DEFAULT_GRID = 'grid grid-cols-2 lg:grid-cols-4 gap-6';
-
 export function StatCardGrid({ items, variant = 'inline', className }: StatCardGridProps) {
   return (
-    <div className={cn(DEFAULT_GRID, className)}>
+    <div className={cn('erp-stat-grid grid grid-cols-2 xl:grid-cols-4', className)}>
       {items.map((item) =>
         variant === 'stacked' ? (
-          <StatCard
-            key={item.label}
-            label={item.label}
-            value={item.value}
-            icon={item.icon}
-            tone={item.tone}
-            className={item.className}
-            subtext={item.subtext}
-            badge={item.badge}
-            trend={item.trend}
-          />
+          <StatCard key={item.label} {...item} />
         ) : (
           <InlineStatCard key={item.label} item={item} />
         )
@@ -58,55 +47,54 @@ export function StatCardGrid({ items, variant = 'inline', className }: StatCardG
 }
 
 function InlineStatCard({ item }: { item: StatCardItem }) {
-  const isInteractive = Boolean(item.onClick);
   const Icon = item.icon;
+  const isInteractive = Boolean(item.onClick);
+  const toneColor = item.colorClassName ? undefined : TONE_COLOR[item.tone ?? 'primary'];
 
   return (
     <div
-      {...(isInteractive
-        ? {
-            role: 'button',
-            tabIndex: 0,
-            onClick: item.onClick,
-            onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => {
-              if (event.key === 'Enter' || event.key === ' ') {
-                event.preventDefault();
-                item.onClick?.();
-              }
-            },
-          }
-        : {})}
+      role={isInteractive ? 'button' : undefined}
+      tabIndex={isInteractive ? 0 : undefined}
+      onClick={item.onClick}
+      onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
+        if (isInteractive && (event.key === 'Enter' || event.key === ' ')) {
+          event.preventDefault();
+          item.onClick?.();
+        }
+      }}
       className={cn(
-        'bg-white p-6 rounded-[32px] border border-border-subtle shadow-soft transition-all duration-300 hover:shadow-lg flex items-center gap-6 group',
-        isInteractive &&
-          'cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40',
+        'erp-stat-cell min-w-0 px-3 py-2.5',
+        isInteractive && 'cursor-pointer transition-colors hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary',
         item.className
       )}>
-      <div
-        className={cn(
-          'w-14 h-14 rounded-2xl bg-surface-subtle flex items-center justify-center group-hover:scale-110 transition-transform duration-500',
-          item.colorClassName ?? TONE_COLOR[item.tone ?? 'primary']
-        )}>
-        <Icon size={28} />
-      </div>
-      <div className="flex flex-col">
-        <span className="text-2xl font-black text-foreground">{item.value}</span>
-        <span className="text-xs font-bold text-muted uppercase tracking-wider">{item.label}</span>
-        {item.subtext && (
-          <span className="text-[11px] text-muted font-medium mt-1">{item.subtext}</span>
-        )}
-        {item.trend && (
-          <span
-            className={cn(
-              'flex items-center gap-1 text-[11px] font-bold mt-1',
-              item.trend.direction === 'up' ? 'text-success' : 'text-error'
-            )}>
-            {item.trend.direction === 'up' ? <TrendingUp size={12} /> : <TrendingDown size={12} />}
-            {item.trend.label}
-          </span>
-        )}
+      <div className="mb-1 flex items-center justify-between gap-2">
+        <Typography.Text className="flex min-w-0 items-center gap-1.5 truncate text-[11px] font-medium text-muted">
+          <Icon
+            size={13}
+            className={item.colorClassName}
+            style={toneColor ? { color: toneColor } : undefined}
+            aria-hidden="true"
+          />
+          <span className="truncate">{item.label}</span>
+        </Typography.Text>
         {item.badge}
       </div>
+      <Statistic
+        value={0}
+        formatter={() => <span>{item.value}</span>}
+        valueStyle={{ fontSize: 21, lineHeight: 1.25, fontWeight: 650, color: 'var(--foreground)' }}
+      />
+      {(item.subtext || item.trend) && (
+        <div className="mt-1 flex flex-wrap items-center gap-x-1 text-[11px] text-muted">
+          {item.subtext}
+          {item.trend && (
+            <span className={cn('inline-flex items-center gap-1', item.trend.direction === 'up' ? 'text-success' : 'text-error')}>
+              {item.trend.direction === 'up' ? <TrendingUp size={12} /> : <TrendingDown size={12} />}
+              {item.trend.label}
+            </span>
+          )}
+        </div>
+      )}
     </div>
   );
 }

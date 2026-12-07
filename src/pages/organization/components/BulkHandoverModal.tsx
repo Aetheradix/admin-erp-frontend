@@ -156,7 +156,7 @@ export const BulkHandoverModal: React.FC<BulkHandoverModalProps> = ({
               <Badge
                 count={affectedReports.length}
                 overflowCount={99}
-                style={{ backgroundColor: '#E8583A' }}
+                style={{ backgroundColor: 'var(--primary)' }}
               />
             </div>
 
@@ -205,7 +205,7 @@ export const BulkHandoverModal: React.FC<BulkHandoverModalProps> = ({
             htmlType="submit"
             loading={isLoading}
             disabled={affectedReports.length === 0 || !toManagerId}
-            style={{ backgroundColor: '#E8583A' }}>
+              style={{ backgroundColor: 'var(--primary)' }}>
             Execute Bulk Handover
           </Button>
         </div>

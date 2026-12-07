@@ -1,7 +1,9 @@
 import React from 'react';
-import { Button } from '../primitives/Button';
-import { cn } from '@/utils/cn';
+import { Breadcrumb, Button, Space, Typography } from 'antd';
+import { ArrowLeft } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { resolvePrimeIcon } from '@/utils/primeIcon';
+import { cn } from '@/utils/cn';
 
 interface PageHeaderProps {
   title: string;
@@ -25,51 +27,57 @@ export const PageHeader = ({
   description,
   actions,
   primaryAction,
+  breadcrumbs,
   back,
   className,
 }: PageHeaderProps) => {
   const navigate = useNavigate();
 
   return (
-    <div className={cn('flex flex-col gap-4 mb-8', className)}>
-      <div className="flex items-center justify-between gap-4">
-        <div className="flex items-center gap-4">
+    <section className={cn('erp-page-header mb-5', className)}>
+      {breadcrumbs && breadcrumbs.length > 0 && (
+        <Breadcrumb
+          className="mb-2 text-xs"
+          items={breadcrumbs.map((item) => ({ title: item.label, href: item.url }))}
+        />
+      )}
+      <div className="flex items-start justify-between gap-4 max-sm:flex-col">
+        <div className="flex items-start gap-2 min-w-0">
           {back && (
             <Button
-              icon="pi pi-arrow-left"
-              variant="ghost"
-              size="small"
+              type="text"
+              icon={<ArrowLeft size={17} />}
               onClick={() => navigate(-1)}
-              className="rounded-full h-10 w-10 p-0"
+              aria-label="Go back"
+              className="!mt-0.5 !h-8 !w-8 !min-w-8 !text-muted"
             />
           )}
-          <div>
-            <h1 className="text-3xl font-black text-foreground tracking-tight leading-none">
+          <div className="min-w-0">
+            <Typography.Title level={3} className="!m-0 !text-[22px] !font-semibold !leading-7">
               {title}
-            </h1>
-            {(subtitle || description) && (
-              <p className="text-muted text-sm mt-2 max-w-2xl font-medium">
+            </Typography.Title>
+            {(description || subtitle) && (
+              <Typography.Paragraph className="!mb-0 !mt-1 !max-w-3xl !text-[13px] !leading-5 !text-muted">
                 {description || subtitle}
-              </p>
+              </Typography.Paragraph>
             )}
           </div>
         </div>
-
-        <div className="flex items-center gap-3">
-          {actions}
-          {primaryAction && (
-            <Button
-              label={primaryAction.label}
-              icon={primaryAction.icon}
-              onClick={primaryAction.onClick}
-              className={cn(
-                'px-6 py-3 rounded-xl shadow-lg shadow-primary/10',
-                primaryAction.className
-              )}
-            />
-          )}
-        </div>
+        {(actions || primaryAction) && (
+          <Space wrap size={8} className="shrink-0 max-sm:w-full max-sm:flex-wrap">
+            {actions}
+            {primaryAction && (
+              <Button
+                type="primary"
+                icon={primaryAction.icon ? resolvePrimeIcon(primaryAction.icon) : undefined}
+                onClick={() => void primaryAction.onClick()}
+                className={primaryAction.className}>
+                {primaryAction.label}
+              </Button>
+            )}
+          </Space>
+        )}
       </div>
-    </div>
+    </section>
   );
 };

@@ -2,37 +2,37 @@
 
 :root {
   /* Base Background & Text Colors */
-  --background: #f5f4f2;
-  --foreground: #1a1a1a;
-  --primary-foreground: #0d0d0d;
-  --muted: #6b635e;
-  --muted-foreground: #6b635e;
+  --background: #f5f7f5;
+  --foreground: #17231d;
+  --primary-foreground: #ffffff;
+  --muted: #65736a;
+  --muted-foreground: #65736a;
 
   /* Surface & Card Colors */
   --surface-elevated: #ffffff;
-  --surface-subtle: #faf9f8;
-  --border-subtle: rgba(0, 0, 0, 0.06);
-  --border-strong: rgba(0, 0, 0, 0.1);
+  --surface-subtle: #f1f5f2;
+  --border-subtle: #e3e9e4;
+  --border-strong: #cbd6ce;
 
   /* Brand Colors – defaults (overridden by accent) */
-  --primary: #e8583a;
-  --primary-hover: #d04a2e;
-  --primary-soft: rgba(232, 88, 58, 0.08);
-  --primary-glow: rgba(232, 88, 58, 0.25);
+  --primary: #176b53;
+  --primary-hover: #145d49;
+  --primary-soft: rgba(23, 107, 83, 0.08);
+  --primary-glow: rgba(23, 107, 83, 0.18);
 
-  --accent: #e8583a;
-  --accent-strong: #c0401e;
-  --accent-light: rgba(232, 88, 58, 0.1);
+  --accent: #176b53;
+  --accent-strong: #145d49;
+  --accent-light: rgba(23, 107, 83, 0.1);
 
   /* Semantic Colors */
-  --success: #059669;
-  --warning: #d97706;
-  --error: #e11d48;
-  --info: #3b82f6;
+  --success: #18845b;
+  --warning: #b86b16;
+  --error: #c44646;
+  --info: #3276a8;
 
   /* Shape Tokens */
-  --radius-shell: 0.75rem;
-  --radius-card: 0.5rem;
+  --radius-shell: 0.625rem;
+  --radius-card: 0.4375rem;
   --radius-pill: 9999px;
 
   /* Shadow Tokens */
@@ -42,8 +42,7 @@
   --shadow-lg: 0 12px 24px -6px rgba(0, 0, 0, 0.08), 0 0 1px rgba(0, 0, 0, 0.1);
 
   /* Typography */
-  --font-body:
-    'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-body: Inter, 'Segoe UI', Arial, sans-serif;
 
   /* Density */
   --density-padding: 1.5rem;
@@ -137,22 +136,304 @@ body {
   }
 }
 
+/* Aetheradix workspace system: compact, calm and data-first across every module. */
+body {
+  color: var(--foreground);
+  font-family: var(--font-body);
+  font-size: 13px;
+  text-rendering: optimizeLegibility;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--primary) !important;
+  outline-offset: 2px;
+}
+
+.app-shell {
+  background: var(--background);
+}
+
+.app-header {
+  flex: 0 0 64px;
+  min-height: 64px;
+  backdrop-filter: none;
+}
+
+.app-main {
+  scrollbar-gutter: stable;
+}
+
+.app-page-content {
+  width: 100%;
+}
+
+.app-sidebar {
+  background: #14231d !important;
+  border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+
+.app-sidebar > nav {
+  padding: 12px 10px;
+  gap: 2px;
+}
+
+.app-sidebar > nav > div {
+  margin-bottom: 14px;
+}
+
+.app-sidebar > nav button,
+.app-sidebar > nav a {
+  min-height: 36px;
+  padding-top: 7px !important;
+  padding-bottom: 7px !important;
+  border-radius: 6px !important;
+}
+
+.app-sidebar > nav button:hover,
+.app-sidebar > nav a:hover {
+  background: rgba(255, 255, 255, 0.065);
+}
+
+.app-sidebar > nav button[aria-current='page'],
+.app-sidebar > nav a[aria-current='page'] {
+  background: rgba(138, 199, 169, 0.13);
+}
+
+.app-sidebar > nav > div > div:first-child {
+  margin-bottom: 6px;
+}
+
+.app-sidebar > nav > div > div:first-child span {
+  color: #9db1a5;
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.12em;
+}
+
+.app-sidebar > div:last-child {
+  padding: 10px 12px;
+}
+
+.erp-page-header {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.erp-page-header .ant-typography h3,
+.erp-page-header h3.ant-typography {
+  color: var(--foreground);
+  letter-spacing: -0.025em;
+}
+
+.app-main .ant-card {
+  border-color: var(--border-subtle);
+  box-shadow: none;
+}
+
+.app-main .ant-card .ant-card-head {
+  min-height: 44px;
+  padding-inline: 16px;
+  border-bottom-color: var(--border-subtle);
+}
+
+.app-main .ant-card .ant-card-body {
+  padding: 16px;
+}
+
+.app-main .ant-table-wrapper .ant-table {
+  font-size: 12px;
+}
+
+.app-main .ant-table-wrapper .ant-table-thead > tr > th {
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.015em;
+}
+
+.app-main .ant-table-wrapper .ant-table-tbody > tr > td {
+  transition: background-color 120ms ease;
+}
+
+.app-main .ant-table-wrapper .ant-table-tbody > tr:focus-visible > td {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+.app-main .ant-table-wrapper .ant-table-cell {
+  vertical-align: middle;
+}
+
+.ant-dropdown .ant-dropdown-menu,
+.ant-select-dropdown,
+.ant-picker-dropdown,
+.ant-tooltip .ant-tooltip-inner {
+  border-radius: 7px;
+}
+
+.ant-dropdown .ant-dropdown-menu-item {
+  min-height: 34px;
+  font-size: 12px;
+}
+
+.app-main .ant-tag {
+  font-size: 11px;
+  line-height: 18px;
+}
+
+.erp-project-status-filter {
+  min-height: 48px;
+  flex: 0 0 auto;
+}
+
+.app-main .ant-form-item {
+  margin-bottom: 16px;
+}
+
+.app-main .ant-form-item-label > label {
+  color: var(--foreground);
+  font-size: 12px;
+  font-weight: 550;
+}
+
+.app-main .ant-input,
+.app-main .ant-input-affix-wrapper,
+.app-main .ant-select-selector,
+.app-main .ant-picker {
+  box-shadow: none;
+}
+
+.app-main .ant-btn,
+.ant-modal .ant-btn,
+.ant-drawer .ant-btn {
+  min-height: 34px !important;
+  height: 36px !important;
+  border-radius: 6px !important;
+  box-shadow: none;
+  font-size: 13px;
+  font-weight: 550;
+}
+
+.app-main .ant-btn.ant-btn-icon-only,
+.ant-modal .ant-btn.ant-btn-icon-only,
+.ant-drawer .ant-btn.ant-btn-icon-only {
+  width: 36px !important;
+  min-width: 36px !important;
+  padding-inline: 0 !important;
+}
+
+.erp-stat-grid {
+  gap: 1px;
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: var(--border-subtle);
+}
+
+.erp-stat-cell {
+  background: var(--surface-elevated);
+}
+
+.erp-stat-cell .ant-statistic {
+  line-height: 1.25;
+}
+
+.erp-stat-cell .ant-statistic-content {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.erp-filter-bar .ant-segmented {
+  min-height: 36px;
+}
+
+.erp-empty-state .ant-empty {
+  margin-block: 0;
+}
+
+.erp-loading-state .ant-spin-text {
+  padding-top: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.app-main .ant-input:focus,
+.app-main .ant-input-affix-wrapper-focused,
+.app-main .ant-select-focused .ant-select-selector,
+.app-main .ant-picker-focused {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 16%, transparent);
+}
+
+.ant-modal .ant-modal-content,
+.ant-drawer .ant-drawer-content {
+  box-shadow: 0 16px 48px rgba(16, 32, 23, 0.16);
+}
+
+.app-main .ant-tabs-nav {
+  margin-bottom: 16px;
+}
+
+.app-main .ant-tabs-tab {
+  padding-block: 9px;
+}
+
+@media (max-width: 767px) {
+  .app-header {
+    padding-inline: 10px !important;
+  }
+
+  .app-page-content {
+    width: 100%;
+  }
+
+  .erp-page-header {
+    margin-bottom: 16px;
+    padding-bottom: 12px;
+  }
+
+  .erp-page-header .ant-space {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .app-main .ant-card .ant-card-body {
+    padding: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 /* ── Dark Mode ── */
 [data-theme='dark'] {
-  --background: #0f0f0f;
-  --foreground: #e5e5e5;
-  --primary-foreground: #f5f5f5;
-  --muted: #a3a3a3;
-  --muted-foreground: #a3a3a3;
+  --background: #111714;
+  --foreground: #e8eeea;
+  --primary-foreground: #ffffff;
+  --muted: #9baaa1;
+  --muted-foreground: #9baaa1;
 
-  --surface-elevated: #1e1e1e;
-  --surface-subtle: #171717;
-  --border-subtle: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.14);
+  --surface-elevated: #19211d;
+  --surface-subtle: #161e19;
+  --border-subtle: #2a3730;
+  --border-strong: #3a4a40;
 
-  --primary-soft: rgba(232, 88, 58, 0.12);
-  --primary-glow: rgba(232, 88, 58, 0.25);
-  --accent-light: rgba(232, 88, 58, 0.15);
+  --primary-soft: rgba(23, 107, 83, 0.2);
+  --primary-glow: rgba(23, 107, 83, 0.25);
+  --accent-light: rgba(23, 107, 83, 0.18);
 
   --shadow-soft: 0 4px 12px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.2);
   --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.3);

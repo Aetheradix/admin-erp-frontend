@@ -1,4 +1,5 @@
-import { SearchInput, TabbedLayout } from '@/shared';
+import { Input, Select, Space } from 'antd';
+import { Search } from 'lucide-react';
 import { useGetDepartmentsQuery } from '@/store/api/authApiSlice';
 
 interface StaffTableToolbarProps {
@@ -22,35 +23,36 @@ export function StaffTableToolbar({
   const departments: DepartmentRecord[] = Array.isArray(departmentsData?.data)
     ? departmentsData.data
     : [];
-  const DEPARTMENTS = [
-    'All',
+  const options = [
+    { label: 'All departments', value: 'All' },
     ...departments
       .map((department) => department.department_name)
-      .filter((name): name is string => Boolean(name)),
+      .filter((name): name is string => Boolean(name))
+      .map((name) => ({ label: name, value: name })),
   ];
 
   return (
-    <div className="flex flex-col gap-6 bg-white p-6 rounded-[40px] border border-border-subtle shadow-soft hover:shadow-lg transition-all duration-500">
-      <div className="flex flex-col lg:flex-row items-center justify-between gap-6">
-        {/* Search Input */}
-        <SearchInput
+    <div className="flex flex-wrap items-center gap-2 border-y border-border-subtle py-2">
+      <Space wrap size={8} className="min-w-0 flex-1">
+        <Input
           value={searchQuery}
-          onChange={onSearchChange}
-          placeholder="Search by name, role, or skills..."
-          className="lg:max-w-md"
-          iconClassName="absolute left-5 top-1/2 -translate-y-1/2 text-muted group-focus-within:text-primary transition-colors"
-          iconSize={20}
-          inputClassName="pl-14! h-14! rounded-2xl! text-sm! font-medium! border-border-subtle! group-hover:border-primary/30 transition-all duration-300"
+          onChange={(event) => onSearchChange(event.target.value)}
+          placeholder="Search people, roles, or skills"
+          prefix={<Search size={14} className="text-muted" />}
+          allowClear
+          aria-label="Search team directory"
+          className="w-full min-w-56 sm:max-w-80"
         />
-      </div>
-
-      {/* Department Tabs */}
-      <TabbedLayout
-        items={DEPARTMENTS}
-        activeItem={activeDepartment}
-        onItemChange={onDepartmentChange}
-        className="pb-2 no-scrollbar"
-      />
+        <Select
+          showSearch
+          optionFilterProp="label"
+          value={activeDepartment}
+          aria-label="Filter by department"
+          className="min-w-44"
+          options={options}
+          onChange={onDepartmentChange}
+        />
+      </Space>
     </div>
   );
 }

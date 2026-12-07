@@ -133,7 +133,7 @@ export const OffboardRollupModal: React.FC<OffboardRollupModalProps> = ({
                   )}
                 </strong>
               </div>
-              <Badge count={directReports.length} style={{ backgroundColor: '#E8583A' }} />
+              <Badge count={directReports.length} style={{ backgroundColor: 'var(--primary)' }} />
             </div>
 
             <div>

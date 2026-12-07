@@ -190,7 +190,7 @@ export const ReplaceManagerModal: React.FC<ReplaceManagerModalProps> = ({
             htmlType="submit"
             loading={isLoading}
             disabled={!newManagerId || !currentManagerId}
-            style={{ backgroundColor: '#E8583A' }}>
+            style={{ backgroundColor: 'var(--primary)' }}>
             Execute Manager Replacement
           </Button>
         </div>

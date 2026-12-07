@@ -6,7 +6,7 @@ import { toStaffFormMember } from '../utils/staffPayload';
 import type { StaffMember } from '@/types/models';
 
 export const useStaff = () => {
-  const { data: staff = [], isLoading, isError } = useGetUsersQuery();
+  const { data: staff = [], isLoading, isError, refetch } = useGetUsersQuery();
   const [showForm, setShowForm] = useState(false);
   const [editingMember, setEditingMember] = useState<StaffMember | null>(null);
   const { searchQuery, setSearchQuery, activeDepartment, setActiveDepartment } = useStaffFilters();
@@ -40,6 +40,7 @@ export const useStaff = () => {
     allStaffCount: staff.length,
     isLoading,
     isError,
+    refetch,
     showForm,
     editingMember,
     setShowForm,

@@ -6,8 +6,6 @@ import { useState, useEffect, useMemo } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { ConfirmDialog } from '@/components/ui/composed/ConfirmDialog';
 import { Toast } from '@/components/ui/composed/Toast';
-import { useAppSelector } from '@/store/hooks';
-import { selectAccentColor, selectDarkMode, selectDensity } from '@/store/slices/settingsSlice';
 
 import { GeminiAiDrawer } from '@/components/ui/composed/GeminiAiDrawer';
 import { Sparkles, Calendar, ChevronRight, X, FileText, AlertTriangle } from 'lucide-react';
@@ -25,16 +23,6 @@ import EmployeeProfileCompletion from '@/pages/employee-profile/EmployeeProfileC
 import { NewUserWelcomeModal } from '@/components/ui/composed/NewUserWelcomeModal';
 import { StickyNotesManager } from '@/components/sticky-notes/StickyNotesManager';
 import { FloatingMessagingDock } from '@/components/chat/FloatingMessagingDock';
-
-function hexToRgb(hex: string) {
-  const clean = hex.replace('#', '');
-  const num = parseInt(clean, 16);
-  return {
-    r: (num >> 16) & 255,
-    g: (num >> 8) & 255,
-    b: num & 255,
-  };
-}
 
 export default function AppLayout() {
   const navigate = useNavigate();
@@ -90,69 +78,7 @@ export default function AppLayout() {
   const { data: events = [] } = useGetEventsQuery();
   const activeEvent = events.length > 0 ? events[0] : null;
 
-  const darkMode = useAppSelector(selectDarkMode);
-  const accentColor = useAppSelector(selectAccentColor);
-  const density = useAppSelector(selectDensity);
-
   useSessionTimeout();
-
-  useEffect(() => {
-    const root = document.documentElement;
-    root.setAttribute('data-theme', darkMode ? 'dark' : 'light');
-    root.setAttribute('data-density', density);
-
-    const { r, g, b } = hexToRgb(accentColor);
-    const hoverR = Math.max(0, Math.round(r * 0.85));
-    const hoverG = Math.max(0, Math.round(g * 0.85));
-    const hoverB = Math.max(0, Math.round(b * 0.85));
-    const hoverHex = `#${((hoverR << 16) | (hoverG << 8) | hoverB).toString(16).padStart(6, '0')}`;
-
-    root.style.setProperty('--primary', accentColor);
-    root.style.setProperty('--accent', accentColor);
-    root.style.setProperty('--primary-hover', hoverHex);
-    root.style.setProperty(
-      '--primary-soft',
-      darkMode ? `rgba(${r}, ${g}, ${b}, 0.15)` : `rgba(${r}, ${g}, ${b}, 0.08)`
-    );
-    root.style.setProperty('--primary-glow', `rgba(${r}, ${g}, ${b}, 0.25)`);
-    root.style.setProperty(
-      '--accent-light',
-      darkMode ? `rgba(${r}, ${g}, ${b}, 0.18)` : `rgba(${r}, ${g}, ${b}, 0.1)`
-    );
-    root.style.setProperty('--info', accentColor);
-
-    // ── Dynamic Theme Cursor & Accent Selection Styling ──
-    let styleEl = document.getElementById('dynamic-theme-cursor') as HTMLStyleElement;
-    if (!styleEl) {
-      styleEl = document.createElement('style');
-      styleEl.id = 'dynamic-theme-cursor';
-      document.head.appendChild(styleEl);
-    }
-
-    const safeColor = /^#[0-9A-Fa-f]{3,8}$/.test(accentColor) ? accentColor : '#E8583A';
-    const strokeColor = darkMode ? '%23ffffff' : '%23000000';
-    const encColor = encodeURIComponent(safeColor);
-
-    const defaultSvg = `data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'><path d='M3 3l7 18 3-7 7-3L3 3z' fill='${encColor}' stroke='${strokeColor}' stroke-width='1.5' stroke-linejoin='round'/></svg>`;
-    const pointerSvg = `data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'><path d='M3 3l7 18 3-7 7-3L3 3z' fill='${encColor}' stroke='${strokeColor}' stroke-width='1.5' stroke-linejoin='round'/><circle cx='16.5' cy='16.5' r='4' fill='${encColor}' stroke='${strokeColor}' stroke-width='1.2'/></svg>`;
-
-    // SECURITY FIX (VULN-11): Use textContent with validated safe color to prevent CSS/DOM injection
-    styleEl.textContent = `
-      * {
-        caret-color: ${safeColor} !important;
-      }
-      ::selection {
-        background-color: ${safeColor} !important;
-        color: #ffffff !important;
-      }
-      body, html {
-        cursor: url("${defaultSvg}") 3 3, auto !important;
-      }
-      a, button, input[type="submit"], input[type="button"], input[type="reset"], select, [role="button"], .cursor-pointer, .ant-btn, .ant-select-selector, .ant-picker, .ant-checkbox-wrapper, .ant-radio-wrapper, .ant-switch, label[for] {
-        cursor: url("${pointerSvg}") 3 3, pointer !important;
-      }
-    `;
-  }, [darkMode, accentColor, density]);
 
   return (
     <div className="app-shell flex h-screen w-full bg-background text-foreground overflow-hidden selection:bg-primary selection:text-background relative font-body">
@@ -293,7 +219,7 @@ export default function AppLayout() {
 
         <GlobalBreadcrumb />
 
-        <main className="app-main flex-1 min-w-0 overflow-y-auto p-3 sm:p-6 lg:p-10 bg-background custom-scrollbar">
+        <main className="app-main flex-1 min-w-0 overflow-y-auto p-3 sm:p-5 lg:p-6 bg-background custom-scrollbar">
           <div
             key={location.key}
             className="app-page-content min-w-0 max-w-full mx-auto animate-in fade-in slide-in-from-bottom-2 duration-200">

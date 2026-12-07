@@ -144,7 +144,7 @@ export const HierarchyReorgStudio: React.FC<HierarchyReorgStudioProps> = ({
                 <Button
                   onClick={flow.onClick}
                   className="w-full flex items-center justify-center gap-1.5 font-bold text-xs"
-                  style={{ borderColor: '#E8583A', color: '#E8583A' }}>
+                  style={{ borderColor: 'var(--primary)', color: 'var(--primary)' }}>
                   <span>{flow.btnText}</span>
                   <ArrowRight size={13} />
                 </Button>

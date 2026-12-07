@@ -1,9 +1,8 @@
 import { Fragment, type ReactNode } from 'react';
-import { Tabs } from '@/components/ui/primitives/Tabs';
-import { Select } from '@/components/ui/primitives/Select';
+import { Input, Select, Segmented, Space, Tooltip, Typography } from 'antd';
+import { Search } from 'lucide-react';
 import { cn } from '@/utils/cn';
 import type { FilterConfig } from '../types/filters';
-import { SearchInput } from './SearchInput';
 
 export interface FilterBarProps {
   filters: readonly FilterConfig[];
@@ -14,101 +13,64 @@ function renderFilter(filter: FilterConfig): ReactNode {
   switch (filter.kind) {
     case 'search':
       return (
-        <SearchInput
+        <Input
+          allowClear={filter.clearable !== false}
           value={filter.value}
-          onChange={filter.onChange}
-          placeholder={filter.placeholder}
-          className={filter.className}
-          inputClassName={filter.inputClassName}
-          iconClassName={filter.iconClassName}
-          iconSize={filter.iconSize}
-          clearable={filter.clearable}
-          ariaLabel={filter.ariaLabel}
+          onChange={(event) => filter.onChange(event.target.value)}
+          placeholder={filter.placeholder || 'Search'}
+          prefix={<Search size={15} className="text-muted" />}
+          aria-label={filter.ariaLabel || filter.placeholder || 'Search records'}
+          className={cn('w-full min-w-52 max-w-sm', filter.className, filter.inputClassName)}
         />
       );
     case 'tabs':
       return (
-        <Tabs
-          items={filter.items}
-          activeItem={filter.value}
-          onItemChange={filter.onChange}
+        <Segmented
+          options={filter.items.map((item) => ({ label: item, value: item }))}
+          value={filter.value}
+          onChange={(value) => filter.onChange(String(value))}
           className={filter.tabsClassName}
         />
       );
     case 'segmented':
       return (
-        <div
-          role="group"
+        <Segmented
           aria-label={filter.ariaLabel}
-          className={cn(
-            'flex items-center p-1 rounded-2xl bg-surface-subtle/80 border border-border-subtle',
-            filter.className
-          )}>
-          {filter.items.map((item) => (
-            <button
-              key={item}
-              type="button"
-              aria-pressed={filter.value === item}
-              onClick={() => filter.onChange(item)}
-              className={cn(
-                'px-3 py-1.5 rounded-xl text-[11px] font-bold uppercase tracking-wider transition-all',
-                filter.value === item
-                  ? 'bg-white shadow-xs text-primary'
-                  : 'text-muted hover:text-foreground'
-              )}>
-              {item}
-            </button>
-          ))}
-        </div>
+          options={filter.items.map((item) => ({ label: item, value: item }))}
+          value={filter.value}
+          onChange={(value) => filter.onChange(String(value))}
+          className={filter.className}
+        />
       );
     case 'viewToggle':
       return (
-        <div
-          role="group"
+        <Segmented
           aria-label={filter.ariaLabel}
-          className={cn(
-            'flex items-center p-1 rounded-2xl bg-surface-subtle/80 border border-border-subtle',
-            filter.className
-          )}>
-          {filter.options.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              aria-pressed={filter.value === option.value}
-              aria-label={option.label}
-              title={option.label}
-              onClick={() => filter.onChange(option.value)}
-              className={cn(
-                'p-2 rounded-xl transition-all',
-                filter.value === option.value
-                  ? 'bg-white shadow-xs text-primary'
-                  : 'text-muted hover:text-foreground'
-              )}>
-              {option.icon}
-            </button>
-          ))}
-        </div>
+          options={filter.options.map((option) => ({
+            label: <Tooltip title={option.label}>{option.icon}</Tooltip>,
+            value: option.value,
+          }))}
+          value={filter.value}
+          onChange={(value) => filter.onChange(value as typeof filter.value)}
+          className={filter.className}
+        />
       );
     case 'select':
       return (
         <Select
-          aria-label={filter.ariaLabel}
+          aria-label={filter.ariaLabel || filter.placeholder || 'Filter records'}
           value={filter.value}
-          placeholder={filter.placeholder}
-          className={filter.className}
+          placeholder={filter.placeholder || 'All'}
+          className={cn('min-w-36', filter.className)}
           options={filter.options.map((option) => ({ label: option.label, value: option.value }))}
-          onChange={(event) => filter.onChange(String(event.value ?? ''))}
+          onChange={(value) => filter.onChange(String(value ?? ''))}
         />
       );
     case 'count':
       return (
-        <span
-          className={cn(
-            'text-xs font-bold text-muted hidden lg:inline-block px-2',
-            filter.className
-          )}>
+        <Typography.Text className={cn('text-xs text-muted', filter.className)}>
           {filter.label}
-        </span>
+        </Typography.Text>
       );
     case 'custom':
       return filter.node;
@@ -117,10 +79,10 @@ function renderFilter(filter: FilterConfig): ReactNode {
 
 export function FilterBar({ filters, className }: FilterBarProps) {
   return (
-    <div className={cn('flex items-center gap-3', className)}>
+    <Space wrap size={[8, 8]} className={cn('erp-filter-bar w-full', className)}>
       {filters.map((filter, index) => (
-        <Fragment key={index}>{renderFilter(filter)}</Fragment>
+        <Fragment key={`${filter.kind}-${index}`}>{renderFilter(filter)}</Fragment>
       ))}
-    </div>
+    </Space>
   );
 }

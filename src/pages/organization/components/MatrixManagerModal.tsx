@@ -289,7 +289,7 @@ const MatrixManagerModalBody: React.FC<MatrixManagerModalBodyProps> = ({
                     type="primary"
                     htmlType="submit"
                     loading={isAdding}
-                    style={{ backgroundColor: '#E8583A' }}>
+                    style={{ backgroundColor: 'var(--primary)' }}>
                     Assign Matrix Line
                   </Button>
                 </div>

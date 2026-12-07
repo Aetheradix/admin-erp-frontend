@@ -1,4 +1,4 @@
-import { Sparkles } from 'lucide-react';
+import { Typography } from 'antd';
 
 interface StaffDirectoryHeaderProps {
   count: number;
@@ -7,18 +7,13 @@ interface StaffDirectoryHeaderProps {
 
 export function StaffDirectoryHeader({ count, department }: StaffDirectoryHeaderProps) {
   return (
-    <div className="flex items-center justify-between px-2">
-      <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-md bg-primary/10 flex items-center justify-center text-primary">
-          <Sparkles size={18} />
-        </div>
-        <div>
-          <h2 className="text-sm font-black text-foreground uppercase tracking-widest">
-            {count} Members Registered
-          </h2>
-          <p className="text-xs text-muted font-bold">Showing {department} directory</p>
-        </div>
-      </div>
+    <div className="flex items-center justify-between gap-3 pt-1">
+      <Typography.Text strong className="text-sm text-foreground">
+        {count} {count === 1 ? 'person' : 'people'}
+      </Typography.Text>
+      <Typography.Text className="text-xs text-muted">
+        {department === 'All' ? 'Across all departments' : department}
+      </Typography.Text>
     </div>
   );
 }

@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import { Alert, Button } from 'antd';
+import { RotateCcw } from 'lucide-react';
 import { cn } from '@/utils/cn';
 
 export interface ErrorStateProps {
@@ -14,30 +16,21 @@ export function ErrorState({
   onRetry,
   retryLabel = 'Retry',
 }: ErrorStateProps) {
-  if (!onRetry) {
-    return (
-      <div
-        role="alert"
-        className={cn('flex justify-center items-center h-64 text-red-500', className)}>
-        {message}
-      </div>
-    );
-  }
-
   return (
-    <div
-      role="alert"
-      className={cn(
-        'flex flex-col justify-center items-center h-64 gap-3 text-center text-red-500 px-4',
-        className
-      )}>
-      <span>{message}</span>
-      <button
-        type="button"
-        onClick={onRetry}
-        className="px-4 py-2 rounded-lg bg-white border border-border-subtle text-foreground text-sm font-semibold hover:bg-surface-subtle transition-colors">
-        {retryLabel}
-      </button>
+    <div className={cn('erp-error-state', className)}>
+      <Alert
+        role="alert"
+        showIcon
+        type="error"
+        message={message}
+        action={
+          onRetry ? (
+            <Button size="small" icon={<RotateCcw size={13} />} onClick={onRetry}>
+              {retryLabel}
+            </Button>
+          ) : undefined
+        }
+      />
     </div>
   );
 }

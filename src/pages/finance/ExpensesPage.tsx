@@ -23,7 +23,6 @@ export function ExpensesPage() {
     isSubmitting,
     isUpdatingStatus,
     isError,
-    error,
     showFormModal,
     setShowFormModal,
     showDetailModal,
@@ -90,7 +89,7 @@ export function ExpensesPage() {
   };
 
   return (
-    <div className="p-6 w-full mx-auto space-y-6">
+    <div className="mx-auto flex w-full flex-col gap-4 pb-8">
       <ExpensePageHeader
         isFetching={isFetching}
         onRefresh={() => refetch()}
@@ -110,8 +109,6 @@ export function ExpensesPage() {
         onStartDateChange={setCustomStartDate}
         onEndDateChange={setCustomEndDate}
         onClearCustomDates={clearCustomDates}
-        onDownloadCSV={handleDownloadCSV}
-        onDownloadPDF={handleExpenseReportDownloadPDF}
       />
 
       <ExpenseFiltersBar
@@ -128,7 +125,6 @@ export function ExpensesPage() {
         expenses={dateFilteredExpenses}
         isLoading={isLoading}
         isError={isError}
-        error={error}
         isUpdatingStatus={isUpdatingStatus}
         onRefetch={() => refetch()}
         onOpenDetails={openDetails}

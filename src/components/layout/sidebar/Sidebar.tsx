@@ -335,7 +335,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
       variants={sidebarVariants}
       animate={isOpen ? 'open' : 'closed'}
       transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-      className="fixed lg:static inset-y-0 left-0 z-40 h-full bg-[#0d0d0d] flex flex-col border-r border-white/5 overflow-hidden">
+      className="app-sidebar fixed lg:static inset-y-0 left-0 z-40 h-full bg-[#14231d] flex flex-col border-r border-white/5 overflow-hidden">
       {/* Mobile close */}
       <AnimatePresence>
         {isOpen && (

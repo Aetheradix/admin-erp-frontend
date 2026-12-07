@@ -115,6 +115,7 @@ export function NavItem({ item, isOpen, onOpenAccessControl }: NavItemProps) {
         <div className="relative flex items-center">
           <button
             onClick={handleParentClick}
+            aria-expanded={expanded}
             className={`relative w-full flex items-center ${isOpen ? 'justify-start gap-4 px-4' : 'justify-center'} py-3.5 rounded-lg transition-colors duration-200 group overflow-hidden cursor-pointer ${
               isAnyChildActive || isParentExactActive
                 ? 'text-white'

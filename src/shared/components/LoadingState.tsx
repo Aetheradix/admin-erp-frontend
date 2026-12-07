@@ -1,5 +1,5 @@
+import { Skeleton, Spin } from 'antd';
 import { cn } from '@/utils/cn';
-import { ProgressSpinner } from '@/components/ui/composed/ProgressSpinner';
 
 export interface LoadingStateProps {
   className?: string;
@@ -18,14 +18,13 @@ export function LoadingState({
 }: LoadingStateProps) {
   if (variant === 'skeleton') {
     return (
-      <div role="status" aria-live="polite" className={cn('flex flex-col gap-3', className)}>
-        {Array.from({ length: rows }, (_, index) => (
-          <div
-            key={index}
-            className={cn('h-16 rounded-2xl bg-surface-subtle animate-pulse', skeletonClassName)}
-          />
-        ))}
-        <span className="sr-only">{label}</span>
+      <div role="status" aria-live="polite" aria-label={label} className={cn('erp-loading-state', className)}>
+        <Skeleton
+          active
+          title={{ width: '24%' }}
+          paragraph={{ rows, width: Array.from({ length: rows }, () => '100%') }}
+          className={cn('rounded-md', skeletonClassName)}
+        />
       </div>
     );
   }
@@ -34,9 +33,9 @@ export function LoadingState({
     <div
       role="status"
       aria-live="polite"
-      className={cn('flex justify-center items-center h-64', className)}>
-      <ProgressSpinner />
-      <span className="sr-only">{label}</span>
+      aria-label={label}
+      className={cn('erp-loading-state flex min-h-40 items-center justify-center', className)}>
+      <Spin size="default" tip={label} />
     </div>
   );
 }

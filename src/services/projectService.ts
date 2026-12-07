@@ -317,7 +317,7 @@ const SEED_PROJECTS: Project[] = [
     methodology: 'timeline_first',
     estimationUnit: 'points',
     autoShiftMode: 'flexible',
-    color: '#E8583A',
+    color: '#176B53',
     members: [
       { userId: 2, name: 'Hasmukh Patel', email: 'hasmukh@aether.org', role: 'lead' },
       { userId: 1, name: 'Alex Mercer', email: 'alex@aether.org', role: 'manager' },
@@ -828,7 +828,7 @@ class ProjectService {
       methodology: payload.methodology || 'timeline_first',
       estimationUnit: payload.estimationUnit || 'hours',
       autoShiftMode: payload.autoShiftMode || 'flexible',
-      color: payload.color || '#E8583A',
+      color: payload.color || '#176B53',
       members: payload.members || [
         { userId: 1, name: 'Alex Mercer', email: 'alex@aether.org', role: 'lead' },
       ],

@@ -34,7 +34,7 @@ const DEFAULT_STATE: SettingsState = {
   pushNotifications: true,
   marketingDigest: false,
   darkMode: false,
-  accentColor: '#E8583A',
+  accentColor: '#176B53',
   autoArchive: true,
   apiTokens: [],
   geminiApiKey: '',
@@ -48,7 +48,12 @@ function loadFromStorage(): SettingsState {
       if (parsed.language === 'English') {
         parsed.language = 'English (US)';
       }
-      return { ...DEFAULT_STATE, ...parsed };
+      const restored = { ...DEFAULT_STATE, ...parsed };
+      // Migrate users from the former product default; keep other saved accents.
+      if (restored.accentColor?.toUpperCase() === '#E8583A') {
+        restored.accentColor = DEFAULT_STATE.accentColor;
+      }
+      return restored;
     }
   } catch {
     // corrupted – fall through to defaults

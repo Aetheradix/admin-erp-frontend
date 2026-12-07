@@ -1,9 +1,8 @@
 import { useState, useEffect, useMemo } from 'react';
 import { PageHeader } from '@/components/ui/composed/PageHeader';
-import { motion } from 'framer-motion';
-import { Table, Modal, message } from 'antd';
+import { Table, Modal, message, Input, Button, Segmented } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import { Download, Plus, Filter, Edit3, FileSpreadsheet, Clock, Trash2 } from 'lucide-react';
+import { Download, Plus, Edit3, FileSpreadsheet, Clock, Trash2 } from 'lucide-react';
 import {
   exportInvoiceAuditLogs,
   filterLogsByRetention,
@@ -1176,7 +1175,7 @@ export function InvoicesPage() {
   ];
 
   return (
-    <div className="flex flex-col gap-6 pb-20 w-full mx-auto p-4 sm:p-6">
+      <div className="flex flex-col gap-4 pb-12 w-full mx-auto p-4 sm:p-5">
       <PageHeader
         title="Invoices"
         description="Manage and track client billing, view generated statements, and review audit logs."
@@ -1187,59 +1186,49 @@ export function InvoicesPage() {
         ]}
       />
 
-      {/* Top Filter and Actions Toolbar - Matching Payroll Page pattern */}
-      <div className="flex flex-col lg:flex-row justify-between items-stretch lg:items-center gap-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <input
-            type="text"
-            placeholder="Search invoice id, client, amount..."
+      <div className="flex flex-col gap-3 rounded-lg border border-border-subtle bg-surface px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center">
+          <Input.Search
+            aria-label="Search invoices"
+            placeholder="Search invoices or clients"
             value={searchText}
             onChange={(e) => setSearchText(e.target.value)}
-            className="bg-white border border-slate-200 px-3.5 py-2 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-slate-400 w-64 shadow-xs"
+            allowClear
+            style={{ width: 280, maxWidth: '100%' }}
           />
-
-          {/* Status Filter */}
-          <div className="flex items-center gap-1.5 bg-white border border-slate-200 px-3 py-1.5 rounded-xl text-xs shadow-xs">
-            <Filter size={14} className="text-slate-400" />
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="bg-transparent border-none text-xs font-semibold text-slate-700 outline-none cursor-pointer">
-              <option value="ALL">All Statuses</option>
-              <option value="Paid">Paid</option>
-              <option value="Pending">Pending</option>
-              <option value="Overdue">Overdue</option>
-            </select>
-          </div>
+          <Segmented
+            aria-label="Filter invoices by status"
+            value={statusFilter}
+            onChange={(value) => setStatusFilter(String(value))}
+            options={[
+              { label: `All · ${invoices.length}`, value: 'ALL' },
+              { label: `Pending · ${invoices.filter((invoice) => invoice.status === 'Pending').length}`, value: 'Pending' },
+              { label: `Overdue · ${invoices.filter((invoice) => invoice.status === 'Overdue').length}`, value: 'Overdue' },
+              { label: `Paid · ${invoices.filter((invoice) => invoice.status === 'Paid').length}`, value: 'Paid' },
+            ]}
+          />
         </div>
-
-        <div className="flex items-center gap-2.5">
-          <button
-            type="button"
-            disabled={isUploadingPdf}
-            onClick={handleCreateNew}
-            className="flex items-center justify-center gap-2 bg-slate-900 text-white px-5 py-2.5 rounded-xl text-xs font-semibold hover:bg-slate-800 transition disabled:opacity-50 shadow-xs active:scale-95 cursor-pointer">
-            <Plus size={16} />
-            {isUploadingPdf ? 'Generating...' : 'Create Invoice'}
-          </button>
-        </div>
+        <Button type="primary" icon={<Plus size={15} />} disabled={isUploadingPdf} loading={isUploadingPdf} onClick={handleCreateNew}>
+          {isUploadingPdf ? 'Generating invoice' : 'Create invoice'}
+        </Button>
       </div>
 
       {/* Main Invoices Table */}
-      <motion.div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden">
+      <div className="overflow-hidden rounded-lg border border-border-subtle bg-surface">
         <Table
           scroll={{ x: 'max-content' }}
           columns={columns}
           dataSource={filteredInvoices}
           loading={isBackendInvoicesLoading}
           rowKey="id"
-          pagination={{ pageSize: 8 }}
+          size="small"
+          pagination={{ pageSize: 10, showSizeChanger: true, pageSizeOptions: [10, 20, 50], showTotal: (total, range) => `${range[0]}–${range[1]} of ${total} invoices` }}
           locale={{ emptyText: 'No invoices found.' }}
         />
-      </motion.div>
+      </div>
 
       {/* 💡 Dedicated Invoice Audit Logs Table (3-Month Retention, Rolling 1-Month Cleanup) */}
-      <div className="flex flex-col gap-3 mt-6">
+      <div className="flex flex-col gap-3 border-t border-border-subtle pt-5">
         <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-3">
           <div>
             <h3 className="font-bold text-base text-slate-900">Invoice Audit Logs</h3>
@@ -1275,13 +1264,14 @@ export function InvoicesPage() {
             </button>
           </div>
         </div>
-        <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+        <div className="overflow-hidden rounded-lg border border-border-subtle bg-surface">
           <Table
             scroll={{ x: 'max-content' }}
             columns={auditColumns}
             dataSource={combinedAuditLogs}
             loading={isLogsLoading}
-            rowKey={(record) => String(record.id || record._id || Math.random())}
+            rowKey={(record) => String(record.id || record._id || `${record.action}-${record.createdAt}-${record.username}`)}
+            size="small"
             pagination={{ pageSize: 5 }}
             locale={{ emptyText: 'No invoice audit logs found within the last 3 months.' }}
           />

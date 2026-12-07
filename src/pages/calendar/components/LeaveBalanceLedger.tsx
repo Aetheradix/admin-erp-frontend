@@ -214,7 +214,7 @@ export function LeaveBalanceLedger({ onApplyClick }: { onApplyClick?: () => void
                 loading={isPreviewing}
                 icon={<Sparkles size={14} />}
                 className="w-full font-bold shadow-md shadow-primary/20 flex items-center justify-center gap-2 cursor-pointer"
-                style={{ backgroundColor: '#E8583A' }}>
+                style={{ backgroundColor: 'var(--primary)' }}>
                 Simulate
               </AntButton>
             </Form.Item>

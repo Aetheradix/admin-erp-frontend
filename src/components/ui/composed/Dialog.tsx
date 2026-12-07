@@ -1,4 +1,4 @@
-import { Modal } from 'antd';
+import { Modal, Typography } from 'antd';
 import type { ReactNode } from 'react';
 import { cn } from '@/utils/cn';
 
@@ -63,21 +63,21 @@ export const Dialog = ({
       width={resolvedWidth}
       title={
         header ? (
-          <span className={cn('text-2xl font-black tracking-tight', headerClassName)}>
+          <Typography.Text className={cn('!text-base !font-semibold !tracking-tight !text-foreground', headerClassName)}>
             {header}
-          </span>
+          </Typography.Text>
         ) : null
       }
       footer={footer}
       centered
       className={cn('premium-dialog', className)}
       classNames={{
-        mask: cn('backdrop-blur-md !bg-black/40', pt?.mask?.className),
-        body: cn('p-10', contentClassName),
-        header: cn('px-10 pt-10 pb-4 border-none', headerClassName),
+        mask: cn('backdrop-blur-[2px] !bg-black/35', pt?.mask?.className),
+        body: cn('p-5', contentClassName),
+        header: cn('px-5 pt-5 pb-3 border-b border-border-subtle', headerClassName),
       }}
       styles={{
-        body: { padding: 0 },
+        body: { padding: 20 },
       }}
       style={{ maxWidth: '96vw', ...style }}
       destroyOnHidden>

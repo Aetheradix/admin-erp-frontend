@@ -13,7 +13,7 @@ export function ProjectRow({ project }: { project: Project }) {
     <WorkDeliveryRow onClick={() => navigate(`/projects/${project.id}`)} group>
       <div className="flex items-center gap-2.5 min-w-0">
         <span
-          style={{ backgroundColor: project.color || '#E8583A' }}
+          style={{ backgroundColor: project.color || 'var(--primary)' }}
           className="w-2.5 h-2.5 rounded-full shrink-0"
         />
         <div className="min-w-0">

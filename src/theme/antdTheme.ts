@@ -1,77 +1,107 @@
 import type { ThemeConfig } from 'antd';
 import { theme } from 'antd';
 
-/**
- * Build a dynamic Ant Design theme based on the current accent color and dark mode.
- */
+/** Shared Aetheradix design tokens for every Ant Design surface. */
 export function buildAntdTheme(accentColor: string, isDark: boolean): ThemeConfig {
-  const hoverColor = darkenHex(accentColor, 15);
+  const hoverColor = darkenHex(accentColor, 12);
+  const background = isDark ? '#111714' : '#f5f7f5';
+  const surface = isDark ? '#19211d' : '#ffffff';
+  const text = isDark ? '#e8eeea' : '#17231d';
+  const secondaryText = isDark ? '#9baaa1' : '#65736a';
+  const border = isDark ? '#2a3730' : '#e3e9e4';
 
   return {
     algorithm: isDark ? theme.darkAlgorithm : theme.defaultAlgorithm,
     token: {
       colorPrimary: accentColor,
       colorPrimaryHover: hoverColor,
-      colorSuccess: '#059669',
-      colorWarning: '#d97706',
-      colorError: '#e11d48',
-      colorInfo: accentColor,
+      colorSuccess: '#18845b',
+      colorWarning: '#b86b16',
+      colorError: '#c44646',
+      colorInfo: '#3276a8',
       colorLink: accentColor,
       colorLinkHover: hoverColor,
+      colorBgBase: background,
+      colorBgContainer: surface,
+      colorBgLayout: background,
+      colorText: text,
+      colorTextSecondary: secondaryText,
+      colorBorder: border,
+      colorBorderSecondary: border,
       borderRadius: 6,
-      fontFamily:
-        '"Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
-      colorBgContainer: isDark ? '#1e1e1e' : '#ffffff',
-      colorBgLayout: isDark ? '#141414' : '#f5f4f2',
-      colorText: isDark ? '#e5e5e5' : '#1a1a1a',
-      colorTextSecondary: isDark ? '#a3a3a3' : '#6b635e',
-      colorBorder: isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.06)',
-      controlHeight: 40,
+      borderRadiusLG: 8,
+      controlHeight: 36,
+      controlHeightSM: 28,
+      controlHeightLG: 40,
+      fontFamily: 'Inter, "Segoe UI", Arial, sans-serif',
+      fontSize: 13,
+      fontSizeSM: 12,
+      fontSizeLG: 14,
+      lineHeight: 1.45,
+      motionDurationMid: '0.16s',
+      motionDurationSlow: '0.2s',
     },
     components: {
       Button: {
         borderRadius: 6,
-        fontWeight: 500,
-        controlHeight: 38,
+        fontWeight: 550,
+        controlHeight: 36,
+        controlHeightSM: 28,
+        controlHeightLG: 40,
+        primaryShadow: 'none',
       },
       Input: {
         borderRadius: 6,
-        controlHeight: 48,
-        paddingBlock: 12,
-        paddingInline: 16,
+        controlHeight: 36,
+        controlHeightSM: 28,
+        controlHeightLG: 40,
+        paddingBlock: 6,
+        paddingInline: 10,
       },
       Select: {
         borderRadius: 6,
-        controlHeight: 48,
-      },
-      Table: {
-        borderRadius: 8,
-        headerBg: 'transparent',
-        rowHoverBg: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(250, 249, 248, 0.8)',
-      },
-      Modal: {
-        borderRadiusLG: 12,
-        paddingContentHorizontalLG: 32,
-      },
-      Switch: {
-        colorPrimary: accentColor,
-      },
-      Tag: {
-        borderRadiusSM: 4,
+        controlHeight: 36,
+        controlHeightSM: 28,
+        controlHeightLG: 40,
       },
       DatePicker: {
         borderRadius: 6,
-        controlHeight: 48,
+        controlHeight: 36,
+        controlHeightSM: 28,
+        controlHeightLG: 40,
+      },
+      Table: {
+        borderRadius: 7,
+        headerBg: isDark ? '#1b2520' : '#f5f7f5',
+        headerColor: secondaryText,
+        headerSplitColor: 'transparent',
+        rowHoverBg: isDark ? '#202b25' : '#f4f8f5',
+        cellPaddingBlock: 9,
+        cellPaddingInline: 12,
+        cellPaddingBlockSM: 6,
+        cellPaddingInlineSM: 8,
+      },
+      Modal: {
+        borderRadiusLG: 10,
+        paddingContentHorizontalLG: 24,
+      },
+      Drawer: {
+        padding: 20,
+      },
+      Tag: {
+        borderRadiusSM: 4,
       },
       Pagination: {
         borderRadius: 6,
         itemActiveBg: accentColor,
       },
+      Tabs: {
+        horizontalItemGutter: 22,
+      },
     },
   };
 }
 
-/** Darken a hex color by a percentage (0-100) */
 function darkenHex(hex: string, percent: number): string {
   const num = parseInt(hex.replace('#', ''), 16);
   const r = Math.max(0, Math.round(((num >> 16) & 0xff) * (1 - percent / 100)));
@@ -80,5 +110,4 @@ function darkenHex(hex: string, percent: number): string {
   return `#${((r << 16) | (g << 8) | b).toString(16).padStart(6, '0')}`;
 }
 
-/** Static fallback (kept for compatibility) */
-export const antdTheme: ThemeConfig = buildAntdTheme('#E8583A', false);
+export const antdTheme: ThemeConfig = buildAntdTheme('#176b53', false);

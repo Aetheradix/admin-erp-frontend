@@ -1,13 +1,9 @@
 import React, { useState, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { Button, Dropdown, Input, Select, Tabs, Typography } from 'antd';
 import { PageHeader } from '@/components/ui/composed/PageHeader';
-import { Input } from '@/components/ui/primitives/Input';
-import { Select } from '@/components/ui/primitives/Select';
-import { Switch } from '@/components/ui/primitives/Switch';
-import { Button } from '@/components/ui/primitives/Button';
 import { ConfirmDialog } from '@/components/ui/composed/ConfirmDialog';
 import { showToast } from '@/components/ui/composed/Toast.utils';
-import { resolveImageUrl } from '@/utils/imageUrl';
 import { API_URL } from '@/config/env';
 import { useBulkImportInventoryMutation } from '@/store/api/inventorySlice';
 import {
@@ -33,36 +29,27 @@ import { InventoryDetailModal } from './components/InventoryDetailModal';
 import { AssignItemModal } from './components/AssignItemModal';
 import { BookResourceModal } from './components/BookResourceModal';
 import { MaintenanceModal } from './components/MaintenanceModal';
+import { InventoryItemsTable } from './components/InventoryItemsTable';
 
 import {
-  Package,
   Plus,
   Download,
   Search,
-  Filter,
-  RotateCcw,
-  MapPin,
-  Eye,
-  Edit3,
-  UserCheck,
-  CalendarCheck,
-  Wrench,
-  Trash2,
-  CheckCircle2,
-  Clock,
-  Layers,
-  ChevronLeft,
-  ChevronRight,
   Upload,
+  MoreHorizontal,
+  FileDown,
 } from 'lucide-react';
+import { useDebouncedValue } from '@/shared/hooks/useDebounce';
 
 import type { InventoryItem, InventoryCondition } from '@/types/inventory';
 
 export const ItemsPage: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
 
   // Query & Filter States
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search, 300);
   const [selectedCategory, setSelectedCategory] = useState<string>('');
   const [selectedStatus, setSelectedStatus] = useState<string>('');
   const [bookableFilter, setBookableFilter] = useState<string>('');
@@ -75,7 +62,7 @@ export const ItemsPage: React.FC = () => {
   // RTK Query Hooks
   const queryParams = useMemo(
     () => ({
-      search: search.trim() || undefined,
+      search: debouncedSearch.trim() || undefined,
       category: selectedCategory || undefined,
       status: selectedStatus || undefined,
       is_bookable:
@@ -87,7 +74,7 @@ export const ItemsPage: React.FC = () => {
       limit,
     }),
     [
-      search,
+      debouncedSearch,
       selectedCategory,
       selectedStatus,
       bookableFilter,
@@ -449,7 +436,6 @@ export const ItemsPage: React.FC = () => {
 
   const items = inventoryData?.items || [];
   const totalItems = inventoryData?.total || 0;
-  const totalPages = inventoryData?.totalPages || 1;
 
   const categoryOptions = [
     { label: 'All Categories', value: '' },
@@ -480,518 +466,105 @@ export const ItemsPage: React.FC = () => {
   ];
 
   return (
-    <div className="flex flex-col gap-8 pb-16">
-      {/* 1. Page Header */}
+    <div className="flex w-full flex-col gap-4 pb-8">
       <PageHeader
-        title="Inventory & Resource Management"
-        description="Centralized tracking for company assets, hardware, equipment, and bookable shared resources"
+        title="Inventory"
+        description="Track company assets, assignments, and shared resources in one register."
         actions={
-          <div className="flex items-center gap-3">
-            {/* Hidden file input for Excel/CSV */}
-            <input
-              type="file"
-              ref={fileInputRef}
-              onChange={handleFileChange}
-              accept=".xlsx, .xls, .csv"
-              className="hidden"
-            />
-
-            {/* New Import Button */}
-            <Button
-              variant="secondary"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={isImporting}
-              className="text-xs font-bold rounded-2xl h-11 px-4 shadow-xs">
-              <Upload size={14} className="mr-1.5" />{' '}
-              {isImporting ? 'Importing...' : 'Import Stock (Excel/CSV)'}
-            </Button>
-
-            <Button
-              variant="ghost"
-              onClick={handleDownloadImportTemplate}
-              title="Download CSV import template with sample columns"
-              className="text-xs font-bold rounded-2xl h-11 px-3 shadow-xs border border-border-subtle hover:bg-surface-subtle">
-              <Download size={14} className="mr-1.5" /> Template
-            </Button>
-
-            <Button
-              variant="secondary"
-              onClick={handleExportCsv}
-              className="text-xs font-bold rounded-2xl h-11 px-4 shadow-xs">
-              <Download size={14} className="mr-1.5" /> Export Report (CSV)
-            </Button>
-
-            <Button
-              variant="primary"
-              onClick={() => {
-                setEditingItem(null);
-                setFormModalOpen(true);
-              }}
-              className="text-xs font-black rounded-2xl h-11 px-6 shadow-md shadow-primary/20">
-              <Plus size={16} className="mr-1.5" /> Register Asset
-            </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <input type="file" ref={fileInputRef} onChange={handleFileChange} accept=".xlsx, .xls, .csv" className="hidden" />
+            <Dropdown trigger={['click']} menu={{ items: [
+              { key: 'import', label: isImporting ? 'Importing stock…' : 'Import stock', icon: <Upload size={14} />, disabled: isImporting, onClick: () => fileInputRef.current?.click() },
+              { key: 'template', label: 'Download import template', icon: <Download size={14} />, onClick: handleDownloadImportTemplate },
+              { type: 'divider' },
+              { key: 'export', label: 'Export inventory report', icon: <FileDown size={14} />, onClick: handleExportCsv },
+            ] }}>
+              <Button icon={<MoreHorizontal size={16} />}>Import / export</Button>
+            </Dropdown>
+            <Button type="primary" icon={<Plus size={16} />} onClick={() => {
+              setEditingItem(null);
+              setFormModalOpen(true);
+            }}>Register asset</Button>
           </div>
         }
       />
 
-      {/* Navigation Sub-Tabs */}
-      <div className="flex items-center gap-2 border-b border-border-subtle pb-1 -mt-2">
-        <button
-          type="button"
-          onClick={() => navigate('/inventory')}
-          className="px-5 py-2.5 rounded-2xl text-xs font-black bg-primary text-white shadow-xs cursor-pointer flex items-center gap-2">
-          <Package size={15} /> Assets & Resources Dashboard
-        </button>
-        <button
-          type="button"
-          onClick={() => navigate('/inventory/stock-levels')}
-          className="px-5 py-2.5 rounded-2xl text-xs font-black text-muted hover:text-foreground hover:bg-surface-subtle transition-all cursor-pointer flex items-center gap-2">
-          <Layers size={15} /> Stock Health & Categories
-        </button>
-        <button
-          type="button"
-          onClick={() => navigate('/inventory/movements')}
-          className="px-5 py-2.5 rounded-2xl text-xs font-black text-muted hover:text-foreground hover:bg-surface-subtle transition-all cursor-pointer flex items-center gap-2">
-          <Clock size={15} /> Asset Movements & Audits
-        </button>
-      </div>
-
-      {/* 2. Interactive KPI Stats Strip */}
-      <InventoryStats
-        stats={stats}
-        isLoading={isStatsLoading}
-        onSelectCategory={(cat) => {
-          setSelectedCategory(cat);
-          setPage(1);
-        }}
-        selectedCategory={selectedCategory}
+      <Tabs
+        activeKey={location.pathname}
+        onChange={(path) => navigate(path)}
+        items={[
+          { key: '/inventory', label: 'Asset register' },
+          { key: '/inventory/stock-levels', label: 'Stock levels' },
+          { key: '/inventory/movements', label: 'Movements' },
+        ]}
       />
 
-      {/* 3. Search & Filter Bar */}
-      <div className="p-5 rounded-3xl bg-white backdrop-blur-xl border border-border-subtle shadow-xs flex flex-col gap-4">
-        <div className="flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-muted">
-            <Filter size={14} className="text-primary" /> Filter & Search Inventory
-          </div>
-          {(search || selectedCategory || selectedStatus || bookableFilter || conditionFilter) && (
-            <button
-              type="button"
-              onClick={clearFilters}
-              className="text-xs font-bold text-primary hover:underline flex items-center gap-1 cursor-pointer">
-              <RotateCcw size={12} /> Reset All Filters
-            </button>
-          )}
-        </div>
+      <InventoryStats stats={stats} isLoading={isStatsLoading} />
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3">
-          {/* Search Box */}
-          <div className="relative">
-            <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
-            <Input
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(1);
-              }}
-              placeholder="Search by Asset ID, Name, Serial..."
-              className="pl-10 h-11 text-xs"
-            />
-          </div>
-
-          {/* Category */}
-          <Select
-            options={categoryOptions}
-            value={selectedCategory}
-            onChange={(e) => {
-              setSelectedCategory(e.value as string);
-              setPage(1);
-            }}
-          />
-
-          {/* Status */}
-          <Select
-            options={statusOptions}
-            value={selectedStatus}
-            onChange={(e) => {
-              setSelectedStatus(e.value as string);
-              setPage(1);
-            }}
-          />
-
-          {/* Bookable Toggle Filter */}
-          <Select
-            options={bookableOptions}
-            value={bookableFilter}
-            onChange={(e) => {
-              setBookableFilter(e.value as string);
-              setPage(1);
-            }}
-          />
-
-          {/* Condition */}
-          <Select
-            options={conditionOptions}
-            value={conditionFilter}
-            onChange={(e) => {
-              setConditionFilter(e.value as string);
-              setPage(1);
-            }}
-          />
-        </div>
-      </div>
-
-      {/* 4. Inventory Data Table */}
-      <div className="rounded-4xl bg-white backdrop-blur-xl border border-border-subtle shadow-soft overflow-hidden">
-        <div className="p-6 border-b border-border-subtle/80 flex items-center justify-between gap-4">
-          <div>
-            <h3 className="text-base font-black text-foreground">Asset Catalog & Resource Pool</h3>
-            <p className="text-xs text-muted font-bold mt-0.5">
-              Showing {items.length} of {totalItems} company inventory assets
-            </p>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <span className="text-xs text-muted font-bold">Rows:</span>
-            <select
-              value={limit}
-              onChange={(e) => {
-                setLimit(Number(e.target.value));
-                setPage(1);
-              }}
-              className="h-9 px-3 rounded-xl border border-border-subtle bg-surface text-xs font-bold text-foreground">
-              <option value={10}>10</option>
-              <option value={15}>15</option>
-              <option value={25}>25</option>
-              <option value={50}>50</option>
-            </select>
-          </div>
-        </div>
-
-        {/* Responsive Table */}
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="border-b border-border-subtle bg-surface-subtle/40 text-[11px] font-black uppercase tracking-wider text-muted">
-                <th className="py-4 px-6">Item / Asset</th>
-                <th className="py-4 px-4">Asset ID</th>
-                <th className="py-4 px-4">Category</th>
-                <th className="py-4 px-3 text-center">Qty</th>
-                <th className="py-4 px-4">Location</th>
-                <th className="py-4 px-4">Current Status</th>
-                <th className="py-4 px-4 text-center">Bookable Resource</th>
-                <th className="py-4 px-4">Assigned To</th>
-                <th className="py-4 px-6 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border-subtle/60 text-xs">
-              {isLoading || isFetching ? (
-                Array.from({ length: 6 }).map((_, i) => (
-                  <tr key={i} className="animate-pulse">
-                    <td colSpan={9} className="py-6 px-6">
-                      <div className="h-6 bg-surface-subtle rounded-xl w-full" />
-                    </td>
-                  </tr>
-                ))
-              ) : items.length === 0 ? (
-                <tr>
-                  <td colSpan={9} className="py-16 text-center">
-                    <Package size={36} className="mx-auto text-muted mb-3" />
-                    <h4 className="text-sm font-black text-foreground">No inventory items found</h4>
-                    <p className="text-xs text-muted font-bold mt-1">
-                      Try adjusting your search criteria or register a new asset.
-                    </p>
-                    <Button
-                      variant="primary"
-                      onClick={() => {
-                        setEditingItem(null);
-                        setFormModalOpen(true);
-                      }}
-                      className="mt-4 text-xs font-bold rounded-2xl">
-                      <Plus size={14} className="mr-1" /> Add First Asset
-                    </Button>
-                  </td>
-                </tr>
-              ) : (
-                items.map((item) => {
-                  const isBookable = Boolean(item.is_bookable);
-
-                  const statusConfig: Record<string, { bg: string; text: string; dot: string }> = {
-                    Available: {
-                      bg: 'bg-emerald-50 ',
-                      text: 'text-emerald-700 ',
-                      dot: 'bg-emerald-500',
-                    },
-                    Booked: {
-                      bg: 'bg-sky-50 ',
-                      text: 'text-sky-700 ',
-                      dot: 'bg-sky-500',
-                    },
-                    Assigned: {
-                      bg: 'bg-purple-50 ',
-                      text: 'text-purple-700 ',
-                      dot: 'bg-purple-500',
-                    },
-                    'Under Maintenance': {
-                      bg: 'bg-amber-50 ',
-                      text: 'text-amber-700 ',
-                      dot: 'bg-amber-500',
-                    },
-                    Retired: {
-                      bg: 'bg-slate-100',
-                      text: 'text-slate-700 ',
-                      dot: 'bg-slate-500',
-                    },
-                  };
-
-                  const cfg = statusConfig[item.status] || {
-                    bg: 'bg-slate-50',
-                    text: 'text-slate-700',
-                    dot: 'bg-slate-400',
-                  };
-
-                  return (
-                    <tr
-                      key={item.id}
-                      className="hover:bg-primary/5 transition-colors group cursor-pointer"
-                      onClick={() => setDetailItemId(item.id)}>
-                      {/* 1. Item / Asset */}
-                      <td className="py-4 px-6">
-                        <div className="flex items-center gap-3">
-                          {item.image_url ? (
-                            <img
-                              src={resolveImageUrl(item.image_url)}
-                              alt={item.name}
-                              className="w-11 h-11 rounded-2xl object-cover border border-border-subtle shrink-0 shadow-xs"
-                            />
-                          ) : (
-                            <div className="w-11 h-11 rounded-2xl bg-surface-subtle border border-border-subtle flex items-center justify-center text-primary shrink-0">
-                              <Package size={20} />
-                            </div>
-                          )}
-                          <div className="min-w-0">
-                            <span className="font-black text-foreground hover:text-primary transition-colors block truncate max-w-xs">
-                              {item.name}
-                            </span>
-                            <span className="text-[11px] font-bold text-muted truncate block">
-                              {item.brand_model || item.condition_status + ' condition'}
-                            </span>
-                          </div>
-                        </div>
-                      </td>
-
-                      {/* 2. Asset ID */}
-                      <td className="py-4 px-4 font-mono font-bold text-[11px] text-foreground">
-                        <span className="px-2 py-0.5 rounded-lg bg-surface-subtle border border-border-subtle">
-                          {item.asset_id}
-                        </span>
-                      </td>
-
-                      {/* 3. Category */}
-                      <td className="py-4 px-4">
-                        <span className="px-2.5 py-1 rounded-xl bg-surface text-foreground font-bold text-[11px] border border-border-subtle">
-                          {item.category}
-                        </span>
-                      </td>
-
-                      {/* 4. Quantity */}
-                      <td className="py-4 px-3 text-center font-bold text-foreground">
-                        {item.quantity}
-                      </td>
-
-                      {/* 5. Location */}
-                      <td className="py-4 px-4 text-muted font-bold truncate max-w-[160px]">
-                        <span className="inline-flex items-center gap-1">
-                          <MapPin size={13} className="text-primary shrink-0" />
-                          <span className="truncate">{item.location || '—'}</span>
-                        </span>
-                      </td>
-
-                      {/* 6. Status Badge */}
-                      <td className="py-4 px-4">
-                        <span
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[11px] font-black ${cfg.bg} ${cfg.text}`}>
-                          <span className={`w-1.5 h-1.5 rounded-full ${cfg.dot}`} />
-                          <span>{item.status}</span>
-                        </span>
-                      </td>
-
-                      {/* 7. Bookable Resource Secondary Toggle */}
-                      <td className="py-4 px-4 text-center" onClick={(e) => e.stopPropagation()}>
-                        <div className="flex flex-col items-center gap-1">
-                          <Switch
-                            checked={isBookable}
-                            onChange={(e) => handleToggleBookable(item, e.value)}
-                            disabled={isToggling}
-                          />
-                          <span
-                            className={`text-[9px] font-black uppercase tracking-wider ${
-                              isBookable ? 'text-amber-600 ' : 'text-muted'
-                            }`}>
-                            {isBookable ? 'Bookable' : 'Disabled'}
-                          </span>
-                        </div>
-                      </td>
-
-                      {/* 8. Assigned To */}
-                      <td className="py-4 px-4">
-                        {item.assigned_to ? (
-                          <div className="flex items-center gap-2 max-w-[150px]">
-                            {item.assigned_user_avatar ? (
-                              <img
-                                src={resolveImageUrl(item.assigned_user_avatar)}
-                                alt=""
-                                className="w-6 h-6 rounded-full object-cover shrink-0"
-                              />
-                            ) : (
-                              <div className="w-6 h-6 rounded-full bg-purple-500/10 text-purple-600 flex items-center justify-center font-bold text-[10px] shrink-0">
-                                {item.assigned_user_name?.slice(0, 1).toUpperCase() || 'S'}
-                              </div>
-                            )}
-                            <span className="truncate font-bold text-foreground text-[11px]">
-                              {item.assigned_user_name}
-                            </span>
-                          </div>
-                        ) : (
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-surface-subtle text-muted">
-                            Unassigned
-                          </span>
-                        )}
-                      </td>
-
-                      {/* 9. Actions */}
-                      <td className="py-4 px-6 text-right" onClick={(e) => e.stopPropagation()}>
-                        <div className="flex items-center justify-end gap-1">
-                          {/* View details */}
-                          <button
-                            type="button"
-                            title="View Asset Details"
-                            onClick={() => setDetailItemId(item.id)}
-                            className="w-8 h-8 rounded-xl bg-surface hover:bg-surface-subtle border border-border-subtle flex items-center justify-center text-muted hover:text-foreground transition-all cursor-pointer">
-                            <Eye size={14} />
-                          </button>
-
-                          {/* Quick Edit */}
-                          <button
-                            type="button"
-                            title="Edit Asset Details"
-                            onClick={() => {
-                              setEditingItem(item);
-                              setFormModalOpen(true);
-                            }}
-                            className="w-8 h-8 rounded-xl bg-surface hover:bg-surface-subtle border border-border-subtle flex items-center justify-center text-muted hover:text-foreground transition-all cursor-pointer">
-                            <Edit3 size={14} />
-                          </button>
-
-                          {/* Direct Book button if bookable and available */}
-                          {isBookable && item.status === 'Available' && (
-                            <button
-                              type="button"
-                              title="Book Resource Now"
-                              onClick={() => {
-                                setBookTargetItem(item);
-                                setBookModalOpen(true);
-                              }}
-                              className="w-8 h-8 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 border border-amber-500/30 flex items-center justify-center transition-all cursor-pointer">
-                              <CalendarCheck size={14} />
-                            </button>
-                          )}
-
-                          {/* Assign or Return */}
-                          {item.status === 'Assigned' ? (
-                            <button
-                              type="button"
-                              title="Return Asset to Inventory"
-                              onClick={() => handleUnassign(item)}
-                              className="w-8 h-8 rounded-xl bg-purple-500/10 hover:bg-purple-500/20 text-purple-600 border border-purple-500/30 flex items-center justify-center transition-all cursor-pointer">
-                              <RotateCcw size={14} />
-                            </button>
-                          ) : item.status === 'Available' ? (
-                            <button
-                              type="button"
-                              title="Assign to Staff Member"
-                              onClick={() => {
-                                setAssignTargetItem(item);
-                                setAssignModalOpen(true);
-                              }}
-                              className="w-8 h-8 rounded-xl bg-purple-500/10 hover:bg-purple-500/20 text-purple-600 border border-purple-500/30 flex items-center justify-center transition-all cursor-pointer">
-                              <UserCheck size={14} />
-                            </button>
-                          ) : null}
-
-                          {/* Maintenance */}
-                          {item.status === 'Under Maintenance' ? (
-                            <button
-                              type="button"
-                              title="Complete Maintenance"
-                              onClick={() => {
-                                setMaintenanceTargetItem(item);
-                                setMaintenanceMode('complete');
-                                setMaintenanceModalOpen(true);
-                              }}
-                              className="w-8 h-8 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 border border-emerald-500/30 flex items-center justify-center transition-all cursor-pointer">
-                              <CheckCircle2 size={14} />
-                            </button>
-                          ) : item.status !== 'Retired' ? (
-                            <button
-                              type="button"
-                              title="Send for Maintenance"
-                              onClick={() => {
-                                setMaintenanceTargetItem(item);
-                                setMaintenanceMode('start');
-                                setMaintenanceModalOpen(true);
-                              }}
-                              className="w-8 h-8 rounded-xl bg-surface hover:bg-surface-subtle border border-border-subtle flex items-center justify-center text-muted hover:text-amber-600 transition-all cursor-pointer">
-                              <Wrench size={14} />
-                            </button>
-                          ) : null}
-
-                          {/* Retire / Delete */}
-                          <button
-                            type="button"
-                            title="Retire or Delete Asset"
-                            onClick={() => {
-                              setItemToDelete(item);
-                              setConfirmDialogVisible(true);
-                            }}
-                            className="w-8 h-8 rounded-xl bg-surface hover:bg-rose-50 border border-border-subtle flex items-center justify-center text-muted hover:text-rose-600 transition-all cursor-pointer">
-                            <Trash2 size={14} />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Pagination Footer */}
-        {totalPages > 1 && (
-          <div className="p-4 border-t border-border-subtle flex items-center justify-between gap-4">
-            <span className="text-xs text-muted font-bold">
-              Page {page} of {totalPages} ({totalItems} total items)
-            </span>
-            <div className="flex items-center gap-2">
-              <Button
-                variant="secondary"
-                disabled={page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="text-xs font-bold rounded-xl px-3 h-8">
-                <ChevronLeft size={14} className="mr-1" /> Previous
-              </Button>
-              <Button
-                variant="secondary"
-                disabled={page >= totalPages}
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="text-xs font-bold rounded-xl px-3 h-8">
-                Next <ChevronRight size={14} className="ml-1" />
-              </Button>
-            </div>
-          </div>
+      <div className="flex flex-wrap items-center gap-2 border-y border-border-subtle py-2">
+        <Input value={search} onChange={(event) => {
+          setSearch(event.target.value);
+          setPage(1);
+        }} placeholder="Search asset, ID, serial, or model" prefix={<Search size={14} className="text-muted" />} allowClear aria-label="Search inventory" className="w-full min-w-56 sm:max-w-80" />
+        <Select showSearch optionFilterProp="label" value={selectedCategory} aria-label="Filter by category" className="min-w-36" options={categoryOptions} onChange={(value) => {
+          setSelectedCategory(value);
+          setPage(1);
+        }} />
+        <Select value={selectedStatus} aria-label="Filter by status" className="min-w-32" options={statusOptions} onChange={(value) => {
+          setSelectedStatus(value);
+          setPage(1);
+        }} />
+        <Select value={bookableFilter} aria-label="Filter by booking availability" className="min-w-40" options={bookableOptions} onChange={(value) => {
+          setBookableFilter(value);
+          setPage(1);
+        }} />
+        <Select value={conditionFilter} aria-label="Filter by condition" className="min-w-32" options={conditionOptions} onChange={(value) => {
+          setConditionFilter(value);
+          setPage(1);
+        }} />
+        {(search || selectedCategory || selectedStatus || bookableFilter || conditionFilter) && (
+          <Button type="text" size="small" onClick={clearFilters}>Clear filters</Button>
         )}
+        <Typography.Text className="ml-auto text-xs text-muted">
+          {totalItems} {totalItems === 1 ? 'asset' : 'assets'}
+        </Typography.Text>
       </div>
 
+      <InventoryItemsTable
+        items={items}
+        totalItems={totalItems}
+        page={page}
+        limit={limit}
+        isLoading={isLoading}
+        isFetching={isFetching}
+        isToggling={isToggling}
+        onPageChange={setPage}
+        onLimitChange={setLimit}
+        onView={(item) => setDetailItemId(item.id)}
+        onEdit={(item) => {
+          setEditingItem(item);
+          setFormModalOpen(true);
+        }}
+        onBook={(item) => {
+          setBookTargetItem(item);
+          setBookModalOpen(true);
+        }}
+        onAssign={(item) => {
+          setAssignTargetItem(item);
+          setAssignModalOpen(true);
+        }}
+        onUnassign={handleUnassign}
+        onMaintenance={(item, mode) => {
+          setMaintenanceTargetItem(item);
+          setMaintenanceMode(mode);
+          setMaintenanceModalOpen(true);
+        }}
+        onRetire={(item) => {
+          setItemToDelete(item);
+          setConfirmDialogVisible(true);
+        }}
+        onToggleBookable={handleToggleBookable}
+      />
       {/* Modals */}
       <InventoryFormModal
         isOpen={formModalOpen}

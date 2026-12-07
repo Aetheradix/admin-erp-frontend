@@ -40,7 +40,7 @@ export function WorkDeliveryHeader({
             percent={taskCompletionRate}
             showInfo={false}
             size="small"
-            strokeColor="#E8583A"
+            strokeColor="var(--primary)"
             trailColor="#F3F4F6"
           />
         </div>

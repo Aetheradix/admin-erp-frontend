@@ -24,6 +24,7 @@ export const LANGUAGES = [
 ];
 
 export const THEME_COLORS = [
+  { color: '#176B53', name: 'Aether Evergreen' },
   { color: '#E8583A', name: 'Aether Coral' },
   { color: '#3B82F6', name: 'Ocean Blue' },
   { color: '#10B981', name: 'Emerald Green' },
