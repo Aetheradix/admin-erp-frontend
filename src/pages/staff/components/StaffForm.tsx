@@ -1,4 +1,5 @@
 import { FormField } from '@/components/ui/composed/FormField';
+import { PhoneInput } from '@/components/ui/composed/PhoneInput';
 import { Button } from '@/components/ui/primitives/Button';
 import { Input } from '@/components/ui/primitives/Input';
 import { Select } from '@/components/ui/primitives/Select';
@@ -308,11 +309,10 @@ export const StaffForm = ({ initialData, onSubmit, onCancel }: StaffFormProps) =
           </FormField>
 
           <FormField label="Phone Number" id="staff-phone">
-            <Input
+            <PhoneInput
               id="staff-phone"
-              value={formData.phone}
-              onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-              placeholder="+1 (555) 000-0000"
+              value={formData.phone || ''}
+              onChange={(val) => setFormData({ ...formData, phone: val })}
             />
           </FormField>
 

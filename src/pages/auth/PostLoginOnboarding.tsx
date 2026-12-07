@@ -3,7 +3,9 @@ import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { AuthLayout } from '@/components/layouts/AuthLayout';
 import { FormField } from '@/components/ui/composed/FormField';
+import { PhoneInput } from '@/components/ui/composed/PhoneInput';
 import { Input } from '@/components/ui/primitives/Input';
+import { validateCompositePhone } from '@/utils/countryCodes';
 import { Button } from '@/components/ui/primitives/Button';
 import { showToast } from '@/components/ui/composed/Toast.utils';
 import {
@@ -75,7 +77,7 @@ export default function PostLoginOnboarding() {
     passwordChecks.hasSpecial &&
     passwordChecks.matches;
 
-  const isProfileValid = fullName.trim().length >= 2 && contactNo.trim().length >= 7;
+  const isProfileValid = fullName.trim().length >= 2 && validateCompositePhone(contactNo).valid;
 
   const handleChangePassword = useCallback(async () => {
     if (!isPasswordValid) return;
@@ -521,11 +523,10 @@ export default function PostLoginOnboarding() {
             </FormField>
 
             <FormField label="Contact / Phone Number" required id="onboarding-contact">
-              <Input
+              <PhoneInput
                 id="onboarding-contact"
-                placeholder="+1 (555) 012-3456"
                 value={contactNo}
-                onChange={(e) => setContactNo(e.target.value)}
+                onChange={setContactNo}
                 className="h-12 rounded-xl!"
               />
             </FormField>

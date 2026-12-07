@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { User, Save, Cloud } from 'lucide-react';
 import { Input, Select, DatePicker, Checkbox } from 'antd';
+import { PhoneInput } from '@/components/ui/composed/PhoneInput';
 import dayjs from 'dayjs';
 import type { PersonalDetails } from '@/services/employeeProfileService';
 import { isDataModified } from '@/utils/formDraftManager';
@@ -164,24 +165,20 @@ export function PersonalDetailsSection({
         </div>
         <div>
           <label className={labelClass}>Contact Number *</label>
-          <Input
-            size="large"
+          <PhoneInput
             value={form.contactNumber}
-            onChange={(e) => set('contactNumber', e.target.value)}
-            placeholder="+91 9876543210"
-            className="rounded-xl!"
+            onChange={(val) => set('contactNumber', val)}
             required
+            className="h-10 rounded-xl!"
             disabled={readOnly}
           />
         </div>
         <div>
           <label className={labelClass}>Alternate Contact</label>
-          <Input
-            size="large"
+          <PhoneInput
             value={form.alternateContact || ''}
-            onChange={(e) => set('alternateContact', e.target.value)}
-            placeholder="+91 9876543210"
-            className="rounded-xl!"
+            onChange={(val) => set('alternateContact', val)}
+            className="h-10 rounded-xl!"
             disabled={readOnly}
           />
         </div>
@@ -267,12 +264,10 @@ export function PersonalDetailsSection({
             </div>
             <div className="col-span-2">
               <label className={labelClass}>Phone Number</label>
-              <Input
-                size="large"
+              <PhoneInput
                 value={form.emergencyContactPhone || ''}
-                onChange={(e) => set('emergencyContactPhone', e.target.value)}
-                placeholder="+91 9876543210"
-                className="rounded-xl!"
+                onChange={(val) => set('emergencyContactPhone', val)}
+                className="h-10 rounded-xl!"
                 disabled={readOnly}
               />
             </div>

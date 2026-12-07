@@ -1,5 +1,6 @@
 import { CheckCircle2, User, UserPlus } from 'lucide-react';
 import { Input } from '@/components/ui/composed/Input';
+import { PhoneInput } from '@/components/ui/composed/PhoneInput';
 import type { Vendor } from '@/store/api/financeApiSlice';
 import type { InvoiceForm } from '../../types';
 import type { InvoiceFormErrors } from '../../formValidation';
@@ -82,13 +83,13 @@ export function VendorSection({ form, errors, updateField, vendor }: VendorSecti
         />
 
         <div>
-          <Input
+          <PhoneInput
             label="Vendor Phone Number"
             value={form.billToPhone || ''}
-            onChange={(e) => updateField('billToPhone', e.target.value)}
+            onChange={(val) => updateField('billToPhone', val)}
             error={errors.billToPhone}
             required
-            placeholder="e.g. +91 98765 43210"
+            className="rounded-xl border-gray-300"
           />
         </div>
 

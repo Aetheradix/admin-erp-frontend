@@ -1,6 +1,8 @@
 import { AuthLayout } from '@/components/layouts/AuthLayout';
 import { FormField } from '@/components/ui/composed/FormField';
+import { PhoneInput } from '@/components/ui/composed/PhoneInput';
 import { showToast } from '@/components/ui/composed/Toast.utils';
+import { validateCompositePhone } from '@/utils/countryCodes';
 import { Button } from '@/components/ui/primitives/Button';
 import { Input } from '@/components/ui/primitives/Input';
 import { Select } from '@/components/ui/primitives/Select';
@@ -58,7 +60,6 @@ const SignupPage = () => {
   })();
 
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  const phoneRegex = /^[4-9]\d{9}$/;
 
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -103,11 +104,12 @@ const SignupPage = () => {
       return;
     }
 
-    if (!phoneRegex.test(contactNumber)) {
+    const phoneCheck = validateCompositePhone(contactNumber);
+    if (!phoneCheck.valid) {
       showToast({
         severity: 'error',
         summary: 'Error',
-        detail: 'Enter a valid 10-digit mobile number',
+        detail: phoneCheck.message || 'Enter a valid mobile number',
         life: 3000,
       });
       return;
@@ -250,12 +252,11 @@ const SignupPage = () => {
         </FormField>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <FormField label="Contact Number" required>
-            <Input
-              type="text"
-              placeholder="e.g. 9876543210"
+          <FormField label="Contact Number" required id="signup-phone">
+            <PhoneInput
+              id="signup-phone"
               value={contactNumber}
-              onChange={(e) => setContactNumber(e.target.value.replace(/\D/g, '').slice(0, 10))}
+              onChange={setContactNumber}
               className="h-14 rounded-2xl!"
             />
           </FormField>

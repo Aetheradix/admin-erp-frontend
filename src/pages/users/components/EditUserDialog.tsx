@@ -1,5 +1,6 @@
 import type { Dispatch, SetStateAction } from 'react';
 import { Dialog } from '@/components/ui/composed/Dialog';
+import { PhoneInput } from '@/components/ui/composed/PhoneInput';
 import { Input } from '@/components/ui/primitives/Input';
 import { Select } from '@/components/ui/primitives/Select';
 import { Button } from '@/components/ui/primitives/Button';
@@ -120,10 +121,9 @@ export function EditUserDialog({
 
         <div className="grid grid-cols-2 gap-4">
           <FormField label="Contact Number">
-            <Input
-              placeholder="+1 555-0199"
+            <PhoneInput
               value={form.contactNo}
-              onChange={(e) => updateForm({ contactNo: e.target.value })}
+              onChange={(val) => updateForm({ contactNo: val })}
             />
           </FormField>
           <FormField label="Status">
