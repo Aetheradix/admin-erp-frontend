@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { CreditCard, Save, Eye, EyeOff, AlertTriangle, Cloud } from 'lucide-react';
-import { Input, Select } from 'antd';
+import { Input, Select, Form, Button } from 'antd';
 import type { BankDetails } from '@/services/employeeProfileService';
 import { isDataModified } from '@/utils/formDraftManager';
 
@@ -65,8 +65,7 @@ export function BankDetailsSection({
     });
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = () => {
     if (form.accountNumber !== form.confirmAccountNumber) {
       setAccountMismatch(true);
       return;
@@ -88,7 +87,7 @@ export function BankDetailsSection({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
+    <Form layout="vertical" onFinish={handleSubmit} className="space-y-6">
       <div className="flex items-center gap-3 mb-6">
         <div className="w-10 h-10 rounded-2xl bg-primary/10 flex items-center justify-center">
           <CreditCard size={20} className="text-primary" />
@@ -108,8 +107,8 @@ export function BankDetailsSection({
         </p>
       </div>
 
-      <div className="grid grid-cols-2 gap-5">
-        <div className="col-span-2">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div className="md:col-span-2">
           <label className={labelClass}>Account Holder Name *</label>
           <Input
             size="large"
@@ -240,25 +239,29 @@ export function BankDetailsSection({
       </div>
 
       {!readOnly && (
-        <div className="flex items-center justify-end gap-3 pt-4 border-t border-border-subtle/50">
+        <div className="flex flex-wrap items-center justify-end gap-3 pt-4 border-t border-border-subtle/50">
           {onSaveDraft && (
-            <button
-              type="button"
+            <Button
+              type="default"
+              size="large"
+              icon={<Cloud size={16} className="text-muted" />}
               onClick={handleDraftClick}
-              className="flex items-center gap-2 px-5 py-2.5 rounded-xl border border-border-subtle bg-white hover:bg-surface-subtle text-foreground text-sm font-semibold transition-all">
-              <Cloud size={16} className="text-muted" />
+              className="rounded-xl!">
               Save as Draft
-            </button>
+            </Button>
           )}
-          <button
-            type="submit"
+          <Button
+            type="primary"
+            htmlType="submit"
+            size="large"
+            loading={isSaving}
             disabled={isSaving || accountMismatch}
-            className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-primary text-white text-sm font-bold shadow-md shadow-primary/25 hover:shadow-lg hover:shadow-primary/30 hover:-translate-y-0.5 transition-all disabled:opacity-50">
-            {isSaving ? <i className="pi pi-spin pi-spinner" /> : <Save size={16} />}
+            icon={!isSaving ? <Save size={16} /> : undefined}
+            className="rounded-xl!">
             Save & Continue
-          </button>
+          </Button>
         </div>
       )}
-    </form>
+    </Form>
   );
 }

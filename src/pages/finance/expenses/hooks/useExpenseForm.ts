@@ -2,10 +2,26 @@ import { useCallback, useState, type FormEvent } from 'react';
 import { EXPENSE_CATEGORIES, MULTI_USER_CATEGORIES } from '../constants';
 import type { UserOption } from '../types';
 
+export interface ExpenseFormSubmitPayload {
+  title: string;
+  amount: string | number;
+  expenseDate: string;
+  category: string;
+  vendor_name?: string;
+  payment_mode?: string;
+  receiptFile?: File | null;
+}
+
 interface UseExpenseFormOptions {
   availableUsers: UserOption[];
   onCreate: (formData: FormData) => Promise<void>;
   onClose: () => void;
+}
+
+function isFormEvent(
+  arg: FormEvent<HTMLFormElement> | ExpenseFormSubmitPayload
+): arg is FormEvent<HTMLFormElement> {
+  return 'preventDefault' in arg && typeof arg.preventDefault === 'function';
 }
 
 export function useExpenseForm({ availableUsers, onCreate, onClose }: UseExpenseFormOptions) {
@@ -47,9 +63,28 @@ export function useExpenseForm({ availableUsers, onCreate, onClose }: UseExpense
   }, [onClose]);
 
   const submitForm = useCallback(
-    async (event: FormEvent<HTMLFormElement>) => {
-      event.preventDefault();
-      const formData = new FormData(event.currentTarget);
+    async (eventOrPayload: FormEvent<HTMLFormElement> | ExpenseFormSubmitPayload) => {
+      let formData: FormData;
+
+      if (isFormEvent(eventOrPayload)) {
+        eventOrPayload.preventDefault();
+        formData = new FormData(eventOrPayload.currentTarget);
+      } else {
+        formData = new FormData();
+        formData.append('title', eventOrPayload.title);
+        formData.append('amount', String(eventOrPayload.amount));
+        formData.append('expenseDate', eventOrPayload.expenseDate);
+        formData.append('category', eventOrPayload.category);
+        if (eventOrPayload.vendor_name) {
+          formData.append('vendor_name', eventOrPayload.vendor_name);
+        }
+        if (eventOrPayload.payment_mode) {
+          formData.append('payment_mode', eventOrPayload.payment_mode);
+        }
+        if (eventOrPayload.receiptFile) {
+          formData.append('receipt', eventOrPayload.receiptFile);
+        }
+      }
 
       if (isSharedExpense && selectedUserIds.length > 0) {
         formData.append('is_shared', 'true');

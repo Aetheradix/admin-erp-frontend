@@ -1,7 +1,6 @@
 import type { Dispatch, SetStateAction } from 'react';
-import { Dialog } from '@/components/ui/composed/Dialog';
-import { Button } from '@/components/ui/primitives/Button';
-import { Input } from '@/components/ui/primitives/Input';
+import { Button, Card, Checkbox, Col, Form, Input, Modal, Row } from 'antd';
+import { Building2, Check } from 'lucide-react';
 import type { GeocodingResult } from '@/services/geocodingService';
 import type { Office, OfficeFormData } from '../types';
 import { PlaceSearchSection } from './PlaceSearchSection';
@@ -48,22 +47,45 @@ export function OfficeFormDialog({
   onSelectLocation,
   onDetectLocation,
 }: OfficeFormDialogProps) {
+  const isBusy = isCreating || isUpdating;
+
   return (
-    <Dialog
-      visible={visible}
-      onHide={onHide}
-      header={editingOffice ? 'Edit Office Geofence' : 'Register New Office Geofence'}
-      modal
-      className="w-full max-w-2xl mx-4"
-      contentClassName="p-6 max-h-[85vh] overflow-y-auto"
-      headerClassName="px-6 pt-6 pb-2 text-lg font-black tracking-tight border-none"
-      pt={{
-        root: {
-          className: 'rounded-[28px] overflow-hidden border-none shadow-2xl bg-surface-elevated',
-        },
-        mask: { className: 'backdrop-blur-md bg-black/40' },
-      }}>
-      <form onSubmit={onSubmit} className="flex flex-col gap-4">
+    <Modal
+      open={visible}
+      onCancel={() => {
+        if (!isBusy) onHide();
+      }}
+      width={680}
+      centered
+      destroyOnHidden
+      maskClosable={!isBusy}
+      styles={{ body: { maxHeight: '72vh', overflowY: 'auto', paddingTop: 12, paddingRight: 6 } }}
+      title={
+        <div className="flex items-center gap-2.5">
+          <div className="w-9 h-9 rounded-lg bg-slate-100 text-slate-800 flex items-center justify-center">
+            <Building2 size={18} />
+          </div>
+          <span>{editingOffice ? 'Edit Office Geofence' : 'Register New Office Geofence'}</span>
+        </div>
+      }
+      footer={
+        <div className="flex justify-end gap-2 pt-2">
+          <Button onClick={onHide} disabled={isBusy}>
+            Cancel
+          </Button>
+          <Button
+            type="primary"
+            loading={isBusy}
+            icon={<Check size={14} />}
+            onClick={() => {
+              const fakeEvent = { preventDefault: () => {} } as React.FormEvent;
+              onSubmit(fakeEvent);
+            }}>
+            {isBusy ? 'Saving...' : editingOffice ? 'Save Changes' : 'Create Office'}
+          </Button>
+        </div>
+      }>
+      <Form layout="vertical" component="form" onSubmitCapture={onSubmit} className="space-y-4">
         <PlaceSearchSection
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
@@ -75,42 +97,36 @@ export function OfficeFormDialog({
           onSelectLocation={onSelectLocation}
         />
 
-        {/* BASIC OFFICE DETAILS */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div className="flex flex-col gap-1.5">
-            <label className="text-[11px] font-black text-muted uppercase tracking-wider">
-              Office Name *
-            </label>
-            <Input
-              placeholder="e.g. Bangalore Headquarters"
-              value={formData.name}
-              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-              required
-            />
-          </div>
+        <Row gutter={[12, 0]}>
+          <Col xs={24} sm={12}>
+            <Form.Item label="Office Name" required style={{ marginBottom: 12 }}>
+              <Input
+                placeholder="e.g. Bangalore Headquarters"
+                value={formData.name}
+                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                required
+              />
+            </Form.Item>
+          </Col>
 
-          <div className="flex flex-col gap-1.5">
-            <label className="text-[11px] font-black text-muted uppercase tracking-wider">
-              Timezone
-            </label>
-            <Input
-              placeholder="Asia/Kolkata"
-              value={formData.timezone}
-              onChange={(e) => setFormData({ ...formData, timezone: e.target.value })}
-            />
-          </div>
-        </div>
+          <Col xs={24} sm={12}>
+            <Form.Item label="Timezone" style={{ marginBottom: 12 }}>
+              <Input
+                placeholder="Asia/Kolkata"
+                value={formData.timezone}
+                onChange={(e) => setFormData({ ...formData, timezone: e.target.value })}
+              />
+            </Form.Item>
+          </Col>
+        </Row>
 
-        <div className="flex flex-col gap-1.5">
-          <label className="text-[11px] font-black text-muted uppercase tracking-wider">
-            Complete Address / Landmark
-          </label>
+        <Form.Item label="Complete Address / Landmark" style={{ marginBottom: 12 }}>
           <Input
             placeholder="e.g. 100 Feet Road, HAL 2nd Stage, Indiranagar, Bengaluru"
             value={formData.address}
             onChange={(e) => setFormData({ ...formData, address: e.target.value })}
           />
-        </div>
+        </Form.Item>
 
         <CoordinatesSection
           formData={formData}
@@ -119,62 +135,26 @@ export function OfficeFormDialog({
           onDetectLocation={onDetectLocation}
         />
 
-        {/* Global HQ Designation Toggle */}
-        <div className="flex items-center gap-2.5 p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/25">
-          <input
-            type="checkbox"
-            id="office_hq_checkbox"
+        <Card
+          size="small"
+          style={{ background: '#FFFBEB', borderColor: '#FDE68A', borderRadius: 10 }}>
+          <Checkbox
             checked={formData.is_hq}
-            onChange={(e) => setFormData({ ...formData, is_hq: e.target.checked })}
-            className="rounded accent-amber-500 w-4 h-4 cursor-pointer"
-          />
-          <label
-            htmlFor="office_hq_checkbox"
-            className="text-xs font-black text-amber-900 dark:text-amber-200 cursor-pointer flex flex-col sm:flex-row sm:items-center gap-1">
-            <span>Designate as Organization Global Headquarters (Global HQ)</span>
-          </label>
-        </div>
+            onChange={(e) => setFormData({ ...formData, is_hq: e.target.checked })}>
+            <span className="text-xs font-semibold text-amber-900">
+              Designate as Organization Global Headquarters (Global HQ)
+            </span>
+          </Checkbox>
+        </Card>
 
-        {/* Active Status Checkbox */}
-        <div className="flex items-center gap-2 pt-1">
-          <input
-            type="checkbox"
-            id="office_active_checkbox"
-            checked={formData.is_active}
-            onChange={(e) => setFormData({ ...formData, is_active: e.target.checked })}
-            className="rounded accent-primary w-4 h-4 cursor-pointer"
-          />
-          <label
-            htmlFor="office_active_checkbox"
-            className="text-xs font-bold text-foreground cursor-pointer">
+        <Checkbox
+          checked={formData.is_active}
+          onChange={(e) => setFormData({ ...formData, is_active: e.target.checked })}>
+          <span className="text-xs font-medium text-slate-700">
             Office is active for attendance geofence verification
-          </label>
-        </div>
-
-        {/* Actions */}
-        <div className="flex justify-end gap-3 pt-4 border-t border-border-subtle">
-          <Button
-            type="button"
-            variant="ghost"
-            label="Cancel"
-            onClick={onHide}
-            className="rounded-xl!"
-          />
-          <Button
-            type="submit"
-            disabled={isCreating || isUpdating}
-            label={
-              isCreating || isUpdating
-                ? 'Saving...'
-                : editingOffice
-                  ? 'Save Changes'
-                  : 'Create Office'
-            }
-            icon="pi pi-check"
-            className="rounded-xl! px-6! bg-primary hover:bg-primary-hover text-white font-black"
-          />
-        </div>
-      </form>
-    </Dialog>
+          </span>
+        </Checkbox>
+      </Form>
+    </Modal>
   );
 }

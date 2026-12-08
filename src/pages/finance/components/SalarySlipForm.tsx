@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
-  X,
   Plus,
   Trash2,
   AlertCircle,
@@ -10,7 +9,6 @@ import {
   Calendar,
   IndianRupee,
   UserCheck,
-  Loader2,
   ChevronDown,
   ChevronUp,
   Search,
@@ -18,6 +16,26 @@ import {
   FileSpreadsheet,
   Sparkles,
 } from 'lucide-react';
+import {
+  Alert,
+  Button,
+  Card,
+  Checkbox,
+  Col,
+  Collapse,
+  Divider,
+  Form,
+  Input as AntInput,
+  InputNumber,
+  Modal,
+  Row,
+  Segmented,
+  Select,
+  Space,
+  Spin,
+  Tag,
+  Typography,
+} from 'antd';
 import { useGetUsersQuery } from '@/store/api/userSlice';
 import {
   useGetAllSalarySlipsQuery,
@@ -39,7 +57,6 @@ import { getStoredPayrollSettings } from '@/types/payrollSettings';
 import { calculateTaxForEmployee, type TaxCalculationResult } from '@/utils/taxCalculation';
 import { TaxProjectionModal } from './TaxProjectionModal';
 
-import { Input } from '@/components/ui/composed/Input';
 import { showToast } from '@/components/ui/composed/Toast.utils';
 import {
   generateSlipNumber,
@@ -133,12 +150,18 @@ interface SectionTitleProps {
   description: string;
 }
 
+const { Text, Title } = Typography;
+
 const SectionTitle: React.FC<SectionTitleProps> = ({ icon, title, description }) => (
   <div className="flex items-center gap-2.5 pb-2 border-b border-gray-100">
     <div className="p-2 bg-gray-100 text-gray-800 rounded-xl">{icon}</div>
     <div>
-      <h2 className="text-base font-bold text-gray-900">{title}</h2>
-      <p className="text-xs text-gray-500">{description}</p>
+      <Title level={5} style={{ margin: 0, fontSize: 15 }}>
+        {title}
+      </Title>
+      <Text type="secondary" style={{ fontSize: 12 }}>
+        {description}
+      </Text>
     </div>
   </div>
 );
@@ -2003,8 +2026,8 @@ const SalarySlipForm = ({
   );
   const netSalary = totalEarnings - totalDeductions;
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
 
     const newErrors: Record<string, string> = {};
 
@@ -2435,43 +2458,86 @@ const SalarySlipForm = ({
   const hasCompanyErrors = Boolean(errors.companyName || errors.companyAddress);
   const effectiveCompanyExpanded = isCompanyExpanded || hasCompanyErrors;
 
+  const payCycleOptions = [
+    ...(companyPayrollSettings.enabledPayPeriods.monthly
+      ? [{ value: 'Monthly', label: 'Monthly' }]
+      : []),
+    ...(companyPayrollSettings.enabledPayPeriods.semiMonthly
+      ? [{ value: 'Semi-Monthly', label: 'Semi-Monthly (Twice/Mo)' }]
+      : []),
+    ...(companyPayrollSettings.enabledPayPeriods.biweekly
+      ? [{ value: 'Bi-Weekly', label: 'Bi-Weekly (14-Day Cycle)' }]
+      : []),
+    ...(companyPayrollSettings.enabledPayPeriods.weekly
+      ? [{ value: 'Weekly', label: 'Weekly (7-Day Cycle)' }]
+      : []),
+    ...(companyPayrollSettings.enabledPayPeriods.custom
+      ? [{ value: 'Custom', label: 'Custom Date Range' }]
+      : []),
+  ];
+
   return (
-    <div
-      className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
-      onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="bg-white w-full max-w-6xl max-h-[92vh] rounded-3xl shadow-2xl overflow-hidden flex flex-col">
-        {/* Header */}
-        <div className="flex items-center justify-between px-6 py-5 border-b border-gray-200">
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-xl bg-black text-white flex items-center justify-center">
-              <FileText size={20} />
+    <>
+      <Modal
+        open
+        onCancel={() => {
+          if (!isSubmitting) onClose();
+        }}
+        width={1140}
+        centered
+        maskClosable={false}
+        styles={{
+          body: { maxHeight: '72vh', overflowY: 'auto', paddingTop: 12, paddingRight: 6 },
+        }}
+        title={
+          <div className="flex items-center gap-3 pr-6">
+            <div className="w-10 h-10 rounded-xl bg-black text-white flex items-center justify-center shrink-0">
+              <FileText size={18} />
             </div>
             <div>
-              <h1 className="text-xl font-bold text-gray-900">
+              <span className="text-lg font-bold text-gray-900 block">
                 {isEditing ? 'Edit Salary Slip' : 'Create Salary Slip'}
-              </h1>
-              <p className="text-sm text-gray-500">
+              </span>
+              <span className="text-xs font-normal text-gray-500">
                 {isEditing
                   ? 'Update compensation and payroll details.'
                   : 'Enter compensation and payroll details.'}
-              </p>
+              </span>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="w-10 h-10 rounded-xl flex items-center justify-center hover:bg-gray-100 transition">
-            <X size={20} />
-          </button>
-        </div>
-        <form onSubmit={handleSubmit} noValidate className="overflow-y-auto flex-1">
-          <div className="p-6 space-y-8">
+        }
+        footer={
+          <div className="flex justify-end gap-2 pt-2">
+            <Button size="large" disabled={isSubmitting} onClick={onClose}>
+              Cancel
+            </Button>
+            <Button
+              type="primary"
+              size="large"
+              loading={isSubmitting}
+              disabled={isSubmitting}
+              onClick={() => void handleSubmit()}
+              style={{ backgroundColor: '#111827', borderColor: '#111827' }}>
+              {isSubmitting
+                ? isEditing
+                  ? 'Updating Slip...'
+                  : 'Generating Slip...'
+                : isEditing
+                  ? 'Update Salary Slip'
+                  : 'Generate Salary Slip'}
+            </Button>
+          </div>
+        }>
+        <Form layout="vertical" component="form" onFinish={() => void handleSubmit()}>
+          <div className="space-y-6">
             {Object.keys(errors).length > 0 && (
-              <div className="p-4 rounded-2xl bg-red-50 border border-red-200 flex items-start gap-3 text-red-700 text-sm font-medium">
-                <AlertCircle size={20} className="shrink-0 text-red-500 mt-0.5" />
-                <div>
-                  <p className="font-bold">Proper form filling required to generate salary slip:</p>
-                  <ul className="list-disc list-inside mt-1 space-y-0.5 text-xs text-red-600 font-medium">
+              <Alert
+                type="error"
+                showIcon
+                icon={<AlertCircle size={18} />}
+                message="Proper form filling required to generate salary slip:"
+                description={
+                  <ul className="list-disc list-inside mt-1 space-y-0.5 text-xs">
                     {errors.employeeId && <li>{errors.employeeId}</li>}
                     {errors.monthYear && <li>{errors.monthYear}</li>}
                     {errors.baseSalary && <li>{errors.baseSalary}</li>}
@@ -2485,206 +2551,186 @@ const SalarySlipForm = ({
                     {errors.adjustmentReason && <li>{errors.adjustmentReason}</li>}
                     {errors.earnings && <li>{errors.earnings}</li>}
                   </ul>
-                </div>
-              </div>
+                }
+              />
             )}
 
-            {/* Expandable Company Details Section at Top */}
-            <div className="rounded-2xl border border-gray-200 bg-white shadow-2xs overflow-hidden transition-all">
-              <button
-                type="button"
-                onClick={() => setIsCompanyExpanded(!effectiveCompanyExpanded)}
-                className="w-full flex items-center justify-between p-4 bg-gray-50/80 hover:bg-gray-100/80 transition cursor-pointer text-left">
-                <div className="flex items-center gap-3">
-                  <div className="p-2 bg-gray-200 text-gray-800 rounded-xl">
-                    <Building2 size={18} />
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h2 className="text-sm font-bold text-gray-900">Company Details</h2>
-                      <span className="text-[11px] font-semibold text-gray-600 bg-gray-200/70 px-2 py-0.5 rounded-md">
-                        {formData.companyName || companyShortName}
-                      </span>
+            {/* Expandable Company Details Section */}
+            <Collapse
+              activeKey={effectiveCompanyExpanded ? ['company'] : []}
+              onChange={(keys) =>
+                setIsCompanyExpanded(Array.isArray(keys) ? keys.includes('company') : keys === 'company')
+              }
+              items={[
+                {
+                  key: 'company',
+                  label: (
+                    <div className="flex items-center gap-3">
+                      <div className="p-1.5 bg-gray-200 text-gray-800 rounded-lg">
+                        <Building2 size={16} />
+                      </div>
+                      <div>
+                        <Space size={6}>
+                          <span className="text-sm font-bold text-gray-900">Company Details</span>
+                          <Tag>{formData.companyName || companyShortName}</Tag>
+                        </Space>
+                        <div className="text-xs text-gray-500 line-clamp-1 max-w-xl">
+                          {formData.companyAddress || companyAddress}
+                        </div>
+                      </div>
                     </div>
-                    <p className="text-xs text-gray-500 line-clamp-1 max-w-md">
-                      {formData.companyAddress || companyAddress}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2 text-xs font-semibold text-gray-600">
-                  <span className="hidden sm:inline">
-                    {effectiveCompanyExpanded ? 'Collapse' : 'Expand & Edit'}
-                  </span>
-                  <div className="p-1 rounded-lg bg-white border border-gray-200 text-gray-500">
-                    {effectiveCompanyExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-                  </div>
-                </div>
-              </button>
-
-              {effectiveCompanyExpanded && (
-                <div className="p-5 border-t border-gray-200 bg-white grid grid-cols-1 md:grid-cols-2 gap-4 animate-in fade-in slide-in-from-top-2 duration-200">
-                  <Input
-                    data-field="companyName"
-                    label="Company Name"
-                    value={formData.companyName}
-                    onChange={(e) => updateField('companyName', e.target.value)}
-                    error={errors.companyName}
-                    placeholder="e.g. AETHERADIX"
-                    required
-                  />
-                  <Input
-                    data-field="companyAddress"
-                    label="Company Address"
-                    value={formData.companyAddress}
-                    onChange={(e) => updateField('companyAddress', e.target.value)}
-                    error={errors.companyAddress}
-                    placeholder="e.g. F-N 507, Crystal Tower, IBD Kings Park, Bawadia Kalan, Bhopal, MP | 462039"
-                    required
-                  />
-                </div>
-              )}
-            </div>
+                  ),
+                  children: (
+                    <Row gutter={[16, 4]}>
+                      <Col xs={24} md={12}>
+                        <Form.Item
+                          label="Company Name"
+                          required
+                          validateStatus={errors.companyName ? 'error' : ''}
+                          help={errors.companyName}>
+                          <AntInput
+                            data-field="companyName"
+                            value={formData.companyName}
+                            onChange={(e) => updateField('companyName', e.target.value)}
+                            placeholder={`e.g. ${companyShortName}`}
+                          />
+                        </Form.Item>
+                      </Col>
+                      <Col xs={24} md={12}>
+                        <Form.Item
+                          label="Company Address"
+                          required
+                          validateStatus={errors.companyAddress ? 'error' : ''}
+                          help={errors.companyAddress}>
+                          <AntInput
+                            data-field="companyAddress"
+                            value={formData.companyAddress}
+                            onChange={(e) => updateField('companyAddress', e.target.value)}
+                            placeholder={`e.g. ${companyAddress}`}
+                          />
+                        </Form.Item>
+                      </Col>
+                    </Row>
+                  ),
+                },
+              ]}
+            />
 
             {/* Payroll Type Banner */}
-            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+            <Card size="small" style={{ borderRadius: 12, background: '#F8FAFC' }}>
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <span className="text-xs font-bold uppercase tracking-wider text-slate-700 block">
                     Payroll Type
                   </span>
-                  <p className="text-xs text-slate-500">
+                  <span className="text-xs text-slate-500">
                     Choose standard recurring cycle payroll or an adjustment to rectify past
                     mistakes.
-                  </p>
+                  </span>
                 </div>
 
-                <div className="flex items-center gap-2 bg-slate-200/80 p-1 rounded-xl">
-                  <button
-                    type="button"
-                    onClick={() => updateField('payrollType', 'Regular')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                      (formData.payrollType || 'Regular') === 'Regular'
-                        ? 'bg-black text-white shadow-xs'
-                        : 'text-slate-600 hover:text-black'
-                    }`}>
-                    Regular Payroll
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      updateField('payrollType', 'Adjustment');
-                      if (!formData.adjustmentType)
-                        updateField('adjustmentType', 'Salary Rate Discrepancy');
-                    }}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                      formData.payrollType === 'Adjustment'
-                        ? 'bg-amber-600 text-white shadow-xs'
-                        : 'text-slate-600 hover:text-black'
-                    }`}>
-                    Payroll with Adjustments
-                  </button>
-                </div>
+                <Segmented
+                  value={formData.payrollType || 'Regular'}
+                  options={[
+                    { label: 'Regular Payroll', value: 'Regular' },
+                    { label: 'Payroll with Adjustments', value: 'Adjustment' },
+                  ]}
+                  onChange={(val) => {
+                    const nextType = val as PayrollTypeOption;
+                    updateField('payrollType', nextType);
+                    if (nextType === 'Adjustment' && !formData.adjustmentType) {
+                      updateField('adjustmentType', 'Salary Rate Discrepancy');
+                    }
+                  }}
+                />
               </div>
 
               {formData.payrollType === 'Adjustment' && (
-                <div className="mt-4 pt-4 border-t border-slate-200/80 grid grid-cols-1 md:grid-cols-3 gap-4 animate-in fade-in slide-in-from-top-2 duration-300">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Adjustment Type <span className="text-red-500">*</span>
-                    </label>
-                    <select
-                      value={formData.adjustmentType || 'wrong_rate'}
-                      onChange={(e) => updateField('adjustmentType', e.target.value)}
-                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-black">
-                      <option value="wrong_rate">Wrong Rate / Arrears (wrong_rate)</option>
-                      <option value="tax_correction">
-                        Tax Deducted Discrepancy / Refund (tax_correction)
-                      </option>
-                      <option value="overpayment">
-                        Clawback / Overpayment Recovery (overpayment)
-                      </option>
-                      <option value="underpayment">Underpayment (underpayment)</option>
-                      <option value="arrears">Arrears Payment (arrears)</option>
-                      <option value="other">Other Past Correction (other)</option>
-                    </select>
-                  </div>
+                <div className="mt-4 pt-4 border-t border-slate-200/80">
+                  <Row gutter={[12, 4]}>
+                    <Col xs={24} md={8}>
+                      <Form.Item label="Adjustment Type" required>
+                        <Select
+                          value={formData.adjustmentType || 'wrong_rate'}
+                          onChange={(val) => updateField('adjustmentType', val)}
+                          options={[
+                            { value: 'wrong_rate', label: 'Wrong Rate / Arrears (wrong_rate)' },
+                            {
+                              value: 'tax_correction',
+                              label: 'Tax Deducted Discrepancy / Refund (tax_correction)',
+                            },
+                            {
+                              value: 'overpayment',
+                              label: 'Clawback / Overpayment Recovery (overpayment)',
+                            },
+                            { value: 'underpayment', label: 'Underpayment (underpayment)' },
+                            { value: 'arrears', label: 'Arrears Payment (arrears)' },
+                            { value: 'other', label: 'Other Past Correction (other)' },
+                          ]}
+                        />
+                      </Form.Item>
+                    </Col>
 
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Adjustment Amount (₹) <span className="text-red-500">*</span>
-                    </label>
-                    <div className="relative">
-                      <span className="absolute left-3 top-2 text-xs font-bold text-slate-400">
-                        ₹
-                      </span>
-                      <input
-                        type="number"
-                        value={formData.adjustmentAmount ?? ''}
-                        onChange={(e) => {
-                          const val = Number(e.target.value || 0);
-                          updateField('adjustmentAmount', val);
-                        }}
-                        placeholder="e.g. 10000 or -5000"
-                        className="w-full rounded-xl border border-slate-300 pl-7 pr-3 py-2 text-xs bg-white font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-black"
-                      />
-                    </div>
-                    <span className="text-[10px] text-slate-500 mt-0.5 block">
-                      Positive adds to gross, negative recovers overpayment.
-                    </span>
-                  </div>
+                    <Col xs={24} md={8}>
+                      <Form.Item
+                        label="Adjustment Amount (₹)"
+                        required
+                        extra="Positive adds to gross, negative recovers overpayment.">
+                        <InputNumber
+                          style={{ width: '100%' }}
+                          prefix="₹"
+                          value={formData.adjustmentAmount ?? null}
+                          onChange={(val) => updateField('adjustmentAmount', Number(val || 0))}
+                          placeholder="e.g. 10000 or -5000"
+                        />
+                      </Form.Item>
+                    </Col>
 
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Reference Period
-                    </label>
-                    <input
-                      type="text"
-                      value={formData.referencePeriod || formData.referencedPeriod || ''}
-                      onChange={(e) => {
-                        updateField('referencePeriod', e.target.value);
-                        updateField('referencedPeriod', e.target.value);
-                      }}
-                      placeholder="e.g. April 2026 or Cycle #1"
-                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-black"
-                    />
-                  </div>
+                    <Col xs={24} md={8}>
+                      <Form.Item label="Reference Period">
+                        <AntInput
+                          value={formData.referencePeriod || formData.referencedPeriod || ''}
+                          onChange={(e) => {
+                            updateField('referencePeriod', e.target.value);
+                            updateField('referencedPeriod', e.target.value);
+                          }}
+                          placeholder="e.g. April 2026 or Cycle #1"
+                        />
+                      </Form.Item>
+                    </Col>
 
-                  <div className="md:col-span-2">
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Adjustment Reason (Audit Log) <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      value={formData.adjustmentReason || formData.adjustmentNotes || ''}
-                      onChange={(e) => {
-                        updateField('adjustmentReason', e.target.value);
-                        updateField('adjustmentNotes', e.target.value);
-                      }}
-                      placeholder="e.g. Corrected past basic salary underpayment from April cycle"
-                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-black"
-                    />
-                  </div>
+                    <Col xs={24} md={16}>
+                      <Form.Item label="Adjustment Reason (Audit Log)" required>
+                        <AntInput
+                          value={formData.adjustmentReason || formData.adjustmentNotes || ''}
+                          onChange={(e) => {
+                            updateField('adjustmentReason', e.target.value);
+                            updateField('adjustmentNotes', e.target.value);
+                          }}
+                          placeholder="e.g. Corrected past basic salary underpayment from April cycle"
+                        />
+                      </Form.Item>
+                    </Col>
 
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Reference Slip ID (Optional)
-                    </label>
-                    <input
-                      type="number"
-                      value={formData.referenceSalarySlipId || ''}
-                      onChange={(e) => updateField('referenceSalarySlipId', e.target.value)}
-                      placeholder="e.g. 32"
-                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white font-mono font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-black"
-                    />
-                  </div>
+                    <Col xs={24} md={8}>
+                      <Form.Item label="Reference Slip ID (Optional)">
+                        <AntInput
+                          type="number"
+                          value={formData.referenceSalarySlipId || ''}
+                          onChange={(e) => updateField('referenceSalarySlipId', e.target.value)}
+                          placeholder="e.g. 32"
+                          className="font-mono"
+                        />
+                      </Form.Item>
+                    </Col>
+                  </Row>
 
-                  <div className="md:col-span-3 flex flex-wrap items-center gap-2 pt-1 text-xs">
+                  <Space size={8} wrap className="pt-1">
                     <span className="text-slate-500 font-semibold text-[11px]">
                       Quick Apply to Slip Breakdown:
                     </span>
-                    <button
-                      type="button"
+                    <Button
+                      size="small"
                       onClick={() => {
                         const amt = Math.abs(formData.adjustmentAmount || 10000);
                         updateField('adjustmentAmount', amt);
@@ -2699,13 +2745,12 @@ const SalarySlipForm = ({
                             },
                           ],
                         }));
-                      }}
-                      className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold transition">
+                      }}>
                       + Add Arrears Earning (+₹
                       {Math.abs(formData.adjustmentAmount || 10000).toLocaleString('en-IN')})
-                    </button>
-                    <button
-                      type="button"
+                    </Button>
+                    <Button
+                      size="small"
                       onClick={() => {
                         const amt = Math.abs(formData.adjustmentAmount || 1500);
                         updateField('adjustmentType', 'tax_correction');
@@ -2719,12 +2764,11 @@ const SalarySlipForm = ({
                             },
                           ],
                         }));
-                      }}
-                      className="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-bold transition">
+                      }}>
                       + Add Tax Correction
-                    </button>
-                    <button
-                      type="button"
+                    </Button>
+                    <Button
+                      size="small"
                       onClick={() => {
                         const amt = Math.abs(formData.adjustmentAmount || 5000);
                         updateField('adjustmentAmount', -amt);
@@ -2739,15 +2783,14 @@ const SalarySlipForm = ({
                             },
                           ],
                         }));
-                      }}
-                      className="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 font-bold transition">
+                      }}>
                       + Add Clawback Recovery (-₹
                       {Math.abs(formData.adjustmentAmount || 5000).toLocaleString('en-IN')})
-                    </button>
-                  </div>
+                    </Button>
+                  </Space>
                 </div>
               )}
-            </div>
+            </Card>
 
             {/* Slip Details */}
             <section>
@@ -2756,1032 +2799,1004 @@ const SalarySlipForm = ({
                 title="Salary Slip Details"
                 description="General period details."
               />
-              <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mt-4">
-                {/* Pay Cycle Dropdown */}
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Pay Cycle <span className="text-red-500">*</span>
-                  </label>
-                  <select
-                    value={formData.payCycle || 'Monthly'}
-                    onChange={(e) => handleCycleChange(e.target.value as PayCycleOption)}
-                    className="w-full rounded-xl border border-gray-300 px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-black">
-                    {companyPayrollSettings.enabledPayPeriods.monthly && (
-                      <option value="Monthly">Monthly</option>
-                    )}
-                    {companyPayrollSettings.enabledPayPeriods.semiMonthly && (
-                      <option value="Semi-Monthly">Semi-Monthly (Twice/Mo)</option>
-                    )}
-                    {companyPayrollSettings.enabledPayPeriods.biweekly && (
-                      <option value="Bi-Weekly">Bi-Weekly (14-Day Cycle)</option>
-                    )}
-                    {companyPayrollSettings.enabledPayPeriods.weekly && (
-                      <option value="Weekly">Weekly (7-Day Cycle)</option>
-                    )}
-                    {companyPayrollSettings.enabledPayPeriods.custom && (
-                      <option value="Custom">Custom Date Range</option>
-                    )}
-                  </select>
-                </div>
 
-                {/* Sub-selector for cycles */}
+              <Row gutter={[12, 4]} className="mt-4">
+                <Col xs={24} sm={12} md={4}>
+                  <Form.Item label="Pay Cycle" required>
+                    <Select
+                      value={formData.payCycle || 'Monthly'}
+                      onChange={(val) => handleCycleChange(val as PayCycleOption)}
+                      options={payCycleOptions}
+                    />
+                  </Form.Item>
+                </Col>
+
                 {formData.payCycle === 'Weekly' && (
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Week Period <span className="text-red-500">*</span>
-                    </label>
-                    <select
-                      value={cyclePeriodPart}
-                      onChange={(e) => handlePeriodPartChange(Number(e.target.value))}
-                      className="w-full rounded-xl border border-gray-300 px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-black">
-                      <option value={1}>Week 1 (01 - 07)</option>
-                      <option value={2}>Week 2 (08 - 14)</option>
-                      <option value={3}>Week 3 (15 - 21)</option>
-                      <option value={4}>Week 4 (22 - 28)</option>
-                      <option value={5}>Week 5 (29 - End)</option>
-                    </select>
-                  </div>
+                  <Col xs={24} sm={12} md={4}>
+                    <Form.Item label="Week Period" required>
+                      <Select
+                        value={cyclePeriodPart}
+                        onChange={(val) => handlePeriodPartChange(Number(val))}
+                        options={[
+                          { value: 1, label: 'Week 1 (01 - 07)' },
+                          { value: 2, label: 'Week 2 (08 - 14)' },
+                          { value: 3, label: 'Week 3 (15 - 21)' },
+                          { value: 4, label: 'Week 4 (22 - 28)' },
+                          { value: 5, label: 'Week 5 (29 - End)' },
+                        ]}
+                      />
+                    </Form.Item>
+                  </Col>
                 )}
 
                 {formData.payCycle === 'Bi-Weekly' && (
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Pay Period Half <span className="text-red-500">*</span>
-                    </label>
-                    <select
-                      value={cyclePeriodPart}
-                      onChange={(e) => handlePeriodPartChange(Number(e.target.value))}
-                      className="w-full rounded-xl border border-gray-300 px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-black">
-                      <option value={1}>1st Half (01 - 14)</option>
-                      <option value={2}>2nd Half (15 - End)</option>
-                    </select>
-                  </div>
+                  <Col xs={24} sm={12} md={4}>
+                    <Form.Item label="Pay Period Half" required>
+                      <Select
+                        value={cyclePeriodPart}
+                        onChange={(val) => handlePeriodPartChange(Number(val))}
+                        options={[
+                          { value: 1, label: '1st Half (01 - 14)' },
+                          { value: 2, label: '2nd Half (15 - End)' },
+                        ]}
+                      />
+                    </Form.Item>
+                  </Col>
                 )}
 
                 {formData.payCycle === 'Semi-Monthly' && (
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Semi-Monthly Half <span className="text-red-500">*</span>
-                    </label>
-                    <select
-                      value={cyclePeriodPart}
-                      onChange={(e) => handlePeriodPartChange(Number(e.target.value))}
-                      className="w-full rounded-xl border border-gray-300 px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-black">
-                      <option value={1}>1st Half (01 - 15)</option>
-                      <option value={2}>2nd Half (16 - End)</option>
-                    </select>
-                  </div>
+                  <Col xs={24} sm={12} md={4}>
+                    <Form.Item label="Semi-Monthly Half" required>
+                      <Select
+                        value={cyclePeriodPart}
+                        onChange={(val) => handlePeriodPartChange(Number(val))}
+                        options={[
+                          { value: 1, label: '1st Half (01 - 15)' },
+                          { value: 2, label: '2nd Half (16 - End)' },
+                        ]}
+                      />
+                    </Form.Item>
+                  </Col>
                 )}
 
                 {formData.payCycle === 'Custom' && (
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <label className="block text-xs font-medium text-gray-700 mb-1">
-                        Start Date
-                      </label>
-                      <input
-                        type="date"
-                        value={customStart}
-                        onChange={(e) => handleCustomDatesChange(e.target.value, customEnd)}
-                        className="w-full rounded-xl border border-gray-300 px-2 py-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-black"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium text-gray-700 mb-1">
-                        End Date
-                      </label>
-                      <input
-                        type="date"
-                        value={customEnd}
-                        onChange={(e) => handleCustomDatesChange(customStart, e.target.value)}
-                        className="w-full rounded-xl border border-gray-300 px-2 py-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-black"
-                      />
-                    </div>
-                  </div>
+                  <>
+                    <Col xs={12} md={4}>
+                      <Form.Item label="Start Date">
+                        <AntInput
+                          type="date"
+                          value={customStart}
+                          onChange={(e) => handleCustomDatesChange(e.target.value, customEnd)}
+                        />
+                      </Form.Item>
+                    </Col>
+                    <Col xs={12} md={4}>
+                      <Form.Item label="End Date">
+                        <AntInput
+                          type="date"
+                          value={customEnd}
+                          onChange={(e) => handleCustomDatesChange(customStart, e.target.value)}
+                        />
+                      </Form.Item>
+                    </Col>
+                  </>
                 )}
 
-                {/* Month Dropdown */}
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Month <span className="text-red-500">*</span>
-                  </label>
-                  <select
-                    data-field="monthYear"
-                    value={selectedMonth}
-                    onChange={(e) => handleMonthChange(e.target.value)}
-                    className={`w-full rounded-xl border px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-black ${
-                      errors.monthYear ? 'border-red-500' : 'border-gray-300'
-                    }`}>
-                    {months.map((month: string) => (
-                      <option key={month} value={month}>
-                        {month}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                <Col xs={24} sm={12} md={5}>
+                  <Form.Item
+                    label="Month"
+                    required
+                    validateStatus={errors.monthYear ? 'error' : ''}>
+                    <Select
+                      data-field="monthYear"
+                      value={selectedMonth}
+                      onChange={(val) => handleMonthChange(val)}
+                      options={months.map((m) => ({ value: m, label: m }))}
+                    />
+                  </Form.Item>
+                </Col>
 
-                {/* Year Dropdown */}
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Year <span className="text-red-500">*</span>
-                  </label>
-                  <select
-                    data-field="monthYear"
-                    value={selectedYear}
-                    onChange={(e) => handleYearChange(e.target.value)}
-                    className={`w-full rounded-xl border px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-black ${
-                      errors.monthYear ? 'border-red-500' : 'border-gray-300'
-                    }`}>
-                    {years.map((year) => (
-                      <option key={year} value={year}>
-                        {year}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                <Col xs={12} sm={6} md={4}>
+                  <Form.Item
+                    label="Year"
+                    required
+                    validateStatus={errors.monthYear ? 'error' : ''}>
+                    <Select
+                      data-field="monthYear"
+                      value={Number(selectedYear)}
+                      onChange={(val) => handleYearChange(String(val))}
+                      options={years.map((y) => ({ value: y, label: String(y) }))}
+                    />
+                  </Form.Item>
+                </Col>
 
-                {/* Slip Number / Sequence Input */}
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Slip Seq.{' '}
-                    <span className="text-xs text-gray-400 font-normal">
-                      ({String(slipSequence).padStart(3, '0')})
-                    </span>
-                  </label>
-                  <div className="relative">
-                    <input
-                      type="text"
+                <Col xs={12} sm={6} md={4}>
+                  <Form.Item label={`Slip Seq. (${String(slipSequence).padStart(3, '0')})`}>
+                    <AntInput
                       inputMode="numeric"
-                      pattern="[0-9]*"
                       value={slipSeqInput}
                       onChange={(e) => handleSlipSequenceInputChange(e.target.value)}
                       onBlur={handleSlipSequenceBlur}
-                      placeholder="e.g. 001"
-                      className="w-full rounded-xl border border-gray-300 pl-3 pr-14 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-black font-mono font-bold text-slate-800"
+                      placeholder="001"
+                      className="font-mono font-bold"
+                      suffix={
+                        <Tag className="font-mono" style={{ marginInlineEnd: 0 }}>
+                          #{String(slipSequence).padStart(3, '0')}
+                        </Tag>
+                      }
                     />
-                    <div className="absolute right-2.5 top-2.5 flex items-center pointer-events-none">
-                      <span className="text-[11px] font-mono font-bold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200">
-                        #{String(slipSequence).padStart(3, '0')}
-                      </span>
-                    </div>
-                  </div>
-                </div>
+                  </Form.Item>
+                </Col>
 
-                {/* Payment Status Dropdown */}
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Payment Status
-                  </label>
-                  <select
-                    value={formData.paymentStatus || 'pending'}
-                    onChange={(e) => updateField('paymentStatus', e.target.value)}
-                    className="w-full rounded-xl border border-gray-300 px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-black font-semibold text-slate-800">
-                    <option value="pending">Pending</option>
-                    <option value="paid">Paid</option>
-                  </select>
-                </div>
-              </div>
+                <Col xs={24} sm={12} md={4}>
+                  <Form.Item label="Payment Status">
+                    <Select
+                      value={formData.paymentStatus || 'pending'}
+                      onChange={(val) => updateField('paymentStatus', val)}
+                      options={[
+                        { value: 'pending', label: 'Pending' },
+                        { value: 'paid', label: 'Paid' },
+                      ]}
+                    />
+                  </Form.Item>
+                </Col>
+              </Row>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
-                {/* Pay Slip Number Input with Format Preview and Regenerate Action */}
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="block text-sm font-medium text-gray-700">
-                      Pay Slip Number <span className="text-red-500">*</span>
-                    </label>
-                    <span className="text-[11px] font-mono text-gray-500 bg-gray-100 px-2 py-0.5 rounded-md font-medium">
-                      Format: E[Emp]-[MM][YY][SlipNo]
-                    </span>
-                  </div>
-                  <div className="relative">
-                    <input
-                      type="text"
+              <Row gutter={[16, 4]}>
+                <Col xs={24} md={12}>
+                  <Form.Item
+                    label={
+                      <div className="flex items-center justify-between w-full gap-2">
+                        <span>Pay Slip Number</span>
+                        <Tag style={{ fontSize: 11 }} className="font-mono">
+                          Format: E[Emp]-[MM][YY][SlipNo]
+                        </Tag>
+                      </div>
+                    }
+                    required
+                    validateStatus={errors.paySlipNo ? 'error' : ''}
+                    help={
+                      errors.paySlipNo ? (
+                        errors.paySlipNo
+                      ) : !formData.employeeId ? (
+                        <span className="text-[11px] text-amber-600 flex items-center gap-1">
+                          <AlertCircle size={12} /> Slip number is generated automatically once
+                          employee is selected.
+                        </span>
+                      ) : (
+                        <span className="text-[11px] text-emerald-600">
+                          Generated in format {formatEmployeeCode(formData.employeeId) || 'EMP1'}-
+                          {selectedMonth
+                            ? String(months.indexOf(selectedMonth.toUpperCase()) + 1).padStart(
+                                2,
+                                '0'
+                              )
+                            : '09'}
+                          {String(selectedYear).slice(-2)}
+                          {String(slipSequence).padStart(3, '0')}
+                        </span>
+                      )
+                    }>
+                    <AntInput
                       data-field="paySlipNo"
                       value={formData.paySlipNo}
                       placeholder={
                         formData.employeeId
                           ? `e.g. ${formatEmployeeCode(formData.employeeId)}-0926001`
-                          : 'Select employee to generate (e.g. EMP1-0926001 or X001-0926001)'
+                          : 'Select employee to generate (e.g. EMP1-0926001)'
                       }
                       onChange={(e) => handlePaySlipNoDirectChange(e.target.value)}
-                      className={`w-full rounded-xl border px-3 py-2.5 text-sm bg-white font-mono font-bold tracking-wide focus:outline-none focus:ring-2 focus:ring-black ${
-                        errors.paySlipNo ? 'border-red-500 bg-red-50/20' : 'border-gray-300'
-                      }`}
+                      className="font-mono font-bold"
+                      suffix={
+                        formData.employeeId ? (
+                          <Button
+                            size="small"
+                            type="text"
+                            loading={isFetchingNextSlipNo}
+                            icon={!isFetchingNextSlipNo ? <Sparkles size={13} /> : undefined}
+                            onClick={handleRegenerateSlipNumber}>
+                            {isFetchingNextSlipNo ? 'Fetching...' : 'Regenerate'}
+                          </Button>
+                        ) : undefined
+                      }
                     />
-                    {Boolean(formData.employeeId) && (
-                      <button
-                        type="button"
-                        onClick={handleRegenerateSlipNumber}
-                        disabled={isFetchingNextSlipNo}
-                        title="Fetch Next Unique Payslip Number from backend"
-                        className="absolute right-2 top-2 px-2.5 py-1 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-xs font-semibold flex items-center gap-1 transition disabled:opacity-60 cursor-pointer">
-                        {isFetchingNextSlipNo ? (
-                          <Loader2 size={13} className="text-black animate-spin" />
-                        ) : (
-                          <Sparkles size={13} className="text-black" />
-                        )}
-                        {isFetchingNextSlipNo ? 'Fetching...' : 'Regenerate'}
-                      </button>
-                    )}
-                  </div>
-                  {errors.paySlipNo ? (
-                    <p className="mt-1 text-xs text-red-500 font-medium">{errors.paySlipNo}</p>
-                  ) : !formData.employeeId ? (
-                    <p className="mt-1 text-[11px] text-amber-600 font-medium flex items-center gap-1">
-                      <AlertCircle size={12} /> Slip number is generated automatically once employee
-                      is selected.
-                    </p>
-                  ) : (
-                    <p className="mt-1 text-[11px] text-emerald-600 font-medium flex items-center gap-1">
-                      ✓ Generated in format {formatEmployeeCode(formData.employeeId) || 'EMP1'}-
-                      {selectedMonth
-                        ? String(months.indexOf(selectedMonth.toUpperCase()) + 1).padStart(2, '0')
-                        : '09'}
-                      {String(selectedYear).slice(-2)}
-                      {String(slipSequence).padStart(3, '0')}
-                    </p>
-                  )}
-                </div>
+                  </Form.Item>
+                </Col>
 
-                {/* Auto-Calculated Pay Period */}
-                <Input
-                  data-field="payPeriod"
-                  label="Pay Period Range"
-                  value={
-                    formData.payPeriod ||
-                    calculatePayPeriod(
-                      selectedMonth,
-                      selectedYear,
-                      formData.payCycle,
-                      biWeeklyPeriod
-                    )
-                  }
-                  onChange={(e) => updateField('payPeriod', e.target.value)}
-                  error={errors.payPeriod}
-                  required
-                />
-              </div>
+                <Col xs={24} md={12}>
+                  <Form.Item
+                    label="Pay Period Range"
+                    required
+                    validateStatus={errors.payPeriod ? 'error' : ''}
+                    help={errors.payPeriod}>
+                    <AntInput
+                      data-field="payPeriod"
+                      value={
+                        formData.payPeriod ||
+                        calculatePayPeriod(
+                          selectedMonth,
+                          selectedYear,
+                          formData.payCycle,
+                          biWeeklyPeriod
+                        )
+                      }
+                      onChange={(e) => updateField('payPeriod', e.target.value)}
+                    />
+                  </Form.Item>
+                </Col>
+              </Row>
             </section>
-          </div>
-          {errors.monthYear && <p className="mt-1 text-xs text-red-500 px-6">{errors.monthYear}</p>}
 
-          {/* Employee Details with Auto-Filling Dropdown */}
-          <section className="px-6 pb-6">
-            <SectionTitle
-              icon={<User size={18} />}
-              title="Employee Details"
-              description="Select employee to auto-fill details."
-            />
+            {errors.monthYear && (
+              <Alert type="error" showIcon message={errors.monthYear} />
+            )}
 
-            <div className="mt-4 relative" ref={dropdownRef}>
-              <label className="block text-sm font-semibold text-gray-900 mb-1.5 flex items-center gap-2">
-                <UserCheck size={18} className="text-black" />
-                Search & Select Employee
-              </label>
+            {/* Employee Details with Auto-Filling Dropdown */}
+            <section>
+              <SectionTitle
+                icon={<User size={18} />}
+                title="Employee Details"
+                description="Select employee to auto-fill details."
+              />
 
-              <div className="relative">
-                <Search className="absolute left-3.5 top-3 text-gray-400" size={16} />
-                <input
-                  type="text"
-                  data-field="employeeId"
-                  id="employeeId"
-                  value={searchTerm}
-                  onFocus={() => {
-                    setIsDropdownOpen(true);
-                    if (highlightedIndex < 0 && displayedUsers.length > 0) {
+              <div className="mt-4 relative" ref={dropdownRef}>
+                <Form.Item
+                  label={
+                    <span className="flex items-center gap-1.5 font-semibold">
+                      <UserCheck size={16} /> Search & Select Employee
+                    </span>
+                  }
+                  validateStatus={errors.employeeId ? 'error' : ''}
+                  help={errors.employeeId}>
+                  <AntInput
+                    data-field="employeeId"
+                    id="employeeId"
+                    size="large"
+                    prefix={<Search size={15} className="text-gray-400" />}
+                    value={searchTerm}
+                    placeholder="Type name or ID to search employee..."
+                    onFocus={() => {
+                      setIsDropdownOpen(true);
+                      if (highlightedIndex < 0 && displayedUsers.length > 0) {
+                        setHighlightedIndex(0);
+                      }
+                    }}
+                    onChange={(e) => {
+                      setSearchTerm(e.target.value);
+                      setIsDropdownOpen(true);
                       setHighlightedIndex(0);
-                    }
-                  }}
-                  onChange={(e) => {
-                    setSearchTerm(e.target.value);
-                    setIsDropdownOpen(true);
-                    setHighlightedIndex(0);
-                  }}
-                  onKeyDown={(e) => {
-                    if (!isDropdownOpen) {
-                      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                    }}
+                    onKeyDown={(e) => {
+                      if (!isDropdownOpen && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
                         setIsDropdownOpen(true);
                         setHighlightedIndex(0);
                         return;
                       }
-                    }
-                    if (e.key === 'ArrowDown') {
-                      e.preventDefault();
-                      setHighlightedIndex((prev) =>
-                        prev < displayedUsers.length - 1 ? prev + 1 : 0
-                      );
-                    } else if (e.key === 'ArrowUp') {
-                      e.preventDefault();
-                      setHighlightedIndex((prev) =>
-                        prev > 0 ? prev - 1 : displayedUsers.length - 1
-                      );
-                    } else if (e.key === 'Enter') {
-                      if (
-                        isDropdownOpen &&
-                        highlightedIndex >= 0 &&
-                        highlightedIndex < displayedUsers.length
-                      ) {
+                      if (e.key === 'ArrowDown') {
                         e.preventDefault();
-                        handleSelectEmployee(displayedUsers[highlightedIndex]);
+                        setHighlightedIndex((prev) =>
+                          prev < displayedUsers.length - 1 ? prev + 1 : 0
+                        );
+                      } else if (e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        setHighlightedIndex((prev) =>
+                          prev > 0 ? prev - 1 : displayedUsers.length - 1
+                        );
+                      } else if (e.key === 'Enter') {
+                        if (
+                          isDropdownOpen &&
+                          highlightedIndex >= 0 &&
+                          highlightedIndex < displayedUsers.length
+                        ) {
+                          e.preventDefault();
+                          handleSelectEmployee(displayedUsers[highlightedIndex]);
+                        }
+                      } else if (e.key === 'Escape') {
+                        e.preventDefault();
+                        setIsDropdownOpen(false);
                       }
-                    } else if (e.key === 'Escape') {
-                      e.preventDefault();
-                      setIsDropdownOpen(false);
+                    }}
+                    allowClear
+                    onClear={clearEmployeeSearch}
+                    suffix={
+                      isLoadingUsers ? (
+                        <Spin size="small" />
+                      ) : (
+                        <ChevronDown
+                          size={16}
+                          className={`cursor-pointer transition-transform text-gray-400 ${isDropdownOpen ? 'rotate-180' : ''}`}
+                          onClick={() => setIsDropdownOpen((prev) => !prev)}
+                        />
+                      )
                     }
-                  }}
-                  placeholder="Type name or ID to search employee..."
-                  className="w-full border border-gray-200 rounded-xl pl-9 pr-16 py-2.5 text-sm outline-none focus:border-black focus:ring-1 focus:ring-black/10 transition"
-                />
+                  />
+                </Form.Item>
 
-                <div className="absolute right-3 top-2.5 flex items-center gap-1 text-gray-400">
-                  {searchTerm && (
-                    <button
-                      type="button"
-                      onClick={clearEmployeeSearch}
-                      className="p-0.5 hover:text-black hover:bg-gray-100 rounded-md transition"
-                      title="Clear search">
-                      <X size={15} />
-                    </button>
-                  )}
-                  {isLoadingUsers ? (
-                    <Loader2 size={16} className="animate-spin text-black" />
-                  ) : (
-                    <ChevronDown
-                      size={18}
-                      className={`cursor-pointer transition-transform ${isDropdownOpen ? 'rotate-180' : ''}`}
-                      onClick={() => setIsDropdownOpen((prev) => !prev)}
-                    />
-                  )}
-                </div>
-              </div>
+                {isDropdownOpen && (
+                  <Card
+                    size="small"
+                    styles={{ body: { padding: 0, maxHeight: 240, overflowY: 'auto' } }}
+                    style={{
+                      position: 'absolute',
+                      zIndex: 1050,
+                      width: '100%',
+                      top: 72,
+                      boxShadow: '0 10px 25px rgba(0,0,0,0.12)',
+                    }}>
+                    {isLoadingUsers ? (
+                      <div className="p-4 text-center text-xs text-gray-500">
+                        <Spin size="small" /> Loading employees...
+                      </div>
+                    ) : displayedUsers.length === 0 ? (
+                      <div className="p-4 text-center text-xs text-gray-500">
+                        No matching employees found
+                      </div>
+                    ) : (
+                      displayedUsers.map((empUser, idx) => {
+                        const id = empUser.id || empUser._id || empUser.employeeId || `emp-${idx}`;
+                        const name = getEmployeeName(empUser);
+                        const empId = empUser.employeeId ?? empUser.id ?? empUser._id ?? 'N/A';
+                        const role = empUser.position || empUser.designation || empUser.role || '';
+                        const account =
+                          empUser.bank_account_number ||
+                          empUser.account_number ||
+                          empUser.accountNumber ||
+                          empUser.bank_account ||
+                          empUser.bankAccount ||
+                          '';
+                        const salary =
+                          empUser.base_salary ||
+                          empUser.basic_salary ||
+                          empUser.baseSalary ||
+                          empUser.salary ||
+                          '';
+                        const isHighlighted = idx === highlightedIndex;
 
-              {isDropdownOpen && (
-                <div className="absolute z-50 mt-1 w-full bg-white border border-gray-200 rounded-xl shadow-xl max-h-60 overflow-y-auto">
-                  {isLoadingUsers ? (
-                    <div className="p-3 text-center text-xs text-gray-500">
-                      Loading employees...
-                    </div>
-                  ) : displayedUsers.length === 0 ? (
-                    <div className="p-3 text-center text-xs text-gray-500">
-                      No matching employees found
-                    </div>
-                  ) : (
-                    displayedUsers.map((user, idx) => {
-                      const id = user.id || user._id || user.employeeId || `emp-${idx}`;
-                      const name = getEmployeeName(user);
-                      const empId = user.employeeId ?? user.id ?? user._id ?? 'N/A';
-                      const role = user.position || user.designation || user.role || '';
-                      const account =
-                        user.bank_account_number ||
-                        user.account_number ||
-                        user.accountNumber ||
-                        user.bank_account ||
-                        user.bankAccount ||
-                        '';
-                      const salary =
-                        user.base_salary ||
-                        user.basic_salary ||
-                        user.baseSalary ||
-                        user.salary ||
-                        '';
-                      const isHighlighted = idx === highlightedIndex;
-
-                      return (
-                        <div
-                          key={id}
-                          onMouseEnter={() => setHighlightedIndex(idx)}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleSelectEmployee(user);
-                          }}
-                          className={`px-4 py-2.5 cursor-pointer flex justify-between items-center border-b border-gray-100 last:border-none transition ${
-                            isHighlighted ? 'bg-gray-100' : 'hover:bg-gray-50'
-                          }`}>
-                          <div>
-                            <p className="text-sm font-semibold text-gray-900">{name}</p>
-                            <p className="text-xs text-gray-500">
-                              {role || 'Employee'}
-                              {account ? ` • Acc: ${account}` : ''}
-                              {salary ? ` • ₹${Number(salary).toLocaleString('en-IN')}` : ''}
-                            </p>
+                        return (
+                          <div
+                            key={id}
+                            onMouseEnter={() => setHighlightedIndex(idx)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleSelectEmployee(empUser);
+                            }}
+                            className={`px-4 py-2.5 cursor-pointer flex justify-between items-center border-b border-gray-100 last:border-none transition ${
+                              isHighlighted ? 'bg-gray-100' : 'hover:bg-gray-50'
+                            }`}>
+                            <div>
+                              <p className="text-sm font-semibold text-gray-900 m-0">{name}</p>
+                              <p className="text-xs text-gray-500 m-0">
+                                {role || 'Employee'}
+                                {account ? ` • Acc: ${account}` : ''}
+                                {salary ? ` • ₹${Number(salary).toLocaleString('en-IN')}` : ''}
+                              </p>
+                            </div>
+                            <Tag className="font-mono">{String(empId)}</Tag>
                           </div>
-                          <span className="text-xs bg-gray-100 px-2 py-1 rounded text-gray-600 font-mono font-medium">
-                            {String(empId)}
-                          </span>
+                        );
+                      })
+                    )}
+                  </Card>
+                )}
+
+                {formData.employeeId && (
+                  <Card size="small" style={{ background: '#F9FAFB', marginBottom: 12 }}>
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <Space size={8}>
+                        <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" />
+                        <span className="font-semibold text-gray-900">{formData.employeeName}</span>
+                        <Tag className="font-mono">
+                          Code: {formatEmployeeCode(formData.employeeId)}
+                        </Tag>
+                      </Space>
+                      <Space size={6}>
+                        <span className="text-gray-500">Generated Slip No:</span>
+                        <Tag color="default" className="font-mono font-bold">
+                          {formData.paySlipNo || 'Pending generation'}
+                        </Tag>
+                      </Space>
+                    </div>
+                  </Card>
+                )}
+              </div>
+
+              {/* Mapped Employee Fields */}
+              <Row gutter={[12, 4]}>
+                <Col xs={24} sm={12} md={5}>
+                  <Form.Item
+                    label="Employee Name"
+                    required
+                    validateStatus={errors.employeeName ? 'error' : ''}
+                    help={errors.employeeName}>
+                    <AntInput
+                      value={formData.employeeName}
+                      onChange={(e) => updateField('employeeName', e.target.value)}
+                    />
+                  </Form.Item>
+                </Col>
+                <Col xs={24} sm={12} md={5}>
+                  <Form.Item
+                    label="Employee ID / Code"
+                    required
+                    validateStatus={errors.employeeId ? 'error' : ''}
+                    help={errors.employeeId}>
+                    <AntInput
+                      value={formData.employeeId}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        updateField('employeeId', val);
+                        if (val.trim() && formData.monthYear) {
+                          const regenerated = generateSlipNumber(
+                            val,
+                            formData.monthYear,
+                            slipSequence
+                          );
+                          updateField('paySlipNo', regenerated);
+                        }
+                      }}
+                    />
+                  </Form.Item>
+                </Col>
+                <Col xs={24} sm={12} md={4}>
+                  <Form.Item label="Designation / Role">
+                    <AntInput
+                      value={formData.position}
+                      onChange={(e) => updateField('position', e.target.value)}
+                    />
+                  </Form.Item>
+                </Col>
+                <Col xs={24} sm={12} md={5}>
+                  <Form.Item label="Bank Account Number">
+                    <AntInput
+                      value={formData.accountNumber}
+                      onChange={(e) => updateField('accountNumber', e.target.value)}
+                      placeholder="e.g. 123456789012"
+                    />
+                  </Form.Item>
+                </Col>
+                <Col xs={24} sm={12} md={5}>
+                  <Form.Item
+                    label="Base Salary (₹)"
+                    required
+                    validateStatus={errors.baseSalary ? 'error' : ''}
+                    help={errors.baseSalary}>
+                    <InputNumber
+                      data-field="baseSalary"
+                      style={{ width: '100%' }}
+                      prefix="₹"
+                      min={0}
+                      value={formData.baseSalary === '' ? null : Number(formData.baseSalary)}
+                      onChange={(rawVal) => {
+                        const val = rawVal === null ? '' : Number(rawVal);
+                        updateField('baseSalary', val);
+                        setFormData((prev) => {
+                          const updated = [...prev.earnings];
+                          const bIdx = updated.findIndex(
+                            (item) =>
+                              item.name.toLowerCase().includes('basic') ||
+                              item.name.toLowerCase().includes('base')
+                          );
+                          const numVal = Number(val || 0);
+                          if (bIdx !== -1) {
+                            updated[bIdx] = { ...updated[bIdx], amount: numVal };
+                          } else if (updated.length > 0) {
+                            updated[0] = { ...updated[0], amount: numVal };
+                          } else {
+                            updated.push({ name: 'Basic Pay', amount: numVal });
+                          }
+
+                          const hraIdx = updated.findIndex(
+                            (item) =>
+                              item.name.toLowerCase().includes('hra') ||
+                              item.name.toLowerCase().includes('house rent')
+                          );
+                          const calculatedHra = numVal > 0 ? Math.round(numVal * 0.5) : 0;
+                          if (hraIdx !== -1) {
+                            updated[hraIdx] = { ...updated[hraIdx], amount: calculatedHra };
+                          } else if (calculatedHra > 0) {
+                            updated.push({
+                              name: 'House Rent Allowance (HRA)',
+                              amount: calculatedHra,
+                            });
+                          }
+
+                          const sumEarn = updated.reduce((s, it) => s + (Number(it.amount) || 0), 0);
+                          const mult =
+                            prev.payCycle === 'Weekly'
+                              ? 52
+                              : prev.payCycle === 'Bi-Weekly'
+                                ? 26
+                                : prev.payCycle === 'Semi-Monthly'
+                                  ? 24
+                                  : 12;
+                          const newCtc =
+                            !isCtcManualOverride && sumEarn > 0
+                              ? sumEarn * mult
+                              : prev.totalCompensation;
+
+                          return {
+                            ...prev,
+                            baseSalary: val,
+                            earnings: updated,
+                            totalCompensation: newCtc,
+                          };
+                        });
+                      }}
+                      placeholder="50000"
+                    />
+                  </Form.Item>
+                </Col>
+              </Row>
+
+              {/* Statutory Tax & Total Compensation Details */}
+              <Card size="small" style={{ background: '#F9FAFB', borderRadius: 12 }}>
+                <Row gutter={[16, 4]}>
+                  <Col xs={24} md={8}>
+                    <Form.Item label="Annual Total Comp / CTC (₹)" style={{ marginBottom: 4 }}>
+                      <InputNumber
+                        style={{ width: '100%' }}
+                        prefix="₹"
+                        min={0}
+                        value={
+                          formData.totalCompensation === '' ||
+                          formData.totalCompensation === undefined
+                            ? null
+                            : Number(formData.totalCompensation)
+                        }
+                        onChange={(val) => {
+                          const next = val === null ? '' : val;
+                          updateField('totalCompensation', next);
+                          setIsCtcManualOverride(val !== null);
+                        }}
+                        placeholder="1200000"
+                      />
+                    </Form.Item>
+                  </Col>
+                  <Col xs={24} md={8}>
+                    <Form.Item label="Tax Regime" style={{ marginBottom: 4 }}>
+                      <Select
+                        value={formData.taxRegime || 'New Regime'}
+                        onChange={(val) =>
+                          updateField('taxRegime', val as 'New Regime' | 'Old Regime')
+                        }
+                        options={[
+                          {
+                            value: 'New Regime',
+                            label: 'New Regime (Standard ₹75k, Nil up to ₹12L)',
+                          },
+                          {
+                            value: 'Old Regime',
+                            label: 'Old Regime (Exemptions 80C/80D/HRA, Nil up to ₹5L)',
+                          },
+                        ]}
+                      />
+                    </Form.Item>
+                  </Col>
+                  <Col xs={24} md={8}>
+                    <Form.Item label="PAN Number" style={{ marginBottom: 4 }}>
+                      <AntInput
+                        value={formData.panNumber || ''}
+                        onChange={(e) => updateField('panNumber', e.target.value.toUpperCase())}
+                        placeholder="e.g. ABCDE1234F"
+                        className="font-mono"
+                      />
+                    </Form.Item>
+                  </Col>
+                </Row>
+              </Card>
+
+              {Boolean(
+                selectedEmployeeObj?.isMidYearJoiner ?? selectedEmployeeObj?.is_mid_year_joiner
+              ) && (
+                <Alert
+                  type="warning"
+                  showIcon
+                  className="mt-3"
+                  message={
+                    <span className="text-xs">
+                      <strong>Mid-Year Joiner Detected:</strong> Previous Employer YTD Gross: ₹
+                      {Number(
+                        selectedEmployeeObj?.previousEmployerYtd?.grossSalary ||
+                          selectedEmployeeObj?.previous_employer_ytd?.grossSalary ||
+                          0
+                      ).toLocaleString('en-IN')}
+                      , TDS Credited: ₹
+                      {Number(
+                        selectedEmployeeObj?.previousEmployerYtd?.tdsDeducted ||
+                          selectedEmployeeObj?.previous_employer_ytd?.tdsDeducted ||
+                          0
+                      ).toLocaleString('en-IN')}
+                      . Cumulative tax slabs and credits are active.
+                    </span>
+                  }
+                />
+              )}
+            </section>
+
+            {/* Attendance & Working Days */}
+            <section>
+              <SectionTitle
+                icon={<Calendar size={18} />}
+                title="Attendance & Working Days"
+                description="Paid vs unpaid days for the cycle."
+              />
+              <Row gutter={[16, 4]} className="mt-4">
+                <Col xs={24} md={12}>
+                  <Form.Item
+                    label="Paid Days"
+                    required
+                    validateStatus={errors.paidDays ? 'error' : ''}
+                    help={errors.paidDays}>
+                    <InputNumber
+                      data-field="paidDays"
+                      style={{ width: '100%' }}
+                      min={0}
+                      value={formData.paidDays}
+                      onChange={(val) => updateField('paidDays', Number(val || 0))}
+                    />
+                  </Form.Item>
+                </Col>
+                <Col xs={24} md={12}>
+                  <Form.Item label="LOP (Loss of Pay) Days">
+                    <InputNumber
+                      style={{ width: '100%' }}
+                      min={0}
+                      value={formData.lopDays}
+                      onChange={(val) => updateField('lopDays', Number(val || 0))}
+                    />
+                  </Form.Item>
+                </Col>
+              </Row>
+            </section>
+
+            {/* Earnings & Deductions Breakdown */}
+            <section>
+              {errors.earnings && (
+                <Alert type="error" showIcon message={errors.earnings} className="mb-3" />
+              )}
+              <Row gutter={[16, 16]}>
+                <Col xs={24} md={12}>
+                  <Card
+                    size="small"
+                    style={{ borderRadius: 12, background: '#F9FAFB', height: '100%' }}
+                    title={
+                      <Space size={8}>
+                        <span className="font-bold text-gray-900 text-sm flex items-center gap-1.5">
+                          <IndianRupee size={16} className="text-emerald-600" /> Earnings
+                        </span>
+                        <Button
+                          size="small"
+                          loading={isFetchingCompensation || isPreviewingCompensation}
+                          icon={
+                            !(isFetchingCompensation || isPreviewingCompensation) ? (
+                              <Sparkles size={12} className="text-emerald-600" />
+                            ) : undefined
+                          }
+                          onClick={handleAutoPopulateCompensation}>
+                          Auto-Populate
+                        </Button>
+                      </Space>
+                    }
+                    extra={
+                      <Button size="small" icon={<Plus size={13} />} onClick={addEarning}>
+                        Add Line
+                      </Button>
+                    }>
+                    <div className="space-y-2.5">
+                      {formData.earnings.map((earning, idx) => (
+                        <div key={idx} className="flex gap-2 items-center">
+                          <AntInput
+                            placeholder="Earning Name"
+                            value={earning.name}
+                            onChange={(e) => updateEarning(idx, 'name', e.target.value)}
+                          />
+                          <InputNumber
+                            style={{ width: 130 }}
+                            min={0}
+                            prefix="₹"
+                            placeholder="Amount"
+                            value={earning.amount}
+                            onChange={(val) => updateEarning(idx, 'amount', Number(val || 0))}
+                          />
+                          {formData.earnings.length > 1 && (
+                            <Button
+                              type="text"
+                              danger
+                              size="small"
+                              icon={<Trash2 size={14} />}
+                              onClick={() => removeEarning(idx)}
+                            />
+                          )}
                         </div>
-                      );
-                    })
-                  )}
-                </div>
-              )}
+                      ))}
+                    </div>
+                    <Divider style={{ margin: '12px 0' }} />
+                    <div className="flex justify-between font-bold text-xs text-gray-900">
+                      <span>Total Earnings</span>
+                      <span className="font-mono">₹{totalEarnings.toLocaleString('en-IN')}</span>
+                    </div>
+                  </Card>
+                </Col>
 
-              {formData.employeeId && (
-                <div className="mt-2.5 flex items-center justify-between p-2.5 rounded-xl bg-gray-50 border border-gray-200 text-xs">
-                  <div className="flex items-center gap-2">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-                    <span className="font-semibold text-gray-900">{formData.employeeName}</span>
-                    <span className="text-gray-500 font-mono">
-                      Code: {formatEmployeeCode(formData.employeeId)}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-gray-500">Generated Slip No:</span>
-                    <span className="font-mono font-bold text-gray-900 bg-white px-2 py-0.5 rounded border border-gray-200">
-                      {formData.paySlipNo || 'Pending generation'}
-                    </span>
-                  </div>
-                </div>
-              )}
-              {errors.employeeId && (
-                <p className="mt-1.5 text-xs text-red-500 font-medium">{errors.employeeId}</p>
-              )}
-            </div>
-
-            {/* Mapped Fields */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 mt-4">
-              <Input
-                label="Employee Name"
-                value={formData.employeeName}
-                onChange={(e) => updateField('employeeName', e.target.value)}
-                error={errors.employeeName}
-                required
-              />
-              <Input
-                label="Employee ID / Code"
-                value={formData.employeeId}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  updateField('employeeId', val);
-                  if (val.trim() && formData.monthYear) {
-                    const regenerated = generateSlipNumber(val, formData.monthYear, slipSequence);
-                    updateField('paySlipNo', regenerated);
-                  }
-                }}
-                error={errors.employeeId}
-                required
-              />
-              <Input
-                label="Designation / Role"
-                value={formData.position}
-                onChange={(e) => updateField('position', e.target.value)}
-              />
-              <Input
-                label="Bank Account Number"
-                value={formData.accountNumber}
-                onChange={(e) => updateField('accountNumber', e.target.value)}
-                placeholder="e.g. 123456789012"
-              />
-              <Input
-                data-field="baseSalary"
-                label="Base Salary (₹)"
-                type="number"
-                value={formData.baseSalary ?? ''}
-                onChange={(e) => {
-                  const val = e.target.value === '' ? '' : Number(e.target.value);
-                  updateField('baseSalary', val);
-                  setFormData((prev) => {
-                    const updated = [...prev.earnings];
-                    const bIdx = updated.findIndex(
-                      (item) =>
-                        item.name.toLowerCase().includes('basic') ||
-                        item.name.toLowerCase().includes('base')
-                    );
-                    const numVal = Number(val || 0);
-                    if (bIdx !== -1) {
-                      updated[bIdx] = { ...updated[bIdx], amount: numVal };
-                    } else if (updated.length > 0) {
-                      updated[0] = { ...updated[0], amount: numVal };
-                    } else {
-                      updated.push({ name: 'Basic Pay', amount: numVal });
+                <Col xs={24} md={12}>
+                  <Card
+                    size="small"
+                    style={{ borderRadius: 12, background: '#F9FAFB', height: '100%' }}
+                    title={
+                      <span className="font-bold text-gray-900 text-sm flex items-center gap-1.5">
+                        <IndianRupee size={16} className="text-red-600" /> Deductions
+                      </span>
                     }
+                    extra={
+                      <Space size={8}>
+                        <Checkbox
+                          checked={deductIncomeTax}
+                          onChange={(e) => handleToggleDeductIncomeTax(e.target.checked)}>
+                          <span className="text-xs font-medium">Deduct TDS</span>
+                        </Checkbox>
+                        <Button size="small" icon={<Plus size={13} />} onClick={addDeduction}>
+                          Add Line
+                        </Button>
+                      </Space>
+                    }>
+                    <div className="space-y-2.5">
+                      {formData.deductions.map((deduction, idx) => (
+                        <div key={idx} className="flex gap-2 items-center">
+                          <AntInput
+                            placeholder="Deduction Name"
+                            value={deduction.name}
+                            onChange={(e) => updateDeduction(idx, 'name', e.target.value)}
+                          />
+                          <InputNumber
+                            style={{ width: 130 }}
+                            min={0}
+                            prefix="₹"
+                            placeholder="Amount"
+                            value={deduction.amount}
+                            onChange={(val) => updateDeduction(idx, 'amount', Number(val || 0))}
+                          />
+                          {formData.deductions.length > 1 && (
+                            <Button
+                              type="text"
+                              danger
+                              size="small"
+                              icon={<Trash2 size={14} />}
+                              onClick={() => removeDeduction(idx)}
+                            />
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                    <Divider style={{ margin: '12px 0' }} />
+                    <div className="flex justify-between font-bold text-xs text-gray-900">
+                      <span>Total Deductions</span>
+                      <span className="font-mono">₹{totalDeductions.toLocaleString('en-IN')}</span>
+                    </div>
+                  </Card>
+                </Col>
+              </Row>
 
-                    // PAY-08: Auto calculate HRA (50% of Basic Pay)
-                    const hraIdx = updated.findIndex(
-                      (item) =>
-                        item.name.toLowerCase().includes('hra') ||
-                        item.name.toLowerCase().includes('house rent')
-                    );
-                    const calculatedHra = numVal > 0 ? Math.round(numVal * 0.5) : 0;
-                    if (hraIdx !== -1) {
-                      updated[hraIdx] = { ...updated[hraIdx], amount: calculatedHra };
-                    } else if (calculatedHra > 0) {
-                      updated.push({ name: 'House Rent Allowance (HRA)', amount: calculatedHra });
-                    }
-
-                    // PAY-06: Auto-calculate Annual CTC from earnings
-                    const sumEarn = updated.reduce((s, it) => s + (Number(it.amount) || 0), 0);
-                    const mult =
-                      prev.payCycle === 'Weekly'
-                        ? 52
-                        : prev.payCycle === 'Bi-Weekly'
-                          ? 26
-                          : prev.payCycle === 'Semi-Monthly'
-                            ? 24
-                            : 12;
-                    const newCtc =
-                      !isCtcManualOverride && sumEarn > 0 ? sumEarn * mult : prev.totalCompensation;
-
-                    return {
-                      ...prev,
-                      baseSalary: val,
-                      earnings: updated,
-                      totalCompensation: newCtc,
-                    };
-                  });
+              {/* Statutory Tax & Projected TDS Widget */}
+              <Card
+                size="small"
+                style={{
+                  marginTop: 16,
+                  borderRadius: 12,
+                  borderColor: '#FCD34D',
+                  background: '#FFFBEB',
                 }}
-                placeholder="e.g. 50000"
-                error={errors.baseSalary}
-                required
-              />
-            </div>
-
-            {/* Statutory Tax & Total Compensation Details */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4 p-3.5 bg-gray-50/80 rounded-xl border border-gray-200">
-              <Input
-                label="Annual Total Comp / CTC (₹)"
-                type="number"
-                value={formData.totalCompensation ?? ''}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  updateField('totalCompensation', val);
-                  if (val !== '') {
-                    setIsCtcManualOverride(true);
-                  } else {
-                    setIsCtcManualOverride(false);
-                  }
-                }}
-                placeholder="e.g. 1200000"
-              />
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Tax Regime</label>
-                <select
-                  value={formData.taxRegime || 'New Regime'}
-                  onChange={(e) =>
-                    updateField('taxRegime', e.target.value as 'New Regime' | 'Old Regime')
-                  }
-                  className="w-full rounded-xl border border-gray-300 px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-black">
-                  <option value="New Regime">New Regime (Standard ₹75k, Nil up to ₹12L)</option>
-                  <option value="Old Regime">
-                    Old Regime (Exemptions 80C/80D/HRA, Nil up to ₹5L)
-                  </option>
-                </select>
-              </div>
-              <Input
-                label="PAN Number"
-                value={formData.panNumber || ''}
-                onChange={(e) => updateField('panNumber', e.target.value.toUpperCase())}
-                placeholder="e.g. ABCDE1234F"
-              />
-            </div>
-
-            {Boolean(
-              selectedEmployeeObj?.isMidYearJoiner ?? selectedEmployeeObj?.is_mid_year_joiner
-            ) && (
-              <div className="mt-3 p-3 bg-amber-50 rounded-xl border border-amber-200 flex items-center justify-between text-xs text-amber-900">
-                <div className="flex items-center gap-2">
-                  <AlertCircle size={15} className="text-amber-600 flex-shrink-0" />
-                  <span>
-                    <strong>Mid-Year Joiner Detected:</strong> Previous Employer YTD Gross: ₹
-                    {Number(
-                      selectedEmployeeObj?.previousEmployerYtd?.grossSalary ||
-                        selectedEmployeeObj?.previous_employer_ytd?.grossSalary ||
-                        0
-                    ).toLocaleString('en-IN')}
-                    , TDS Credited: ₹
-                    {Number(
-                      selectedEmployeeObj?.previousEmployerYtd?.tdsDeducted ||
-                        selectedEmployeeObj?.previous_employer_ytd?.tdsDeducted ||
-                        0
-                    ).toLocaleString('en-IN')}
-                    . Cumulative tax slabs and credits are active.
-                  </span>
-                </div>
-              </div>
-            )}
-          </section>
-
-          {/* Days & Attendance Section */}
-          <section className="px-6 pb-6">
-            <SectionTitle
-              icon={<Calendar size={18} />}
-              title="Attendance & Working Days"
-              description="Paid vs unpaid days for the cycle."
-            />
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
-              <Input
-                data-field="paidDays"
-                label="Paid Days"
-                type="number"
-                value={formData.paidDays}
-                onChange={(e) => updateField('paidDays', Number(e.target.value))}
-                error={errors.paidDays}
-                required
-              />
-              <Input
-                label="LOP (Loss of Pay) Days"
-                type="number"
-                value={formData.lopDays}
-                onChange={(e) => updateField('lopDays', Number(e.target.value))}
-              />
-            </div>
-          </section>
-
-          {/* Earnings & Deductions Breakdown */}
-          <section className="px-6 pb-6">
-            {errors.earnings && (
-              <div className="mb-3 p-3 bg-red-50 border border-red-200 rounded-xl text-xs font-semibold text-red-600 flex items-center gap-2">
-                <AlertCircle size={15} />
-                <span>{errors.earnings}</span>
-              </div>
-            )}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {/* Earnings */}
-              <div className="bg-gray-50/70 p-4 rounded-2xl border border-gray-200">
-                <div className="flex items-center justify-between pb-3 border-b border-gray-200 mb-3">
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-gray-900 text-sm flex items-center gap-1.5">
-                      <IndianRupee size={16} className="text-emerald-600" /> Earnings
-                    </span>
-                    <button
-                      type="button"
-                      onClick={handleAutoPopulateCompensation}
-                      disabled={isFetchingCompensation || isPreviewingCompensation}
-                      title="Auto-fetch and populate salary structure from employee's stored compensation or CTC"
-                      className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-md transition disabled:opacity-50">
-                      {isFetchingCompensation || isPreviewingCompensation ? (
-                        <Loader2 size={12} className="animate-spin" />
-                      ) : (
-                        <Sparkles size={12} className="text-emerald-600" />
-                      )}
-                      Auto-Populate
-                    </button>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={addEarning}
-                    className="text-xs text-black font-semibold flex items-center gap-1 hover:underline">
-                    <Plus size={14} /> Add Line
-                  </button>
-                </div>
-                <div className="space-y-3">
-                  {formData.earnings.map((earning, idx) => (
-                    <div key={idx} className="flex gap-2 items-center">
-                      <input
-                        type="text"
-                        placeholder="Earning Name"
-                        value={earning.name}
-                        onChange={(e) => updateEarning(idx, 'name', e.target.value)}
-                        className="flex-1 border border-gray-200 rounded-lg px-2.5 py-1.5 text-xs focus:border-black outline-none bg-white"
-                      />
-                      <input
-                        type="number"
-                        placeholder="Amount"
-                        value={earning.amount || ''}
-                        onChange={(e) => updateEarning(idx, 'amount', e.target.value)}
-                        className="w-28 border border-gray-200 rounded-lg px-2.5 py-1.5 text-xs focus:border-black outline-none bg-white text-right font-mono"
-                      />
-                      {formData.earnings.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() => removeEarning(idx)}
-                          className="text-gray-400 hover:text-red-500 transition p-1">
-                          <Trash2 size={14} />
-                        </button>
-                      )}
+                title={
+                  <div className="flex items-center gap-2.5 py-1">
+                    <div className="p-1.5 bg-amber-500 text-white rounded-lg">
+                      <Calculator size={16} />
                     </div>
-                  ))}
-                </div>
-                <div className="mt-4 pt-3 border-t border-gray-200 flex justify-between font-bold text-xs text-gray-900">
-                  <span>Total Earnings</span>
-                  <span className="font-mono">₹{totalEarnings.toLocaleString('en-IN')}</span>
-                </div>
-              </div>
-
-              {/* Deductions */}
-              <div className="bg-gray-50/70 p-4 rounded-2xl border border-gray-200">
-                <div className="flex flex-wrap items-center justify-between pb-3 border-b border-gray-200 mb-3 gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-gray-900 text-sm flex items-center gap-1.5">
-                      <IndianRupee size={16} className="text-red-600" /> Deductions
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2.5">
-                    <label
-                      title="When unchecked, Income Tax (TDS) is set to ₹0 unless explicitly checked."
-                      className={`flex items-center gap-1.5 text-xs font-medium cursor-pointer select-none px-2.5 py-1 rounded-lg border transition ${
-                        deductIncomeTax
-                          ? 'bg-amber-100/90 border-amber-300 text-amber-900 font-semibold'
-                          : 'bg-white border-gray-200 text-gray-600 hover:bg-gray-50'
-                      }`}>
-                      <input
-                        type="checkbox"
-                        checked={deductIncomeTax}
-                        onChange={(e) => handleToggleDeductIncomeTax(e.target.checked)}
-                        className="rounded border-gray-300 text-amber-600 focus:ring-amber-500 h-3.5 w-3.5 cursor-pointer"
-                      />
-                      <span>Deduct Income Tax (TDS)</span>
-                    </label>
-                    <button
-                      type="button"
-                      onClick={addDeduction}
-                      className="text-xs text-black font-semibold flex items-center gap-1 hover:underline">
-                      <Plus size={14} /> Add Line
-                    </button>
-                  </div>
-                </div>
-                <div className="space-y-3">
-                  {formData.deductions.map((deduction, idx) => (
-                    <div key={idx} className="flex gap-2 items-center">
-                      <input
-                        type="text"
-                        placeholder="Deduction Name"
-                        value={deduction.name}
-                        onChange={(e) => updateDeduction(idx, 'name', e.target.value)}
-                        className="flex-1 border border-gray-200 rounded-lg px-2.5 py-1.5 text-xs focus:border-black outline-none bg-white"
-                      />
-                      <input
-                        type="number"
-                        placeholder="Amount"
-                        value={deduction.amount || ''}
-                        onChange={(e) => updateDeduction(idx, 'amount', e.target.value)}
-                        className="w-28 border border-gray-200 rounded-lg px-2.5 py-1.5 text-xs focus:border-black outline-none bg-white text-right font-mono"
-                      />
-                      {formData.deductions.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() => removeDeduction(idx)}
-                          className="text-gray-400 hover:text-red-500 transition p-1">
-                          <Trash2 size={14} />
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                </div>
-                <div className="mt-4 pt-3 border-t border-gray-200 flex justify-between font-bold text-xs text-gray-900">
-                  <span>Total Deductions</span>
-                  <span className="font-mono">₹{totalDeductions.toLocaleString('en-IN')}</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Statutory Tax & Projected TDS Widget */}
-            <div className="mt-4 rounded-2xl bg-gradient-to-br from-amber-50/70 via-orange-50/40 to-yellow-50/30 border border-amber-200 overflow-hidden shadow-xs">
-              <div className="p-4 flex flex-wrap items-center justify-between gap-3 bg-amber-500/10 border-b border-amber-200">
-                <div className="flex items-center gap-2.5">
-                  <div className="p-2 bg-amber-500 text-white rounded-xl shadow-xs">
-                    <Calculator size={18} />
-                  </div>
-                  <div>
-                    <h4 className="text-sm font-bold text-gray-900 flex items-center gap-2">
-                      Statutory Tax & TDS Computation ({formData.taxRegime || 'New Regime'})
-                      {Boolean(
-                        selectedEmployeeObj?.isMidYearJoiner ??
-                        selectedEmployeeObj?.is_mid_year_joiner
-                      ) && (
-                        <span className="text-[10px] bg-amber-200 text-amber-900 px-2 py-0.5 rounded-full font-bold">
-                          Mid-Year Joiner
+                    <div>
+                      <Space size={6} wrap>
+                        <span className="text-sm font-bold text-gray-900">
+                          Statutory Tax & TDS Computation ({formData.taxRegime || 'New Regime'})
                         </span>
-                      )}
-                      {!deductIncomeTax ? (
-                        <span className="text-[10px] bg-gray-200 text-gray-700 px-2 py-0.5 rounded-full font-medium">
-                          TDS Not Deducted
-                        </span>
-                      ) : (
-                        <span className="text-[10px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-bold">
-                          TDS Deducted
-                        </span>
-                      )}
-                    </h4>
-                    <p className="text-xs text-gray-600">
-                      Est. Annual CTC: ₹{Number(estimatedAnnualGross).toLocaleString('en-IN')} •
-                      Taxable: ₹
-                      {Number(liveTaxResult?.netTaxableIncome || 0).toLocaleString('en-IN')}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowTaxProjectionModal(true)}
-                    className="px-3 py-1.5 text-xs font-semibold bg-white text-gray-800 border border-gray-300 rounded-xl hover:bg-gray-50 transition flex items-center gap-1.5 shadow-xs">
-                    <FileSpreadsheet size={14} className="text-emerald-600" />
-                    Tax Projection Sheet
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleApplyTds}
-                    disabled={!liveTaxResult || liveTaxResult.projectedMonthlyTds === 0}
-                    className="px-3 py-1.5 text-xs font-semibold bg-amber-600 hover:bg-amber-700 text-white rounded-xl transition flex items-center gap-1.5 shadow-xs disabled:opacity-40">
-                    <Sparkles size={14} />
-                    Apply TDS (₹
-                    {Number(liveTaxResult?.projectedMonthlyTds || 0).toLocaleString('en-IN')})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowTaxCalculator(!showTaxCalculator)}
-                    className="p-1.5 text-gray-500 hover:text-black rounded-lg transition"
-                    title={showTaxCalculator ? 'Collapse Tax Details' : 'Expand Tax Details'}>
-                    {showTaxCalculator ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-                  </button>
-                </div>
-              </div>
-
-              {showTaxCalculator && liveTaxResult && (
-                <div className="p-4 space-y-3">
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                    <div className="p-3 bg-white rounded-xl border border-amber-100 shadow-2xs">
-                      <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400">
-                        Standard Deduction
-                      </span>
-                      <p className="text-sm font-bold text-gray-800 mt-0.5">
-                        ₹{liveTaxResult.standardDeduction.toLocaleString('en-IN')}
-                      </p>
-                    </div>
-                    <div className="p-3 bg-white rounded-xl border border-amber-100 shadow-2xs">
-                      <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400">
-                        Total Annual Tax
-                      </span>
-                      <p className="text-sm font-bold text-gray-800 mt-0.5">
-                        ₹{liveTaxResult.totalAnnualTax.toLocaleString('en-IN')}
-                      </p>
-                    </div>
-                    <div className="p-3 bg-white rounded-xl border border-amber-100 shadow-2xs">
-                      <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400">
-                        Cess (4%)
-                      </span>
-                      <p className="text-sm font-bold text-gray-800 mt-0.5">
-                        ₹{liveTaxResult.healthAndEducationCess.toLocaleString('en-IN')}
-                      </p>
-                    </div>
-                    <div className="p-3 bg-amber-100/60 rounded-xl border border-amber-200 shadow-2xs">
-                      <span className="text-[10px] uppercase font-bold tracking-wider text-amber-900">
-                        Projected Monthly TDS
-                      </span>
-                      <p className="text-sm font-extrabold text-amber-700 font-mono mt-0.5">
-                        ₹{liveTaxResult.projectedMonthlyTds.toLocaleString('en-IN')}/mo
-                      </p>
+                        {Boolean(
+                          selectedEmployeeObj?.isMidYearJoiner ??
+                            selectedEmployeeObj?.is_mid_year_joiner
+                        ) && <Tag color="gold">Mid-Year Joiner</Tag>}
+                        <Tag color={deductIncomeTax ? 'success' : 'default'}>
+                          {deductIncomeTax ? 'TDS Deducted' : 'TDS Not Deducted'}
+                        </Tag>
+                      </Space>
+                      <div className="text-xs font-normal text-gray-600">
+                        Est. Annual CTC: ₹{Number(estimatedAnnualGross).toLocaleString('en-IN')} •
+                        Taxable: ₹
+                        {Number(liveTaxResult?.netTaxableIncome || 0).toLocaleString('en-IN')}
+                      </div>
                     </div>
                   </div>
+                }
+                extra={
+                  <Space size={8} wrap>
+                    <Button
+                      size="small"
+                      icon={<FileSpreadsheet size={13} className="text-emerald-600" />}
+                      onClick={() => setShowTaxProjectionModal(true)}>
+                      Tax Projection Sheet
+                    </Button>
+                    <Button
+                      type="primary"
+                      size="small"
+                      icon={<Sparkles size={13} />}
+                      disabled={!liveTaxResult || liveTaxResult.projectedMonthlyTds === 0}
+                      onClick={handleApplyTds}
+                      style={{ backgroundColor: '#D97706', borderColor: '#D97706' }}>
+                      Apply TDS (₹
+                      {Number(liveTaxResult?.projectedMonthlyTds || 0).toLocaleString('en-IN')})
+                    </Button>
+                    <Button
+                      size="small"
+                      type="text"
+                      icon={showTaxCalculator ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                      onClick={() => setShowTaxCalculator(!showTaxCalculator)}
+                    />
+                  </Space>
+                }>
+                {showTaxCalculator && liveTaxResult && (
+                  <div className="space-y-3">
+                    <Row gutter={[12, 12]}>
+                      <Col xs={12} md={6}>
+                        <Card size="small">
+                          <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400">
+                            Standard Deduction
+                          </span>
+                          <p className="text-sm font-bold text-gray-800 mt-0.5 mb-0">
+                            ₹{liveTaxResult.standardDeduction.toLocaleString('en-IN')}
+                          </p>
+                        </Card>
+                      </Col>
+                      <Col xs={12} md={6}>
+                        <Card size="small">
+                          <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400">
+                            Total Annual Tax
+                          </span>
+                          <p className="text-sm font-bold text-gray-800 mt-0.5 mb-0">
+                            ₹{liveTaxResult.totalAnnualTax.toLocaleString('en-IN')}
+                          </p>
+                        </Card>
+                      </Col>
+                      <Col xs={12} md={6}>
+                        <Card size="small">
+                          <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400">
+                            Cess (4%)
+                          </span>
+                          <p className="text-sm font-bold text-gray-800 mt-0.5 mb-0">
+                            ₹{liveTaxResult.healthAndEducationCess.toLocaleString('en-IN')}
+                          </p>
+                        </Card>
+                      </Col>
+                      <Col xs={12} md={6}>
+                        <Card size="small" style={{ background: '#FEF3C7', borderColor: '#FDE68A' }}>
+                          <span className="text-[10px] uppercase font-bold tracking-wider text-amber-900">
+                            Projected Monthly TDS
+                          </span>
+                          <p className="text-sm font-extrabold text-amber-700 font-mono mt-0.5 mb-0">
+                            ₹{liveTaxResult.projectedMonthlyTds.toLocaleString('en-IN')}/mo
+                          </p>
+                        </Card>
+                      </Col>
+                    </Row>
 
-                  {liveTaxResult.rebate87A > 0 && (
-                    <div className="px-3 py-2 bg-emerald-50 border border-emerald-200 rounded-lg text-xs text-emerald-800 flex items-center gap-2">
-                      <Sparkles size={14} className="text-emerald-600 flex-shrink-0" />
-                      <span>
-                        <strong>Section 87A Zero-Tax Rebate Applied:</strong> Taxable income is
-                        within the ₹{formData.taxRegime === 'Old Regime' ? '5,00,000' : '12,00,000'}{' '}
-                        statutory threshold. Net tax payable is ₹0.
-                      </span>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
+                    {liveTaxResult.rebate87A > 0 && (
+                      <Alert
+                        type="success"
+                        showIcon
+                        icon={<Sparkles size={14} />}
+                        message={
+                          <span className="text-xs">
+                            <strong>Section 87A Zero-Tax Rebate Applied:</strong> Taxable income is
+                            within the ₹{formData.taxRegime === 'Old Regime' ? '5,00,000' : '12,00,000'}{' '}
+                            statutory threshold. Net tax payable is ₹0.
+                          </span>
+                        }
+                      />
+                    )}
+                  </div>
+                )}
+              </Card>
 
-            {/* Signatory & HR Notes Section */}
-            <div className="mt-5 p-4 rounded-2xl bg-gray-50/70 border border-gray-200">
-              <div className="flex flex-wrap items-center justify-between pb-3 border-b border-gray-200 mb-4 gap-2">
-                <div className="flex items-center gap-2">
-                  <div className="p-1.5 bg-gray-200 text-gray-800 rounded-lg">
+              {/* Signatory & HR Notes Section */}
+              <Card
+                size="small"
+                style={{ marginTop: 16, borderRadius: 12, background: '#F9FAFB' }}
+                title={
+                  <Space size={8}>
                     <UserCheck size={16} />
-                  </div>
-                  <div>
-                    <h4 className="text-sm font-bold text-gray-900">
-                      Signatory & HR Discrepancy Note
-                    </h4>
-                    <p className="text-xs text-gray-500">
-                      Select authorized signatory (Admin, Super Admin, Finance Admin, HR Admin) and
-                      review discrepancy note.
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Authorized Signatory Dropdown */}
-              <div className="mb-4">
-                <label className="block text-xs font-semibold text-gray-700 mb-1">
-                  Authorized Signatory (Admin / Super Admin / Finance Admin / HR Admin){' '}
-                  <span className="text-red-500">*</span>
-                </label>
-                <div className="relative">
-                  <select
+                    <div>
+                      <div className="text-sm font-bold text-gray-900">
+                        Signatory & HR Discrepancy Note
+                      </div>
+                      <div className="text-xs font-normal text-gray-500">
+                        Select authorized signatory and review discrepancy note.
+                      </div>
+                    </div>
+                  </Space>
+                }>
+                <Form.Item
+                  label="Authorized Signatory (Admin / Super Admin / Finance Admin / HR Admin)"
+                  required
+                  extra="Only verified administrators and directors appear in this list.">
+                  <Select
+                    showSearch
+                    optionFilterProp="label"
+                    placeholder="-- Select Authorized Signatory --"
                     value={
                       authorizedSignatories.find(
                         (s) =>
                           s.name.toLowerCase() ===
                           (formData.authorizedSignatory || '').toLowerCase()
-                      )?.key || ''
+                      )?.key || undefined
                     }
-                    onChange={(e) => {
-                      const selected = authorizedSignatories.find((s) => s.key === e.target.value);
+                    onChange={(selectedKey) => {
+                      const selected = authorizedSignatories.find((s) => s.key === selectedKey);
                       if (selected) {
                         updateField('authorizedSignatory', selected.name);
                         updateField('signatoryRole', selected.position);
                       }
                     }}
-                    className="w-full border border-gray-300 rounded-xl px-3 py-2.5 text-xs focus:border-black outline-none bg-white font-semibold text-gray-800 shadow-2xs">
-                    <option value="" disabled>
-                      -- Select Authorized Signatory --
-                    </option>
-                    {authorizedSignatories.map((sig) => (
-                      <option key={sig.key} value={sig.key}>
-                        {sig.name} — {sig.position}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <p className="text-[11px] text-gray-400 mt-1">
-                  Only verified administrators and directors appear in this authorized signatory
-                  list.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">
-                    Authorized Signatory Name
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.authorizedSignatory}
-                    onChange={(e) => updateField('authorizedSignatory', e.target.value)}
-                    placeholder="e.g. Seema Srivastava"
-                    className="w-full border border-gray-200 rounded-xl px-3 py-2 text-xs focus:border-black outline-none bg-white font-medium"
+                    options={authorizedSignatories.map((sig) => ({
+                      value: sig.key,
+                      label: `${sig.name} — ${sig.position}`,
+                    }))}
                   />
-                  <p className="text-[11px] text-gray-400 mt-1">
-                    Appears above the designation in the bottom signature block.
+                </Form.Item>
+
+                <Row gutter={[16, 4]}>
+                  <Col xs={24} md={12}>
+                    <Form.Item
+                      label="Authorized Signatory Name"
+                      extra="Appears above the designation in the bottom signature block.">
+                      <AntInput
+                        value={formData.authorizedSignatory}
+                        onChange={(e) => updateField('authorizedSignatory', e.target.value)}
+                        placeholder="e.g. Seema Srivastava"
+                      />
+                    </Form.Item>
+                  </Col>
+                  <Col xs={24} md={12}>
+                    <Form.Item
+                      label="Signatory Role / Designation"
+                      extra="Signatory designation or department title.">
+                      <AntInput
+                        value={formData.signatoryRole}
+                        onChange={(e) => updateField('signatoryRole', e.target.value)}
+                        placeholder="e.g. (Director) or HR Manager"
+                      />
+                    </Form.Item>
+                  </Col>
+                </Row>
+
+                <Form.Item
+                  label="HR Note & Discrepancy Instructions"
+                  style={{ marginBottom: 4 }}
+                  extra='Printed in the "HR Note" box at the bottom right of the salary slip.'>
+                  <AntInput.TextArea
+                    rows={2}
+                    value={formData.hrNote}
+                    onChange={(e) => updateField('hrNote', e.target.value)}
+                    placeholder="e.g. For any discrepancies, please contact the HR department within 3 working days."
+                  />
+                </Form.Item>
+              </Card>
+
+              {/* Net Salary Banner */}
+              <div className="mt-4 p-4 rounded-xl bg-gray-900 text-white flex justify-between items-center">
+                <div>
+                  <p className="text-xs text-gray-400 font-medium m-0">Net Payable Salary</p>
+                  <p className="text-xl font-bold font-mono mt-0.5 m-0">
+                    ₹{netSalary.toLocaleString('en-IN')}
                   </p>
                 </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">
-                    Signatory Role / Designation
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.signatoryRole}
-                    onChange={(e) => updateField('signatoryRole', e.target.value)}
-                    placeholder="e.g. (Director) or HR Manager"
-                    className="w-full border border-gray-200 rounded-xl px-3 py-2 text-xs focus:border-black outline-none bg-white font-medium"
-                  />
-                  <p className="text-[11px] text-gray-400 mt-1">
-                    Signatory designation or department title.
-                  </p>
-                </div>
               </div>
-
-              <div className="mt-3 pt-3 border-t border-gray-100">
-                <label className="block text-xs font-semibold text-gray-700 mb-1">
-                  HR Note & Discrepancy Instructions
-                </label>
-                <textarea
-                  rows={2}
-                  value={formData.hrNote}
-                  onChange={(e) => updateField('hrNote', e.target.value)}
-                  placeholder="e.g. For any discrepancies, please contact the HR department within 3 working days."
-                  className="w-full border border-gray-200 rounded-xl px-3 py-2 text-xs focus:border-black outline-none bg-white resize-y leading-relaxed"
-                />
-                <p className="text-[11px] text-gray-400 mt-1">
-                  Printed in the "HR Note" box at the bottom right of the employee's salary slip.
-                </p>
-              </div>
-            </div>
-
-            {/* Net Salary Banner */}
-            <div className="mt-4 p-4 rounded-2xl bg-black text-white flex justify-between items-center">
-              <div>
-                <p className="text-xs text-gray-400 font-medium">Net Payable Salary</p>
-                <p className="text-xl font-bold font-mono mt-0.5">
-                  ₹{netSalary.toLocaleString('en-IN')}
-                </p>
-              </div>
-            </div>
-          </section>
-
-          {/* Footer Actions */}
-          <div className="px-6 py-4 bg-gray-50 border-t border-gray-200 flex justify-end gap-3 sticky bottom-0">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-5 py-2.5 rounded-xl border border-gray-300 text-sm font-semibold text-gray-700 hover:bg-gray-100 transition">
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="px-6 py-2.5 rounded-xl bg-black text-white text-sm font-semibold hover:bg-gray-800 transition flex items-center gap-2 disabled:opacity-50">
-              {isSubmitting && <Loader2 size={16} className="animate-spin" />}
-              {isSubmitting
-                ? isEditing
-                  ? 'Updating Slip...'
-                  : 'Generating Slip...'
-                : isEditing
-                  ? 'Update Salary Slip'
-                  : 'Generate Salary Slip'}
-            </button>
+            </section>
           </div>
-        </form>
-      </div>
+        </Form>
+      </Modal>
 
       {showTaxProjectionModal && (
         <TaxProjectionModal
@@ -3808,7 +3823,7 @@ const SalarySlipForm = ({
           }}
         />
       )}
-    </div>
+    </>
   );
 };
 

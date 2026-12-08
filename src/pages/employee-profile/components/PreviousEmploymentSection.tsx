@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Briefcase, Plus, Trash2, Save, Upload, Check, Cloud } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Input, Checkbox } from 'antd';
+import { Input, Checkbox, Form, Button } from 'antd';
 import type { EmploymentHistoryEntry, ProfileDocument } from '@/services/employeeProfileService';
 import { addDocument } from '@/services/employeeProfileService';
 import { showToast } from '@/components/ui/composed/Toast.utils';
@@ -129,13 +129,12 @@ export function PreviousEmploymentSection({
     setActiveUploadId(null);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = () => {
     onSave(entries);
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
+    <Form layout="vertical" onFinish={handleSubmit} className="space-y-6">
       <div className="flex items-center justify-between mb-6">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-2xl bg-primary/10 flex items-center justify-center">
@@ -199,7 +198,7 @@ export function PreviousEmploymentSection({
               )}
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className={labelClass}>Company / Employer *</label>
                 <Input
@@ -319,7 +318,7 @@ export function PreviousEmploymentSection({
       </AnimatePresence>
 
       {!readOnly && (
-        <div className="flex items-center justify-between pt-4 border-t border-border-subtle/50">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-border-subtle/50">
           <div>
             {entries.length === 0 && (
               <span className="text-xs text-muted">
@@ -327,26 +326,29 @@ export function PreviousEmploymentSection({
               </span>
             )}
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             {onSaveDraft && (
-              <button
-                type="button"
+              <Button
+                type="default"
+                size="large"
+                icon={<Cloud size={16} className="text-muted" />}
                 onClick={() => onSaveDraft(entries)}
-                className="flex items-center gap-2 px-5 py-2.5 rounded-xl border border-border-subtle bg-white hover:bg-surface-subtle text-foreground text-sm font-semibold transition-all">
-                <Cloud size={16} className="text-muted" />
+                className="rounded-xl!">
                 Save as Draft
-              </button>
+              </Button>
             )}
-            <button
-              type="submit"
-              disabled={isSaving}
-              className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-primary text-white text-sm font-bold shadow-md shadow-primary/25 hover:shadow-lg hover:shadow-primary/30 hover:-translate-y-0.5 transition-all disabled:opacity-50">
-              {isSaving ? <i className="pi pi-spin pi-spinner" /> : <Save size={16} />}
+            <Button
+              type="primary"
+              htmlType="submit"
+              size="large"
+              loading={isSaving}
+              icon={!isSaving ? <Save size={16} /> : undefined}
+              className="rounded-xl!">
               Save & Continue
-            </button>
+            </Button>
           </div>
         </div>
       )}
-    </form>
+    </Form>
   );
 }

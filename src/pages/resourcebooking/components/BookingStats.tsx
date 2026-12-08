@@ -1,18 +1,16 @@
 import { CalendarCheck, Clock3, CircleAlert, CheckCircle2 } from 'lucide-react';
+import { Card, Col, Row } from 'antd';
 
 interface BookingStatsProps {
-  bookings: any[];
+  bookings: Array<{ status?: string }>;
 }
 
 const BookingStats = ({ bookings }: BookingStatsProps) => {
   const total = bookings.length;
-
   const confirmed = bookings.filter(
     (booking) => booking.status?.toLowerCase() === 'confirmed'
   ).length;
-
   const pending = bookings.filter((booking) => booking.status?.toLowerCase() === 'pending').length;
-
   const cancelled = bookings.filter(
     (booking) => booking.status?.toLowerCase() === 'cancelled'
   ).length;
@@ -29,47 +27,46 @@ const BookingStats = ({ bookings }: BookingStatsProps) => {
       label: 'Confirmed',
       value: confirmed,
       icon: CheckCircle2,
-      color: 'text-green-600',
-      bg: 'bg-green-50',
+      color: 'text-emerald-600',
+      bg: 'bg-emerald-50',
     },
     {
       label: 'Pending',
       value: pending,
       icon: Clock3,
-      color: 'text-yellow-600',
-      bg: 'bg-yellow-50',
+      color: 'text-amber-600',
+      bg: 'bg-amber-50',
     },
     {
       label: 'Cancelled',
       value: cancelled,
       icon: CircleAlert,
-      color: 'text-red-600',
-      bg: 'bg-red-50',
+      color: 'text-rose-600',
+      bg: 'bg-rose-50',
     },
   ];
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <Row gutter={[16, 16]}>
       {stats.map((stat) => {
         const Icon = stat.icon;
-
         return (
-          <div key={stat.label} className="rounded-xl border bg-card p-5">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-muted-foreground">{stat.label}</p>
-
-                <p className="mt-2 text-2xl font-semibold">{stat.value}</p>
+          <Col key={stat.label} xs={24} sm={12} lg={6}>
+            <Card size="small" style={{ borderRadius: 14 }} styles={{ body: { padding: 20 } }}>
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-xs font-medium text-slate-500 m-0">{stat.label}</p>
+                  <p className="mt-1.5 text-2xl font-bold text-slate-900 m-0">{stat.value}</p>
+                </div>
+                <div className={`flex h-11 w-11 items-center justify-center rounded-xl ${stat.bg}`}>
+                  <Icon className={`h-5 w-5 ${stat.color}`} />
+                </div>
               </div>
-
-              <div className={`flex h-10 w-10 items-center justify-center rounded-lg ${stat.bg}`}>
-                <Icon className={`h-5 w-5 ${stat.color}`} />
-              </div>
-            </div>
-          </div>
+            </Card>
+          </Col>
         );
       })}
-    </div>
+    </Row>
   );
 };
 

@@ -1,4 +1,4 @@
-import { Phone, Search, UserPlus } from 'lucide-react';
+import { MapPin, Phone, Search, UserPlus } from 'lucide-react';
 import { Input } from '@/components/ui/composed/Input';
 import type { Vendor } from '@/store/api/financeApiSlice';
 
@@ -71,7 +71,10 @@ export function VendorSearchField({
                         </span>
                       )}
                       {(vendor.vendor_city || vendor.city) && (
-                        <span>📍 {vendor.vendor_city || vendor.city}</span>
+                        <span className="inline-flex items-center gap-1">
+                          <MapPin size={11} className="text-gray-400" />
+                          {vendor.vendor_city || vendor.city}
+                        </span>
                       )}
                       {(vendor.vendor_gstin || vendor.gstin) && (
                         <span className="font-mono text-[11px]">

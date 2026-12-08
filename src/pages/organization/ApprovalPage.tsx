@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react';
 import { motion } from 'framer-motion';
+import { Alert, Button, Col, Form, Input, Row, Select } from 'antd';
 import { useAuth } from '@/hooks/useAuth';
 import { usePermission } from '@/hooks/usePermission';
 import { isSuperAdmin, getUserRoles } from '@/utils/pagePermissions';
@@ -70,8 +71,7 @@ function ApprovalPage() {
     }));
   };
 
-  const handleSubmitInvite = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmitInvite = async () => {
     if (!inviteEmail) return;
 
     // Rate-limit invitation dispatches: minimum 10 seconds between invites
@@ -142,44 +142,47 @@ function ApprovalPage() {
           directly to the recipient.
         </p>
 
-        <form onSubmit={handleSubmitInvite} className="flex flex-col md:flex-row gap-3">
-          <input
-            type="email"
-            placeholder="Recipient Email"
-            value={inviteEmail}
-            onChange={(e) => setInviteEmail(e.target.value)}
-            required
-            className="flex-1 text-xs border border-border-subtle rounded-lg px-3 py-2 outline-none focus:border-foreground"
-          />
-
-          <select
-            value={inviteRole}
-            onChange={(e) => setInviteRole(e.target.value as UserRole)}
-            className="text-xs border border-border-subtle rounded-lg px-3 py-2 outline-none">
-            {userroles.map((role) => (
-              <option key={role} value={role}>
-                {role}
-              </option>
-            ))}
-          </select>
-
-          <button
-            type="submit"
-            disabled={isSendingInvite}
-            className="px-4 py-2 rounded-lg text-xs font-bold bg-foreground text-background hover:opacity-90 transition-all disabled:opacity-50">
-            {isSendingInvite ? 'Sending Email...' : 'Send Invitation'}
-          </button>
-        </form>
+        <Form layout="vertical" onFinish={() => void handleSubmitInvite()}>
+          <Row gutter={[12, 8]} align="bottom">
+            <Col xs={24} md={14}>
+              <Form.Item label="Recipient Email" required style={{ marginBottom: 0 }}>
+                <Input
+                  type="email"
+                  placeholder="Recipient Email"
+                  value={inviteEmail}
+                  onChange={(e) => setInviteEmail(e.target.value)}
+                />
+              </Form.Item>
+            </Col>
+            <Col xs={24} sm={12} md={5}>
+              <Form.Item label="Assigned Role" style={{ marginBottom: 0 }}>
+                <Select
+                  value={inviteRole}
+                  onChange={(val) => setInviteRole(val as UserRole)}
+                  options={userroles.map((role) => ({ value: role, label: role }))}
+                />
+              </Form.Item>
+            </Col>
+            <Col xs={24} sm={12} md={5}>
+              <Button
+                type="primary"
+                htmlType="submit"
+                block
+                loading={isSendingInvite}
+                disabled={isSendingInvite}>
+                {isSendingInvite ? 'Sending Email...' : 'Send Invitation'}
+              </Button>
+            </Col>
+          </Row>
+        </Form>
 
         {inviteStatus && (
-          <div
-            className={`mt-4 p-3 rounded-xl border text-xs font-medium ${
-              inviteStatus.type === 'success'
-                ? 'bg-green-500/10 text-green-700 border-green-500/20'
-                : 'bg-red-500/10 text-red-700 border-red-500/20'
-            }`}>
-            {inviteStatus.message}
-          </div>
+          <Alert
+            type={inviteStatus.type}
+            showIcon
+            message={inviteStatus.message}
+            className="mt-4"
+          />
         )}
       </div>
 

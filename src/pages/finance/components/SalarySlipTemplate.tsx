@@ -1,4 +1,5 @@
 import { forwardRef } from 'react';
+import { AlertTriangle } from 'lucide-react';
 import arxLogoFromAssets from '@/assets/ARX_Logo_White_v9SVG.svg';
 import { useCompanyDefaults } from '@/hooks/useCompanyDefaults';
 import {
@@ -304,7 +305,7 @@ const SalarySlipTemplate = forwardRef<HTMLDivElement, SalarySlipTemplateProps>((
               boxShadow: '0 2px 4px rgba(239, 68, 68, 0.1)',
             }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span style={{ fontSize: '16px' }}>⚠️</span>
+              <AlertTriangle size={16} color="#dc2626" />
               <span>
                 THIS SALARY SLIP HAS BEEN MARKED AS VOID. NOT VALID FOR FINANCIAL OR TAX FILING
                 PURPOSES.

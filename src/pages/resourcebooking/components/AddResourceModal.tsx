@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { X } from 'lucide-react';
+import { Building2, Car, Monitor, Package } from 'lucide-react';
+import { Button, Col, Form, Input, InputNumber, Modal, Row, Select, Space } from 'antd';
 
 import type { CreateResourceRequest } from '@/store/api/resourceBookingSlice';
 
@@ -10,188 +10,158 @@ interface AddResourceModalProps {
   isSubmitting?: boolean;
 }
 
+interface AddResourceFormValues {
+  name: string;
+  type: string;
+  location?: string;
+  capacity?: number | null;
+  description?: string;
+}
+
+const RESOURCE_TYPE_OPTIONS = [
+  {
+    value: 'Room',
+    label: (
+      <Space size={6}>
+        <Building2 size={14} className="text-blue-600" />
+        <span>Room</span>
+      </Space>
+    ),
+  },
+  {
+    value: 'Equipment',
+    label: (
+      <Space size={6}>
+        <Monitor size={14} className="text-indigo-600" />
+        <span>Equipment</span>
+      </Space>
+    ),
+  },
+  {
+    value: 'Vehicle',
+    label: (
+      <Space size={6}>
+        <Car size={14} className="text-emerald-600" />
+        <span>Vehicle</span>
+      </Space>
+    ),
+  },
+  {
+    value: 'Other',
+    label: (
+      <Space size={6}>
+        <Package size={14} className="text-slate-600" />
+        <span>Other</span>
+      </Space>
+    ),
+  },
+];
+
 const AddResourceModal = ({
   open,
   onClose,
   onSubmit,
   isSubmitting = false,
 }: AddResourceModalProps) => {
-  const [name, setName] = useState('');
-  const [type, setType] = useState('Equipment');
-  const [location, setLocation] = useState('');
-  const [description, setDescription] = useState('');
-  const [capacity, setCapacity] = useState('');
-
-  if (!open) {
-    return null;
-  }
-
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-
-    if (!name.trim()) {
-      return;
-    }
-
-    const data: CreateResourceRequest = {
-      name: name.trim(),
-      type: type || undefined,
-      location: location.trim() || undefined,
-      description: description.trim() || undefined,
-      capacity: capacity === '' ? null : Number(capacity),
-      is_active: true,
-    };
-
-    // THIS IS THE IMPORTANT PART
-    await onSubmit(data);
-  };
+  const [form] = Form.useForm<AddResourceFormValues>();
 
   const handleClose = () => {
-    if (isSubmitting) {
-      return;
-    }
-
-    setName('');
-    setType('Equipment');
-    setLocation('');
-    setDescription('');
-    setCapacity('');
-
+    if (isSubmitting) return;
+    form.resetFields();
     onClose();
   };
 
+  const handleFinish = async (values: AddResourceFormValues) => {
+    const data: CreateResourceRequest = {
+      name: values.name.trim(),
+      type: values.type || undefined,
+      location: values.location?.trim() || undefined,
+      description: values.description?.trim() || undefined,
+      capacity: values.capacity ?? null,
+      is_active: true,
+    };
+    await onSubmit(data);
+    form.resetFields();
+  };
+
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) {
-          handleClose();
-        }
-      }}>
-      <div
-        className="w-full max-w-lg rounded-xl border bg-background shadow-xl"
-        onMouseDown={(e) => e.stopPropagation()}>
-        {/* HEADER */}
-
-        <div className="flex items-center justify-between border-b px-6 py-4">
+    <Modal
+      open={open}
+      onCancel={handleClose}
+      width={540}
+      centered
+      destroyOnHidden
+      maskClosable={!isSubmitting}
+      title={
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0">
+            <Package size={18} />
+          </div>
           <div>
-            <h2 className="text-lg font-semibold">Add Resource</h2>
-
-            <p className="mt-1 text-sm text-muted-foreground">
+            <div className="text-base font-semibold text-slate-900">Add Resource</div>
+            <div className="text-xs font-normal text-slate-500">
               Add a company resource that can be booked.
-            </p>
+            </div>
           </div>
-
-          <button
-            type="button"
-            onClick={handleClose}
-            disabled={isSubmitting}
-            className="rounded-md p-2 text-muted-foreground hover:bg-muted disabled:opacity-50">
-            <X className="h-5 w-5" />
-          </button>
         </div>
+      }
+      footer={
+        <div className="flex justify-end gap-2 pt-2">
+          <Button onClick={handleClose} disabled={isSubmitting}>
+            Cancel
+          </Button>
+          <Button type="primary" loading={isSubmitting} onClick={() => form.submit()}>
+            {isSubmitting ? 'Adding...' : 'Add Resource'}
+          </Button>
+        </div>
+      }>
+      <Form
+        form={form}
+        layout="vertical"
+        initialValues={{ type: 'Equipment' }}
+        onFinish={handleFinish}
+        className="mt-4">
+        <Form.Item
+          name="name"
+          label="Resource Name"
+          rules={[
+            { required: true, message: 'Resource name is required' },
+            { whitespace: true, message: 'Resource name cannot be blank' },
+          ]}>
+          <Input placeholder="e.g. Conference Room A / MacBook Pro" disabled={isSubmitting} />
+        </Form.Item>
 
-        {/* FORM */}
+        <Row gutter={[12, 0]}>
+          <Col xs={24} sm={12}>
+            <Form.Item name="type" label="Type" rules={[{ required: true }]}>
+              <Select options={RESOURCE_TYPE_OPTIONS} disabled={isSubmitting} />
+            </Form.Item>
+          </Col>
+          <Col xs={24} sm={12}>
+            <Form.Item name="capacity" label="Capacity">
+              <InputNumber
+                min={0}
+                style={{ width: '100%' }}
+                placeholder="e.g. 8"
+                disabled={isSubmitting}
+              />
+            </Form.Item>
+          </Col>
+        </Row>
 
-        <form onSubmit={handleSubmit} className="space-y-5 p-6">
-          {/* NAME */}
+        <Form.Item name="location" label="Location">
+          <Input placeholder="e.g. 2nd Floor, East Wing" disabled={isSubmitting} />
+        </Form.Item>
 
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Resource Name</label>
-
-            <input
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. PS5"
-              required
-              className="w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary/20"
-            />
-          </div>
-
-          {/* TYPE */}
-
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Type</label>
-
-            <select
-              value={type}
-              onChange={(e) => setType(e.target.value)}
-              className="w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary/20">
-              <option value="Room">Room</option>
-
-              <option value="Equipment">Equipment</option>
-
-              <option value="Vehicle">Vehicle</option>
-
-              <option value="Other">Other</option>
-            </select>
-          </div>
-
-          {/* LOCATION */}
-
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Location</label>
-
-            <input
-              type="text"
-              value={location}
-              onChange={(e) => setLocation(e.target.value)}
-              placeholder="e.g. 2nd Floor"
-              className="w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary/20"
-            />
-          </div>
-
-          {/* CAPACITY */}
-
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Capacity</label>
-
-            <input
-              type="number"
-              min="0"
-              value={capacity}
-              onChange={(e) => setCapacity(e.target.value)}
-              placeholder="e.g. 2"
-              className="w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary/20"
-            />
-          </div>
-
-          {/* DESCRIPTION */}
-
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Description</label>
-
-            <textarea
-              rows={3}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Describe this resource..."
-              className="w-full resize-none rounded-lg border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary/20"
-            />
-          </div>
-
-          {/* FOOTER */}
-
-          <div className="flex justify-end gap-3 border-t pt-5">
-            <button
-              type="button"
-              onClick={handleClose}
-              disabled={isSubmitting}
-              className="rounded-lg border px-4 py-2 text-sm font-medium hover:bg-muted disabled:opacity-50">
-              Cancel
-            </button>
-
-            <button
-              type="submit"
-              disabled={isSubmitting || !name.trim()}
-              className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50">
-              {isSubmitting ? 'Adding...' : 'Add Resource'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        <Form.Item name="description" label="Description" style={{ marginBottom: 0 }}>
+          <Input.TextArea
+            rows={3}
+            placeholder="Describe specifications, included equipment, or usage rules..."
+            disabled={isSubmitting}
+          />
+        </Form.Item>
+      </Form>
+    </Modal>
   );
 };
 

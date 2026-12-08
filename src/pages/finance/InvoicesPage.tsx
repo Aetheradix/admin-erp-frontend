@@ -1,9 +1,9 @@
 import { useState, useEffect, useMemo } from 'react';
 import { PageHeader } from '@/components/ui/composed/PageHeader';
 import { motion } from 'framer-motion';
-import { Table, Modal, message } from 'antd';
+import { Table, Modal, Form, Select, Row, Col, Alert, message } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import { Download, Plus, Filter, Edit3, FileSpreadsheet, Clock, Trash2 } from 'lucide-react';
+import { Download, Plus, Filter, Edit3, FileSpreadsheet, Clock, Trash2, AlertTriangle } from 'lucide-react';
 import {
   exportInvoiceAuditLogs,
   filterLogsByRetention,
@@ -1424,57 +1424,58 @@ export function InvoicesPage() {
             permanently clear. All other months remain untouched, ensuring you never lose all 3
             months of logs and keeping the other 2 months safely in the system.
           </p>
-          <div className="grid grid-cols-2 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Month</label>
-              <select
-                value={selectedClearMonth}
-                onChange={(e) => setSelectedClearMonth(Number(e.target.value))}
-                className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg">
-                {[
-                  'January',
-                  'February',
-                  'March',
-                  'April',
-                  'May',
-                  'June',
-                  'July',
-                  'August',
-                  'September',
-                  'October',
-                  'November',
-                  'December',
-                ].map((m, idx) => (
-                  <option key={idx + 1} value={idx + 1}>
-                    {m}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Year</label>
-              <select
-                value={selectedClearYear}
-                onChange={(e) => setSelectedClearYear(Number(e.target.value))}
-                className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg">
-                {[2024, 2025, 2026, 2027].map((y) => (
-                  <option key={y} value={y}>
-                    {y}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-          <p className="text-xs text-amber-700 bg-amber-50 p-2.5 rounded-lg border border-amber-200">
-            ⚠️ <strong>Safety note:</strong> This action permanently purges only logs matching{' '}
-            <strong>
-              {new Date(selectedClearYear, selectedClearMonth - 1).toLocaleString('default', {
-                month: 'long',
-                year: 'numeric',
-              })}
-            </strong>
-            . Logs outside this month will NOT be affected.
-          </p>
+          <Form layout="vertical" className="bg-slate-50 p-3 rounded-xl border border-slate-200">
+            <Row gutter={[12, 0]}>
+              <Col xs={24} sm={12}>
+                <Form.Item label="Month" style={{ marginBottom: 4 }}>
+                  <Select
+                    value={selectedClearMonth}
+                    onChange={(val) => setSelectedClearMonth(val)}
+                    options={[
+                      'January',
+                      'February',
+                      'March',
+                      'April',
+                      'May',
+                      'June',
+                      'July',
+                      'August',
+                      'September',
+                      'October',
+                      'November',
+                      'December',
+                    ].map((m, idx) => ({ value: idx + 1, label: m }))}
+                  />
+                </Form.Item>
+              </Col>
+              <Col xs={24} sm={12}>
+                <Form.Item label="Year" style={{ marginBottom: 4 }}>
+                  <Select
+                    value={selectedClearYear}
+                    onChange={(val) => setSelectedClearYear(val)}
+                    options={[2024, 2025, 2026, 2027].map((y) => ({ value: y, label: String(y) }))}
+                  />
+                </Form.Item>
+              </Col>
+            </Row>
+          </Form>
+          <Alert
+            type="warning"
+            showIcon
+            icon={<AlertTriangle size={15} />}
+            message={
+              <span className="text-xs">
+                <strong>Safety note:</strong> This action permanently purges only logs matching{' '}
+                <strong>
+                  {new Date(selectedClearYear, selectedClearMonth - 1).toLocaleString('default', {
+                    month: 'long',
+                    year: 'numeric',
+                  })}
+                </strong>
+                . Logs outside this month will NOT be affected.
+              </span>
+            }
+          />
         </div>
       </Modal>
 

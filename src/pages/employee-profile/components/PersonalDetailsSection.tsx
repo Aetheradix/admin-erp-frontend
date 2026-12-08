@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { User, Save, Cloud } from 'lucide-react';
-import { Input, Select, DatePicker, Checkbox } from 'antd';
+import { Input, Select, DatePicker, Checkbox, Form, Button } from 'antd';
 import { PhoneInput } from '@/components/ui/composed/PhoneInput';
 import dayjs from 'dayjs';
 import type { PersonalDetails } from '@/services/employeeProfileService';
@@ -72,13 +72,12 @@ export function PersonalDetailsSection({
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = () => {
     onSave({ ...form, sameAsCurrentAddress: sameAddress });
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
+    <Form layout="vertical" onFinish={handleSubmit} className="space-y-6">
       <div className="flex items-center gap-3 mb-6">
         <div className="w-10 h-10 rounded-2xl bg-primary/10 flex items-center justify-center">
           <User size={20} className="text-primary" />
@@ -89,8 +88,8 @@ export function PersonalDetailsSection({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-5">
-        <div className="col-span-2 md:col-span-1">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div className="col-span-1">
           <label className={labelClass}>Full Name *</label>
           <Input
             size="large"
@@ -102,7 +101,7 @@ export function PersonalDetailsSection({
             disabled={readOnly}
           />
         </div>
-        <div className="col-span-2 md:col-span-1">
+        <div className="col-span-1">
           <label className={labelClass}>Email Address *</label>
           <Input size="large" value={form.email} disabled className="rounded-xl!" />
         </div>
@@ -231,7 +230,7 @@ export function PersonalDetailsSection({
           <h4 className="text-xs font-black uppercase tracking-wider text-muted">
             Emergency Contact
           </h4>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className={labelClass}>Name</label>
               <Input
@@ -262,7 +261,7 @@ export function PersonalDetailsSection({
                 ]}
               />
             </div>
-            <div className="col-span-2">
+            <div className="sm:col-span-2">
               <label className={labelClass}>Phone Number</label>
               <PhoneInput
                 value={form.emergencyContactPhone || ''}
@@ -276,25 +275,28 @@ export function PersonalDetailsSection({
       </div>
 
       {!readOnly && (
-        <div className="flex items-center justify-end gap-3 pt-4 border-t border-border-subtle/50">
+        <div className="flex flex-wrap items-center justify-end gap-3 pt-4 border-t border-border-subtle/50">
           {onSaveDraft && (
-            <button
-              type="button"
+            <Button
+              type="default"
+              size="large"
+              icon={<Cloud size={16} className="text-muted" />}
               onClick={() => onSaveDraft({ ...form, sameAsCurrentAddress: sameAddress })}
-              className="flex items-center gap-2 px-5 py-2.5 rounded-xl border border-border-subtle bg-white hover:bg-surface-subtle text-foreground text-sm font-semibold transition-all">
-              <Cloud size={16} className="text-muted" />
+              className="rounded-xl!">
               Save as Draft
-            </button>
+            </Button>
           )}
-          <button
-            type="submit"
-            disabled={isSaving}
-            className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-primary text-white text-sm font-bold shadow-md shadow-primary/25 hover:shadow-lg hover:shadow-primary/30 hover:-translate-y-0.5 transition-all disabled:opacity-50">
-            {isSaving ? <i className="pi pi-spin pi-spinner" /> : <Save size={16} />}
+          <Button
+            type="primary"
+            htmlType="submit"
+            size="large"
+            loading={isSaving}
+            icon={!isSaving ? <Save size={16} /> : undefined}
+            className="rounded-xl!">
             Save & Continue
-          </button>
+          </Button>
         </div>
       )}
-    </form>
+    </Form>
   );
 }

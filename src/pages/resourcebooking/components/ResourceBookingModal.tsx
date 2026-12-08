@@ -1,5 +1,14 @@
-import { useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, Loader2, X, XCircle } from 'lucide-react';
+import { useEffect, useMemo } from 'react';
+import {
+  Building2,
+  CalendarClock,
+  Car,
+  CheckCircle2,
+  Monitor,
+  Package,
+  XCircle,
+} from 'lucide-react';
+import { Alert, Button, Col, Form, Input, Modal, Row, Select, Space } from 'antd';
 
 import type { ResourceBooking } from '@/store/api/resourceBookingSlice';
 
@@ -15,6 +24,27 @@ interface ResourceBookingModalProps {
   isSubmitting?: boolean;
 }
 
+interface BookingFormValues {
+  resource_id?: number;
+  start_datetime: string;
+  end_datetime: string;
+  purpose?: string;
+  notes?: string;
+}
+
+function getResourceTypeIcon(type?: string) {
+  switch ((type || '').toLowerCase()) {
+    case 'room':
+      return <Building2 size={14} className="text-blue-600" />;
+    case 'vehicle':
+      return <Car size={14} className="text-emerald-600" />;
+    case 'equipment':
+      return <Monitor size={14} className="text-indigo-600" />;
+    default:
+      return <Package size={14} className="text-slate-600" />;
+  }
+}
+
 const ResourceBookingModal = ({
   open,
   resource,
@@ -24,63 +54,40 @@ const ResourceBookingModal = ({
   onSubmit,
   isSubmitting = false,
 }: ResourceBookingModalProps) => {
-  const [selectedResourceId, setSelectedResourceId] = useState('');
+  const [form] = Form.useForm<BookingFormValues>();
 
-  const [startDatetime, setStartDatetime] = useState('');
-  const [endDatetime, setEndDatetime] = useState('');
-  const [purpose, setPurpose] = useState('');
-  const [notes, setNotes] = useState('');
+  const selectedResourceId = Form.useWatch('resource_id', form);
+  const startDatetime = Form.useWatch('start_datetime', form);
+  const endDatetime = Form.useWatch('end_datetime', form);
 
-  /*
-   * Reset form whenever modal opens.
-   */
   useEffect(() => {
     if (!open) return;
+    form.setFieldsValue({
+      resource_id: resource?.id ?? undefined,
+      start_datetime: '',
+      end_datetime: '',
+      purpose: '',
+      notes: '',
+    });
+  }, [open, resource, form]);
 
-    setSelectedResourceId(resource?.id ? String(resource.id) : '');
-
-    setStartDatetime('');
-    setEndDatetime('');
-    setPurpose('');
-    setNotes('');
-  }, [open, resource]);
-
-  /*
-   * Validate date range.
-   */
   const invalidTime = useMemo(() => {
-    if (!startDatetime || !endDatetime) {
-      return false;
-    }
-
+    if (!startDatetime || !endDatetime) return false;
     return new Date(endDatetime).getTime() <= new Date(startDatetime).getTime();
   }, [startDatetime, endDatetime]);
 
-  /*
-   * Find conflicting booking.
-   */
   const conflictingBooking = useMemo(() => {
     if (!selectedResourceId || !startDatetime || !endDatetime || invalidTime) {
       return null;
     }
 
-    const selectedResource = Number(selectedResourceId);
-
+    const targetId = Number(selectedResourceId);
     const start = new Date(startDatetime);
     const end = new Date(endDatetime);
 
     return (
       bookings.find((booking) => {
-        /*
-         * Different resource = no conflict.
-         */
-        if (Number(booking.resource_id) !== selectedResource) {
-          return false;
-        }
-
-        /*
-         * These statuses should not block availability.
-         */
+        if (Number(booking.resource_id) !== targetId) return false;
         if (
           booking.status === 'Cancelled' ||
           booking.status === 'Rejected' ||
@@ -88,18 +95,8 @@ const ResourceBookingModal = ({
         ) {
           return false;
         }
-
         const bookingStart = new Date(booking.start_datetime);
-
         const bookingEnd = new Date(booking.end_datetime);
-
-        /*
-         * Overlap:
-         *
-         * requested start < existing end
-         * AND
-         * requested end > existing start
-         */
         return start < bookingEnd && end > bookingStart;
       }) ?? null
     );
@@ -110,240 +107,139 @@ const ResourceBookingModal = ({
 
   const isAvailable = canCheckAvailability && !conflictingBooking;
 
-  /*
-   * Submit booking.
-   */
-  const handleSubmit = async () => {
-    if (isSubmitting) {
-      return;
-    }
-
-    if (!selectedResourceId || !startDatetime || !endDatetime) {
-      return;
-    }
-
-    if (invalidTime) {
-      return;
-    }
-
-    if (conflictingBooking) {
-      return;
-    }
+  const handleFinish = async (values: BookingFormValues) => {
+    if (isSubmitting || !values.resource_id || invalidTime || conflictingBooking) return;
 
     const bookingData: CreateResourceBookingRequest = {
-      resource_id: Number(selectedResourceId),
-      start_datetime: startDatetime,
-      end_datetime: endDatetime,
-      purpose: purpose.trim(),
-      notes: notes.trim() || undefined,
+      resource_id: Number(values.resource_id),
+      start_datetime: values.start_datetime,
+      end_datetime: values.end_datetime,
+      purpose: values.purpose?.trim() || '',
+      notes: values.notes?.trim() || undefined,
     };
 
-    /*
-     * This calls:
-     *
-     * useResourceBookingPage()
-     *        ↓
-     * handleBookingSubmit()
-     *        ↓
-     * createResourceBooking()
-     *        ↓
-     * NETWORK REQUEST
-     */
     await onSubmit(bookingData);
   };
 
-  if (!open) {
-    return null;
-  }
-
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) {
-          onClose();
-        }
-      }}>
-      <div
-        className="relative w-full max-w-lg overflow-hidden rounded-xl border bg-background shadow-xl"
-        onMouseDown={(e) => e.stopPropagation()}>
-        {/* Header */}
-        <div className="flex items-center justify-between border-b px-6 py-4">
+    <Modal
+      open={open}
+      onCancel={() => {
+        if (!isSubmitting) onClose();
+      }}
+      width={560}
+      centered
+      destroyOnHidden
+      maskClosable={!isSubmitting}
+      title={
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0">
+            <CalendarClock size={18} />
+          </div>
           <div>
-            <h2 className="text-lg font-semibold">Book Resource</h2>
-
-            <p className="text-sm text-muted-foreground">
+            <div className="text-base font-semibold text-slate-900">Book Resource</div>
+            <div className="text-xs font-normal text-slate-500">
               Create a reservation for a company resource.
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={isSubmitting}
-            className="rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
-            aria-label="Close">
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-
-        {/* Form */}
-        <div className="space-y-5 p-6">
-          {/* Resource */}
-          <div className="space-y-2">
-            <label htmlFor="resource" className="text-sm font-medium">
-              Resource
-            </label>
-
-            <select
-              id="resource"
-              value={selectedResourceId}
-              onChange={(e) => setSelectedResourceId(e.target.value)}
-              disabled={isSubmitting}
-              className="w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-50">
-              <option value="" disabled>
-                Select resource
-              </option>
-
-              {resources.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Start */}
-          <div className="space-y-2">
-            <label htmlFor="start-datetime" className="text-sm font-medium">
-              Start Date & Time
-            </label>
-
-            <input
-              id="start-datetime"
-              type="datetime-local"
-              value={startDatetime}
-              onChange={(e) => setStartDatetime(e.target.value)}
-              disabled={isSubmitting}
-              className="w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-50"
-            />
-          </div>
-
-          {/* End */}
-          <div className="space-y-2">
-            <label htmlFor="end-datetime" className="text-sm font-medium">
-              End Date & Time
-            </label>
-
-            <input
-              id="end-datetime"
-              type="datetime-local"
-              value={endDatetime}
-              onChange={(e) => setEndDatetime(e.target.value)}
-              disabled={isSubmitting}
-              className="w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-50"
-            />
-
-            {invalidTime && (
-              <p className="text-xs text-red-600">
-                End date and time must be after the start date and time.
-              </p>
-            )}
-          </div>
-
-          {/* Availability */}
-          {canCheckAvailability && (
-            <div
-              className={`flex items-start gap-3 rounded-lg border p-3 ${
-                conflictingBooking
-                  ? 'border-red-200 bg-red-50 text-red-700'
-                  : 'border-green-200 bg-green-50 text-green-700'
-              }`}>
-              {conflictingBooking ? (
-                <XCircle className="mt-0.5 h-5 w-5 shrink-0" />
-              ) : (
-                <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" />
-              )}
-
-              <div className="text-sm">
-                {conflictingBooking ? (
-                  <>
-                    <p className="font-medium">Resource is not available</p>
-
-                    <p className="mt-1">
-                      Already booked from{' '}
-                      {new Date(conflictingBooking.start_datetime).toLocaleString()} to{' '}
-                      {new Date(conflictingBooking.end_datetime).toLocaleString()}.
-                    </p>
-                  </>
-                ) : (
-                  <>
-                    <p className="font-medium">Resource is available</p>
-
-                    <p className="mt-1">This resource is available for the selected time.</p>
-                  </>
-                )}
-              </div>
             </div>
-          )}
-
-          {/* Purpose */}
-          <div className="space-y-2">
-            <label htmlFor="purpose" className="text-sm font-medium">
-              Purpose
-            </label>
-
-            <textarea
-              id="purpose"
-              rows={3}
-              value={purpose}
-              onChange={(e) => setPurpose(e.target.value)}
-              disabled={isSubmitting}
-              placeholder="Why do you need this resource?"
-              className="w-full resize-none rounded-lg border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-50"
-            />
-          </div>
-
-          {/* Notes */}
-          <div className="space-y-2">
-            <label htmlFor="notes" className="text-sm font-medium">
-              Notes (Optional)
-            </label>
-
-            <textarea
-              id="notes"
-              rows={2}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              disabled={isSubmitting}
-              placeholder="Additional instructions or notes..."
-              className="w-full resize-none rounded-lg border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-50"
-            />
           </div>
         </div>
-
-        {/* Footer */}
-        <div className="flex justify-end gap-3 border-t px-6 py-4">
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={isSubmitting}
-            className="rounded-lg border px-4 py-2 text-sm font-medium hover:bg-muted disabled:opacity-50">
+      }
+      footer={
+        <div className="flex justify-end gap-2 pt-2">
+          <Button onClick={onClose} disabled={isSubmitting}>
             Cancel
-          </button>
-
-          <button
-            type="button"
-            onClick={handleSubmit}
+          </Button>
+          <Button
+            type="primary"
+            loading={isSubmitting}
             disabled={!isAvailable || isSubmitting}
-            className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50">
-            {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
-
+            onClick={() => form.submit()}>
             {isSubmitting ? 'Booking...' : 'Book Resource'}
-          </button>
+          </Button>
         </div>
-      </div>
-    </div>
+      }>
+      <Form form={form} layout="vertical" onFinish={handleFinish} className="mt-4">
+        <Form.Item
+          name="resource_id"
+          label="Resource"
+          rules={[{ required: true, message: 'Please select a resource' }]}>
+          <Select
+            showSearch
+            optionFilterProp="searchText"
+            placeholder="Select resource"
+            disabled={isSubmitting}
+            options={resources.map((item) => ({
+              value: item.id,
+              searchText: `${item.name} ${item.type} ${item.location || ''}`,
+              label: (
+                <Space size={8}>
+                  {getResourceTypeIcon(item.type)}
+                  <span>{item.name}</span>
+                  {item.location && (
+                    <span className="text-xs text-slate-400">({item.location})</span>
+                  )}
+                </Space>
+              ),
+            }))}
+          />
+        </Form.Item>
+
+        <Row gutter={[12, 0]}>
+          <Col xs={24} sm={12}>
+            <Form.Item
+              name="start_datetime"
+              label="Start Date & Time"
+              rules={[{ required: true, message: 'Start date & time is required' }]}>
+              <Input type="datetime-local" disabled={isSubmitting} />
+            </Form.Item>
+          </Col>
+
+          <Col xs={24} sm={12}>
+            <Form.Item
+              name="end_datetime"
+              label="End Date & Time"
+              rules={[{ required: true, message: 'End date & time is required' }]}
+              validateStatus={invalidTime ? 'error' : undefined}
+              help={
+                invalidTime ? 'End date and time must be after the start date and time.' : undefined
+              }>
+              <Input type="datetime-local" disabled={isSubmitting} />
+            </Form.Item>
+          </Col>
+        </Row>
+
+        {canCheckAvailability && (
+          <Alert
+            type={conflictingBooking ? 'error' : 'success'}
+            showIcon
+            icon={conflictingBooking ? <XCircle size={16} /> : <CheckCircle2 size={16} />}
+            className="mb-4"
+            message={conflictingBooking ? 'Resource is not available' : 'Resource is available'}
+            description={
+              conflictingBooking
+                ? `Already booked from ${new Date(conflictingBooking.start_datetime).toLocaleString()} to ${new Date(conflictingBooking.end_datetime).toLocaleString()}.`
+                : 'This resource is available for the selected time slot.'
+            }
+          />
+        )}
+
+        <Form.Item name="purpose" label="Purpose">
+          <Input.TextArea
+            rows={3}
+            placeholder="Why do you need this resource?"
+            disabled={isSubmitting}
+          />
+        </Form.Item>
+
+        <Form.Item name="notes" label="Notes (Optional)" style={{ marginBottom: 0 }}>
+          <Input.TextArea
+            rows={2}
+            placeholder="Additional instructions or notes..."
+            disabled={isSubmitting}
+          />
+        </Form.Item>
+      </Form>
+    </Modal>
   );
 };
 

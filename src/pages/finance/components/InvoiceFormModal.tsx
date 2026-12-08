@@ -6,12 +6,8 @@ import {
   IndianRupee,
   Plus,
   Trash2,
-  X,
   AlertCircle,
   AlertTriangle,
-  Loader2,
-  ChevronDown,
-  ChevronUp,
   Phone,
   Search,
   CheckCircle2,
@@ -19,8 +15,24 @@ import {
   RefreshCw,
   Package,
 } from 'lucide-react';
-import { message } from 'antd';
-import { Input } from '@/components/ui/composed/Input';
+import {
+  Alert,
+  Button,
+  Card,
+  Col,
+  Collapse,
+  Divider,
+  Form,
+  Input,
+  InputNumber,
+  Modal,
+  Row,
+  Select,
+  Space,
+  Tag,
+  Typography,
+  message,
+} from 'antd';
 import { PhoneInput } from '@/components/ui/composed/PhoneInput';
 import {
   useGetVendorsQuery,
@@ -37,6 +49,8 @@ import {
   sanitizeInvoiceNumberValue,
   validateInvoiceNumberFormat,
 } from '../invoices/invoiceNumber';
+
+const { Text, Title } = Typography;
 
 interface InvoiceFormModalProps {
   visible: boolean;
@@ -65,17 +79,50 @@ interface SectionTitleProps {
 }
 
 const SectionTitle: React.FC<SectionTitleProps> = ({ icon, title, description, rightElement }) => (
-  <div className="flex items-center justify-between pb-2 border-b border-gray-100">
+  <div className="flex items-center justify-between pb-2 border-b border-gray-100 mb-3">
     <div className="flex items-center gap-2.5">
       <div className="p-2 bg-gray-100 text-gray-800 rounded-xl">{icon}</div>
       <div>
-        <h2 className="text-base font-bold text-gray-900">{title}</h2>
-        <p className="text-xs text-gray-500">{description}</p>
+        <Title level={5} style={{ margin: 0, fontSize: 15 }}>
+          {title}
+        </Title>
+        <Text type="secondary" style={{ fontSize: 12 }}>
+          {description}
+        </Text>
       </div>
     </div>
     {rightElement}
   </div>
 );
+
+const GST_RATE_OPTIONS = [
+  { value: 0, label: '0% (Nil / Exempt)' },
+  { value: 5, label: '5% (Concessional)' },
+  { value: 12, label: '12% (Standard Lower)' },
+  { value: 18, label: '18% (Standard Services Default)' },
+  { value: 28, label: '28% (Luxury / Higher)' },
+];
+
+const PAYMENT_STATUS_OPTIONS = [
+  { value: 'Pending', label: 'Pending' },
+  { value: 'Paid', label: 'Paid' },
+  { value: 'Overdue', label: 'Overdue' },
+];
+
+const VENDOR_CATEGORY_OPTIONS = [
+  { value: 'Stationary', label: 'Stationary' },
+  { value: 'Electrical', label: 'Electrical' },
+  { value: 'Electronics', label: 'Electronics' },
+  { value: 'Foods&Beverages', label: 'Foods & Beverages' },
+  { value: 'Networking', label: 'Networking' },
+  { value: 'Others', label: 'Others / General' },
+];
+
+const VENDOR_TYPE_OPTIONS = [
+  { value: 'Company', label: 'Company' },
+  { value: 'Contract', label: 'Contract' },
+  { value: 'Freelance', label: 'Freelance' },
+];
 
 export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
   visible,
@@ -91,7 +138,6 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
   isSubmitting = false,
   isEditing = false,
 }) => {
-  const [showIssuerDetails, setShowIssuerDetails] = useState(false);
   const { invoiceCompanyDefaults } = useCompanyDefaults();
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -106,13 +152,12 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
 
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  // RTK Query hooks for vendors
+  // RTK Query hooks for vendors & inventory
   const { data: vendorsList = [], refetch: refetchVendors } = useGetVendorsQuery();
   const [createVendorApi] = useCreateVendorMutation();
   const [fetchNextInvoiceNumber, { isFetching: isFetchingNumber }] =
     useLazyGetNextInvoiceNumberQuery();
 
-  // RTK Query hook for inventory stock items
   const { data: inventoryData } = useGetInventoryItemsQuery({ limit: 100 });
   const inventoryItems = inventoryData?.items || [];
 
@@ -165,10 +210,8 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
     }
   };
 
-  // Auto-sync next invoice number from DB when modal opens for creation
   useEffect(() => {
     if (visible && !isEditing) {
-      // Re-sync if empty or still using legacy hyphenated/oversized format
       if (
         !form.invoiceNumber ||
         !parseInvoiceNumberSequence(form.invoiceNumber) ||
@@ -179,7 +222,6 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
     }
   }, [visible, isEditing]);
 
-  // Close dropdown on outside click
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
@@ -286,9 +328,10 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
         content: `New vendor "${vendorName}" created and saved to database successfully!`,
         key: 'vendor-create-success',
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const apiErr = err as { data?: { message?: string }; message?: string };
       message.error({
-        content: err?.data?.message || err?.message || 'Failed to create vendor in database.',
+        content: apiErr?.data?.message || apiErr?.message || 'Failed to create vendor in database.',
         key: 'vendor-create-error',
       });
     } finally {
@@ -297,16 +340,13 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
   };
 
   const safeItems = Array.isArray(form?.items) ? form.items : [];
-
   const subTotal = safeItems.reduce(
     (sum, item) => sum + Number(item.quantity || 0) * Number(item.rate || 0),
     0
   );
-
   const gstAmount = (subTotal * Number(form?.gstRate || 0)) / 100;
   const total = subTotal + gstAmount;
 
-  // Real-time stock sufficiency validation
   const hasStockError =
     !isEditing &&
     safeItems.some(
@@ -317,8 +357,8 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
         Number(item.quantity || 0) > Number(item.available_stock)
     );
 
-  const handleFormSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleFormSubmit = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
     const newErrors: Record<string, string> = {};
 
     const invoiceNumberError = validateInvoiceNumberFormat(form.invoiceNumber, isEditing);
@@ -342,7 +382,6 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
         newErrors.items =
           'Please ensure all items have a description and quantity greater than zero.';
       } else if (!isEditing) {
-        // Enforce inventory stock check
         for (const item of safeItems) {
           if (
             (item.inventory_item_id || item.asset_id) &&
@@ -382,548 +421,596 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
     setForm(emptyForm);
   };
 
-  if (!visible) return null;
+  const inventorySelectOptions = useMemo(
+    () => [
+      { value: 0, label: 'Custom Deliverable / Service (No Inventory Link)' },
+      ...inventoryItems.map((inv) => ({
+        value: inv.id,
+        label: `${inv.name} (${inv.asset_id}) — Stock: ${inv.quantity} — ₹${Number(
+          inv.purchase_cost || 0
+        ).toLocaleString('en-IN')}`,
+      })),
+    ],
+    [inventoryItems]
+  );
 
   return (
-    <div
-      className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-200"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) {
-          handleClose();
-        }
-      }}>
-      <div className="bg-white w-full max-w-5xl max-h-[92vh] rounded-3xl shadow-2xl overflow-hidden flex flex-col">
-        {/* Header */}
-        <div className="flex items-center justify-between px-6 py-5 border-b border-gray-200 shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-xl bg-black text-white flex items-center justify-center">
-              <FileText size={20} />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-xl font-bold text-gray-900">
-                  {isEditing ? 'Edit Tax Invoice' : 'Create Tax Invoice'}
-                </h1>
-                <span className="font-mono text-xs font-bold px-2.5 py-0.5 rounded-lg bg-gray-100 text-gray-800 border border-gray-200">
-                  {form.invoiceNumber || 'NEW'}
-                </span>
-                {isEditing && (
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
-                    Editing Mode
-                  </span>
-                )}
-              </div>
-              <p className="text-sm text-gray-500">
-                {isEditing
-                  ? 'Update billing information, items, notes, or payment status.'
-                  : 'Enter billing information, items, and tax breakdown.'}
-              </p>
+    <Modal
+      open={visible}
+      onCancel={handleClose}
+      width={1040}
+      centered
+      maskClosable={!isSubmitting}
+      destroyOnHidden={false}
+      styles={{
+        body: { maxHeight: '72vh', overflowY: 'auto', paddingTop: 12, paddingRight: 6 },
+      }}
+      title={
+        <div className="flex items-center gap-3 pr-6">
+          <div className="w-10 h-10 rounded-xl bg-black text-white flex items-center justify-center shrink-0">
+            <FileText size={18} />
+          </div>
+          <div>
+            <Space size={8} wrap>
+              <span className="text-lg font-bold text-gray-900">
+                {isEditing ? 'Edit Tax Invoice' : 'Create Tax Invoice'}
+              </span>
+              <Tag className="font-mono font-semibold">{form.invoiceNumber || 'NEW'}</Tag>
+              {isEditing && <Tag color="blue">Editing Mode</Tag>}
+            </Space>
+            <div className="text-xs font-normal text-gray-500">
+              {isEditing
+                ? 'Update billing information, items, notes, or payment status.'
+                : 'Enter billing information, items, and tax breakdown.'}
             </div>
           </div>
-          <button
-            type="button"
-            disabled={isSubmitting}
-            onClick={handleClose}
-            className="w-10 h-10 rounded-xl flex items-center justify-center hover:bg-gray-100 transition disabled:opacity-50">
-            <X size={20} />
-          </button>
         </div>
-
-        {/* Scrollable Form Body */}
-        <form
-          onSubmit={handleFormSubmit}
-          noValidate
-          className="overflow-y-auto flex-1 p-6 space-y-6">
+      }
+      footer={
+        <div className="flex justify-end gap-2 pt-2">
+          <Button size="large" disabled={isSubmitting} onClick={handleClose}>
+            Cancel
+          </Button>
+          <Button
+            type="primary"
+            size="large"
+            danger={hasStockError}
+            loading={isSubmitting}
+            disabled={isSubmitting || hasStockError}
+            onClick={() => handleFormSubmit()}
+            style={!hasStockError ? { backgroundColor: '#111827', borderColor: '#111827' } : undefined}>
+            {hasStockError
+              ? 'Insufficient Stock (Cannot Create)'
+              : isSubmitting
+                ? isEditing
+                  ? 'Updating Invoice...'
+                  : 'Creating Invoice...'
+                : isEditing
+                  ? 'Update Invoice'
+                  : 'Create Invoice'}
+          </Button>
+        </div>
+      }>
+      <Form layout="vertical" component="form" onFinish={() => handleFormSubmit()}>
+        <div className="space-y-6">
           {Object.keys(errors).length > 0 && (
-            <div className="p-4 rounded-2xl bg-red-50 border border-red-200 flex items-center gap-3 text-red-700 text-sm font-medium">
-              <AlertCircle size={20} className="shrink-0 text-red-500" />
-              <span>Please fill all required fields and check line items.</span>
-            </div>
+            <Alert
+              type="error"
+              showIcon
+              icon={<AlertCircle size={18} />}
+              message="Please fill all required fields and check line items."
+            />
           )}
 
           {/* Section 1: Invoice Specifications */}
-          <section className="space-y-4">
+          <section>
             <SectionTitle
               icon={<FileText size={18} />}
               title="Invoice Specifications"
               description="Basic numbers, timeline, and jurisdiction."
             />
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="block text-sm font-medium text-gray-700">
-                    Invoice Number <span className="text-red-500">*</span>
-                  </label>
-                  {!isEditing && (
-                    <button
-                      type="button"
-                      onClick={() => syncInvoiceNumberFromDB()}
-                      disabled={isFetchingNumber}
-                      title="Fetch next unique invoice number from database"
-                      className="inline-flex items-center gap-1 text-[11px] font-medium text-indigo-600 hover:text-indigo-800 transition disabled:opacity-50">
-                      <RefreshCw size={11} className={isFetchingNumber ? 'animate-spin' : ''} />
-                      {isFetchingNumber ? 'Syncing...' : 'Sync with DB'}
-                    </button>
-                  )}
-                </div>
-                <Input
-                  value={form.invoiceNumber}
-                  onChange={(e) => updateField('invoiceNumber', e.target.value.toUpperCase())}
-                  error={errors.invoiceNumber}
-                  disabled={isEditing}
-                  placeholder="e.g. INV2612A001"
-                />
-                <p className="text-[10px] text-gray-500 mt-1">
-                  {isEditing
-                    ? 'Invoice ID is locked during editing'
-                    : 'Format: INV<YY><MM><A-ZZZ><001-099> (max ZZZ099, e.g. INV2612A001)'}
-                </p>
-              </div>
-
-              <Input
-                label="Invoice Date"
-                type="date"
-                value={form.invoiceDate}
-                onChange={(e) => {
-                  const newDate = e.target.value;
-                  updateField('invoiceDate', newDate);
-                  if (!isEditing && newDate) {
-                    syncInvoiceNumberFromDB(newDate);
+            <Row gutter={[16, 4]}>
+              <Col xs={24} sm={12} md={6}>
+                <Form.Item
+                  label={
+                    <div className="flex items-center justify-between w-full gap-2">
+                      <span>Invoice Number</span>
+                      {!isEditing && (
+                        <Button
+                          type="link"
+                          size="small"
+                          loading={isFetchingNumber}
+                          icon={!isFetchingNumber ? <RefreshCw size={11} /> : undefined}
+                          onClick={() => syncInvoiceNumberFromDB()}
+                          style={{ padding: 0, height: 'auto', fontSize: 11 }}>
+                          {isFetchingNumber ? 'Syncing...' : 'Sync DB'}
+                        </Button>
+                      )}
+                    </div>
                   }
-                }}
-                required
-              />
+                  required
+                  validateStatus={errors.invoiceNumber ? 'error' : ''}
+                  help={
+                    errors.invoiceNumber ||
+                    (isEditing
+                      ? 'Invoice ID is locked during editing'
+                      : 'Format: INV<YY><MM><A-ZZZ><001-099>')
+                  }>
+                  <Input
+                    value={form.invoiceNumber}
+                    onChange={(e) => updateField('invoiceNumber', e.target.value.toUpperCase())}
+                    disabled={isEditing}
+                    placeholder="e.g. INV2612A001"
+                    className="font-mono"
+                  />
+                </Form.Item>
+              </Col>
 
-              <Input
-                label="Due Date"
-                type="date"
-                value={form.dueDate}
-                onChange={(e) => updateField('dueDate', e.target.value)}
-              />
+              <Col xs={24} sm={12} md={6}>
+                <Form.Item label="Invoice Date" required>
+                  <Input
+                    type="date"
+                    value={form.invoiceDate}
+                    onChange={(e) => {
+                      const newDate = e.target.value;
+                      updateField('invoiceDate', newDate);
+                      if (!isEditing && newDate) {
+                        syncInvoiceNumberFromDB(newDate);
+                      }
+                    }}
+                  />
+                </Form.Item>
+              </Col>
 
-              <Input
-                label="Place of Supply"
-                value={form.placeOfSupply}
-                onChange={(e) => updateField('placeOfSupply', e.target.value)}
-                placeholder="e.g. Madhya Pradesh"
-              />
-            </div>
+              <Col xs={24} sm={12} md={6}>
+                <Form.Item label="Due Date">
+                  <Input
+                    type="date"
+                    value={form.dueDate}
+                    onChange={(e) => updateField('dueDate', e.target.value)}
+                  />
+                </Form.Item>
+              </Col>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">GST Rate (%)</label>
-                <select
-                  value={String(form.gstRate)}
-                  onChange={(e) => updateField('gstRate', Number(e.target.value))}
-                  className="w-full rounded-xl border border-gray-300 px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-black">
-                  <option value="0">0% (Nil / Exempt)</option>
-                  <option value="5">5% (Concessional)</option>
-                  <option value="12">12% (Standard Lower)</option>
-                  <option value="18">18% (Standard Services Default)</option>
-                  <option value="28">28% (Luxury / Higher)</option>
-                </select>
-              </div>
+              <Col xs={24} sm={12} md={6}>
+                <Form.Item label="Place of Supply">
+                  <Input
+                    value={form.placeOfSupply}
+                    onChange={(e) => updateField('placeOfSupply', e.target.value)}
+                    placeholder="e.g. Madhya Pradesh"
+                  />
+                </Form.Item>
+              </Col>
 
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Payment Status
-                </label>
-                <select
-                  value={form.status || 'Pending'}
-                  onChange={(e) => updateField('status', e.target.value as any)}
-                  className="w-full rounded-xl border border-gray-300 px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-black">
-                  <option value="Pending">Pending</option>
-                  <option value="Paid">Paid</option>
-                  <option value="Overdue">Overdue</option>
-                </select>
-              </div>
-            </div>
+              <Col xs={24} sm={12} md={6}>
+                <Form.Item label="GST Rate (%)">
+                  <Select
+                    value={Number(form.gstRate)}
+                    onChange={(val) => updateField('gstRate', Number(val))}
+                    options={GST_RATE_OPTIONS}
+                  />
+                </Form.Item>
+              </Col>
+
+              <Col xs={24} sm={12} md={6}>
+                <Form.Item label="Payment Status">
+                  <Select
+                    value={form.status || 'Pending'}
+                    onChange={(val) => updateField('status', val)}
+                    options={PAYMENT_STATUS_OPTIONS}
+                  />
+                </Form.Item>
+              </Col>
+            </Row>
           </section>
 
           {/* Section 2: Bill To (Vendor / Customer Details) */}
-          <section className="space-y-4">
+          <section>
             <SectionTitle
               icon={<User size={18} />}
               title="Vendor / Customer Details (Bill To)"
               description="Recipient company or vendor receiving the invoice."
               rightElement={
                 exactVendorMatch || matchedVendor ? (
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                    <CheckCircle2 size={14} className="text-emerald-600" />
+                  <Tag icon={<CheckCircle2 size={12} className="inline mr-1" />} color="success">
                     Database Vendor Linked
-                  </span>
+                  </Tag>
                 ) : form.billToName?.trim() ? (
-                  <button
-                    type="button"
-                    onClick={() => setShowExtraVendorDetails((prev) => !prev)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 transition">
-                    <UserPlus size={13} />
+                  <Button
+                    size="small"
+                    type="primary"
+                    ghost
+                    icon={<UserPlus size={13} />}
+                    onClick={() => setShowExtraVendorDetails((prev) => !prev)}>
                     New Vendor
-                  </button>
+                  </Button>
                 ) : null
               }
             />
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {/* Vendor Search & Name input with floating autocomplete */}
-              <div ref={dropdownRef} className="relative md:col-span-2">
-                <Input
-                  label="Vendor / Customer Name"
-                  value={form.billToName}
-                  onChange={(e) => {
-                    updateField('billToName', e.target.value);
-                    setIsDropdownOpen(true);
-                    setMatchedVendor(null);
-                  }}
-                  onFocus={() => setIsDropdownOpen(true)}
-                  error={errors.billToName}
-                  required
-                  placeholder="e.g. Acme Corporation Pvt Ltd (type to search database)"
-                />
+            <Row gutter={[16, 4]}>
+              <Col xs={24} md={16}>
+                <div ref={dropdownRef} className="relative">
+                  <Form.Item
+                    label="Vendor / Customer Name"
+                    required
+                    validateStatus={errors.billToName ? 'error' : ''}
+                    help={errors.billToName}>
+                    <Input
+                      prefix={<Search size={14} className="text-gray-400" />}
+                      value={form.billToName}
+                      onChange={(e) => {
+                        updateField('billToName', e.target.value);
+                        setIsDropdownOpen(true);
+                        setMatchedVendor(null);
+                      }}
+                      onFocus={() => setIsDropdownOpen(true)}
+                      placeholder="e.g. Acme Corporation Pvt Ltd (type to search database)"
+                    />
+                  </Form.Item>
 
-                {/* Floating Autocomplete / Search Suggestions */}
-                {isDropdownOpen && (
-                  <div className="absolute left-0 right-0 top-full mt-1.5 z-[100] max-h-72 overflow-y-auto bg-white rounded-2xl shadow-2xl border border-gray-200 p-2 space-y-1">
-                    {filteredVendors.length > 0 ? (
-                      <>
-                        <div className="flex items-center justify-between px-3 py-1 text-[11px] font-bold text-gray-400 uppercase tracking-wider">
-                          <span className="flex items-center gap-1.5">
-                            <Search size={12} /> Database Vendors ({filteredVendors.length})
-                          </span>
-                          <span className="text-[10px] text-gray-400 font-normal">
-                            Click to autofill
-                          </span>
+                  {isDropdownOpen && (
+                    <div className="absolute left-0 right-0 top-[62px] z-[1050] max-h-72 overflow-y-auto bg-white rounded-xl shadow-xl border border-gray-200 p-2 space-y-1">
+                      {filteredVendors.length > 0 ? (
+                        <>
+                          <div className="flex items-center justify-between px-3 py-1 text-[11px] font-bold text-gray-400 uppercase tracking-wider">
+                            <span className="flex items-center gap-1.5">
+                              <Search size={12} /> Database Vendors ({filteredVendors.length})
+                            </span>
+                            <span className="text-[10px] font-normal">Click to autofill</span>
+                          </div>
+                          {filteredVendors.map((v: Vendor) => (
+                            <button
+                              key={v.vendor_id || v.id}
+                              type="button"
+                              onMouseDown={(e) => e.preventDefault()}
+                              onClick={() => handleSelectVendor(v)}
+                              className="w-full text-left px-3 py-2 rounded-lg hover:bg-gray-50 flex items-start justify-between gap-3 transition group">
+                              <div>
+                                <div className="text-sm font-semibold text-gray-900 flex items-center gap-2">
+                                  <span>{v.vendor_name || v.name}</span>
+                                  <Tag>{v.vendor_type || 'Company'}</Tag>
+                                </div>
+                                <div className="text-xs text-gray-500 flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-0.5">
+                                  {(v.vendor_phoneNo || v.vendor_phone_no || v.phone) && (
+                                    <span className="flex items-center gap-1 text-gray-700">
+                                      <Phone size={11} className="text-gray-400" />
+                                      {v.vendor_phoneNo || v.vendor_phone_no || v.phone}
+                                    </span>
+                                  )}
+                                  {(v.vendor_city || v.city) && <span>{v.vendor_city || v.city}</span>}
+                                  {(v.vendor_gstin || v.gstin) && (
+                                    <span className="font-mono text-[11px]">
+                                      GST: {v.vendor_gstin || v.gstin}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                              <Tag color="geekblue">Autofill</Tag>
+                            </button>
+                          ))}
+                        </>
+                      ) : (
+                        <div className="px-4 py-3 text-xs text-gray-500 text-center">
+                          No registered vendor matching &quot;{form.billToName}&quot;
                         </div>
-                        {filteredVendors.map((v: Vendor) => (
-                          <button
-                            key={v.vendor_id || v.id}
-                            type="button"
+                      )}
+
+                      {!exactVendorMatch && form.billToName?.trim() && (
+                        <div className="pt-1 mt-1 border-t border-gray-100">
+                          <Button
+                            block
+                            type="dashed"
+                            icon={<UserPlus size={14} />}
                             onMouseDown={(e) => e.preventDefault()}
-                            onClick={() => handleSelectVendor(v)}
-                            className="w-full text-left px-3.5 py-2.5 rounded-xl hover:bg-gray-50 flex items-start justify-between gap-3 transition group">
-                            <div>
-                              <div className="text-sm font-semibold text-gray-900 group-hover:text-black flex items-center gap-2">
-                                <span>{v.vendor_name || v.name}</span>
-                                <span className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-gray-100 text-gray-600 border border-gray-200">
-                                  {v.vendor_type || 'Company'}
-                                </span>
-                              </div>
-                              <div className="text-xs text-gray-500 flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-1">
-                                {(v.vendor_phoneNo || v.vendor_phone_no || v.phone) && (
-                                  <span className="flex items-center gap-1 text-gray-700">
-                                    <Phone size={11} className="text-gray-400" />
-                                    {v.vendor_phoneNo || v.vendor_phone_no || v.phone}
-                                  </span>
-                                )}
-                                {(v.vendor_city || v.city) && (
-                                  <span>📍 {v.vendor_city || v.city}</span>
-                                )}
-                                {(v.vendor_gstin || v.gstin) && (
-                                  <span className="font-mono text-[11px]">
-                                    GST: {v.vendor_gstin || v.gstin}
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                            <span className="text-xs font-semibold text-indigo-700 bg-indigo-50 border border-indigo-100 px-2.5 py-1 rounded-lg shrink-0 group-hover:bg-indigo-600 group-hover:text-white transition">
-                              Autofill ↵
-                            </span>
-                          </button>
-                        ))}
-                      </>
-                    ) : (
-                      <div className="px-4 py-3 text-xs text-gray-500 text-center">
-                        No registered vendor matching &quot;{form.billToName}&quot;
+                            onClick={() => {
+                              setIsDropdownOpen(false);
+                              setShowExtraVendorDetails(true);
+                            }}>
+                            Create new vendor &quot;{form.billToName}&quot; in database
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </Col>
+
+              <Col xs={24} md={8}>
+                <Form.Item
+                  validateStatus={errors.billToPhone ? 'error' : ''}
+                  help={errors.billToPhone}
+                  style={{ marginBottom: 12 }}>
+                  <PhoneInput
+                    label="Vendor Phone Number"
+                    value={form.billToPhone || ''}
+                    onChange={(val) => updateField('billToPhone', val)}
+                    required
+                    className="rounded-lg"
+                  />
+                </Form.Item>
+              </Col>
+
+              <Col xs={24} md={8}>
+                <Form.Item label="Vendor / Client GSTIN (Optional)">
+                  <Input
+                    value={form.billToGSTIN}
+                    onChange={(e) => updateField('billToGSTIN', e.target.value.toUpperCase())}
+                    placeholder="e.g. 23AAAAA0000A1Z5"
+                    className="font-mono"
+                  />
+                </Form.Item>
+              </Col>
+
+              <Col xs={24} md={16}>
+                <Form.Item label="Billing Address">
+                  <Input
+                    value={form.billToAddress}
+                    onChange={(e) => updateField('billToAddress', e.target.value)}
+                    placeholder="Office suite, building, street"
+                  />
+                </Form.Item>
+              </Col>
+
+              <Col xs={24} sm={12} md={6}>
+                <Form.Item label="City">
+                  <Input
+                    value={form.billToCity}
+                    onChange={(e) => updateField('billToCity', e.target.value)}
+                    placeholder="e.g. Bhopal"
+                  />
+                </Form.Item>
+              </Col>
+
+              <Col xs={24} sm={12} md={6}>
+                <Form.Item label="State">
+                  <Input
+                    value={form.billToState}
+                    onChange={(e) => updateField('billToState', e.target.value)}
+                    placeholder="e.g. Madhya Pradesh"
+                  />
+                </Form.Item>
+              </Col>
+
+              <Col xs={24} sm={12} md={6}>
+                <Form.Item label="Pincode">
+                  <Input
+                    value={form.billToPincode}
+                    onChange={(e) => updateField('billToPincode', e.target.value)}
+                    placeholder="e.g. 462001"
+                  />
+                </Form.Item>
+              </Col>
+
+              <Col xs={24} sm={12} md={6}>
+                <Form.Item label="Country">
+                  <Input
+                    value={form.billToCountry}
+                    onChange={(e) => updateField('billToCountry', e.target.value)}
+                    placeholder="India"
+                  />
+                </Form.Item>
+              </Col>
+            </Row>
+
+            {form.billToName?.trim() && !exactVendorMatch && (
+              <Card
+                size="small"
+                style={{
+                  background: '#EFF6FF',
+                  borderColor: '#BFDBFE',
+                  borderRadius: 12,
+                  marginTop: 4,
+                }}>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0">
+                      <UserPlus size={16} />
+                    </div>
+                    <div>
+                      <div className="text-xs font-bold text-gray-900">
+                        Save &quot;{form.billToName}&quot; to Vendor Database?
                       </div>
-                    )}
-
-                    {/* Option to create new vendor directly */}
-                    {!exactVendorMatch && form.billToName?.trim() && (
-                      <div className="pt-1 mt-1 border-t border-gray-100">
-                        <button
-                          type="button"
-                          onMouseDown={(e) => e.preventDefault()}
-                          onClick={() => {
-                            setIsDropdownOpen(false);
-                            setShowExtraVendorDetails(true);
-                          }}
-                          className="w-full text-left px-3.5 py-2.5 rounded-xl bg-blue-50 hover:bg-blue-100/80 text-blue-900 flex items-center justify-between transition font-medium text-xs">
-                          <span className="flex items-center gap-2">
-                            <UserPlus size={15} className="text-blue-600 shrink-0" />
-                            <span>
-                              Create new vendor <strong>&quot;{form.billToName}&quot;</strong> in
-                              database
-                            </span>
-                          </span>
-                          <span className="px-2 py-0.5 rounded-md bg-blue-600 text-white font-bold text-[10px] shrink-0">
-                            + Add New
-                          </span>
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              {/* Vendor Phone Number */}
-              <div>
-                <PhoneInput
-                  label="Vendor Phone Number"
-                  value={form.billToPhone || ''}
-                  onChange={(val) => updateField('billToPhone', val)}
-                  error={errors.billToPhone}
-                  required
-                  className="rounded-xl border-gray-300"
-                />
-              </div>
-
-              {/* Client / Vendor GSTIN */}
-              <Input
-                label="Vendor / Client GSTIN (Optional)"
-                value={form.billToGSTIN}
-                onChange={(e) => updateField('billToGSTIN', e.target.value.toUpperCase())}
-                placeholder="e.g. 23AAAAA0000A1Z5"
-              />
-
-              <div className="md:col-span-2">
-                <Input
-                  label="Billing Address"
-                  value={form.billToAddress}
-                  onChange={(e) => updateField('billToAddress', e.target.value)}
-                  placeholder="Office suite, building, street"
-                />
-              </div>
-
-              <Input
-                label="City"
-                value={form.billToCity}
-                onChange={(e) => updateField('billToCity', e.target.value)}
-                placeholder="e.g. Bhopal"
-              />
-
-              <Input
-                label="State"
-                value={form.billToState}
-                onChange={(e) => updateField('billToState', e.target.value)}
-                placeholder="e.g. Madhya Pradesh"
-              />
-
-              <Input
-                label="Pincode"
-                value={form.billToPincode}
-                onChange={(e) => updateField('billToPincode', e.target.value)}
-                placeholder="e.g. 462001"
-              />
-
-              <Input
-                label="Country"
-                value={form.billToCountry}
-                onChange={(e) => updateField('billToCountry', e.target.value)}
-                placeholder="India"
-              />
-
-              {/* Inline Option to Save Vendor to Database */}
-              {form.billToName?.trim() && !exactVendorMatch && (
-                <div className="col-span-full bg-gradient-to-r from-blue-50/90 to-indigo-50/70 border border-blue-200/80 rounded-2xl p-4 space-y-3 animate-in fade-in duration-150">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-sm">
-                        <UserPlus size={18} />
-                      </div>
-                      <div>
-                        <h3 className="text-xs font-bold text-gray-900">
-                          Save &quot;{form.billToName}&quot; to Vendor Database?
-                        </h3>
-                        <p className="text-[11px] text-gray-600">
-                          Store this vendor in the database so their phone number, GSTIN, and
-                          address autofill automatically next time.
-                        </p>
+                      <div className="text-[11px] text-gray-600">
+                        Store this vendor so phone number, GSTIN, and address autofill next time.
                       </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setShowExtraVendorDetails((prev) => !prev)}
-                        className="px-3 py-1.5 text-xs font-medium text-blue-700 bg-white hover:bg-blue-100 border border-blue-200 rounded-xl transition">
-                        {showExtraVendorDetails ? 'Fewer Fields' : 'More Fields'}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleCreateNewVendor}
-                        disabled={isSavingVendor}
-                        className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition shadow-sm disabled:opacity-50">
-                        {isSavingVendor ? (
-                          <Loader2 size={14} className="animate-spin" />
-                        ) : (
-                          <Plus size={14} />
-                        )}
-                        Save Vendor to Database
-                      </button>
-                    </div>
                   </div>
+                  <Space>
+                    <Button
+                      size="small"
+                      onClick={() => setShowExtraVendorDetails((prev) => !prev)}>
+                      {showExtraVendorDetails ? 'Fewer Fields' : 'More Fields'}
+                    </Button>
+                    <Button
+                      type="primary"
+                      size="small"
+                      loading={isSavingVendor}
+                      icon={<Plus size={13} />}
+                      onClick={handleCreateNewVendor}>
+                      Save Vendor to Database
+                    </Button>
+                  </Space>
+                </div>
 
-                  {showExtraVendorDetails && (
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-blue-200/60">
-                      <div>
-                        <label className="block text-[11px] font-medium text-gray-700 mb-1">
-                          Vendor Email (Optional)
-                        </label>
-                        <input
+                {showExtraVendorDetails && (
+                  <Row gutter={[12, 4]} className="mt-3 pt-3 border-t border-blue-200/60">
+                    <Col xs={24} sm={8}>
+                      <Form.Item label="Vendor Email (Optional)" style={{ marginBottom: 4 }}>
+                        <Input
+                          size="small"
                           type="email"
                           value={newVendorEmail}
                           onChange={(e) => setNewVendorEmail(e.target.value)}
                           placeholder="contact@vendor.com"
-                          className="w-full text-xs rounded-xl border border-gray-300 px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
                         />
-                      </div>
-                      <div>
-                        <label className="block text-[11px] font-medium text-gray-700 mb-1">
-                          Vendor Category
-                        </label>
-                        <select
+                      </Form.Item>
+                    </Col>
+                    <Col xs={24} sm={8}>
+                      <Form.Item label="Vendor Category" style={{ marginBottom: 4 }}>
+                        <Select
+                          size="small"
                           value={newVendorCategory}
-                          onChange={(e) => setNewVendorCategory(e.target.value)}
-                          className="w-full text-xs rounded-xl border border-gray-300 px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
-                          <option value="Stationary">Stationary</option>
-                          <option value="Electrical">Electrical</option>
-                          <option value="Electronics">Electronics</option>
-                          <option value="Foods&Beverages">Foods & Beverages</option>
-                          <option value="Networking">Networking</option>
-                          <option value="Others">Others / General</option>
-                        </select>
-                      </div>
-                      <div>
-                        <label className="block text-[11px] font-medium text-gray-700 mb-1">
-                          Vendor Type
-                        </label>
-                        <select
+                          onChange={(val) => setNewVendorCategory(val)}
+                          options={VENDOR_CATEGORY_OPTIONS}
+                        />
+                      </Form.Item>
+                    </Col>
+                    <Col xs={24} sm={8}>
+                      <Form.Item label="Vendor Type" style={{ marginBottom: 4 }}>
+                        <Select
+                          size="small"
                           value={newVendorType}
-                          onChange={(e) => setNewVendorType(e.target.value)}
-                          className="w-full text-xs rounded-xl border border-gray-300 px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
-                          <option value="Company">Company</option>
-                          <option value="Contract">Contract</option>
-                          <option value="Freelance">Freelance</option>
-                        </select>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
+                          onChange={(val) => setNewVendorType(val)}
+                          options={VENDOR_TYPE_OPTIONS}
+                        />
+                      </Form.Item>
+                    </Col>
+                  </Row>
+                )}
+              </Card>
+            )}
           </section>
 
           {/* Section 3: Issuer Business Details */}
-          <section className="space-y-4">
+          <section>
             <SectionTitle
               icon={<Building2 size={18} />}
               title="Issuer Business Details"
               description="Organization issuing this tax invoice."
-              rightElement={
-                <button
-                  type="button"
-                  onClick={() => setShowIssuerDetails(!showIssuerDetails)}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-gray-700 hover:text-black hover:underline cursor-pointer">
-                  {showIssuerDetails ? 'Collapse Details' : 'Edit Issuer Details'}
-                  {showIssuerDetails ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                </button>
-              }
             />
 
-            {!showIssuerDetails ? (
-              <div className="p-3.5 bg-gray-50 rounded-2xl border border-gray-200 flex flex-wrap items-center gap-3 text-xs text-gray-600 font-medium">
-                <span>
-                  <strong>Company:</strong> {form.companyName || invoiceCompanyDefaults.companyName}
-                </span>
-                <span>•</span>
-                <span>
-                  <strong>GSTIN:</strong> {form.companyGSTIN || invoiceCompanyDefaults.companyGSTIN}
-                </span>
-                <span>•</span>
-                <span>
-                  <strong>Address:</strong> {form.companyCity || invoiceCompanyDefaults.companyCity},{' '}
-                  {form.companyState || invoiceCompanyDefaults.companyState}
-                </span>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-4 bg-gray-50 rounded-2xl border border-gray-200 animate-in fade-in duration-200">
-                <Input
-                  label="Company Name"
-                  value={form.companyName}
-                  onChange={(e) => updateField('companyName', e.target.value)}
-                />
-                <Input
-                  label="Contact Person"
-                  value={form.companyContact}
-                  onChange={(e) => updateField('companyContact', e.target.value)}
-                />
-                <Input
-                  label="Company GSTIN"
-                  value={form.companyGSTIN}
-                  onChange={(e) => updateField('companyGSTIN', e.target.value)}
-                />
-                <div className="md:col-span-2">
-                  <Input
-                    label="Company Address"
-                    value={form.companyAddress}
-                    onChange={(e) => updateField('companyAddress', e.target.value)}
-                  />
-                </div>
-                <Input
-                  label="City"
-                  value={form.companyCity}
-                  onChange={(e) => updateField('companyCity', e.target.value)}
-                />
-                <Input
-                  label="State"
-                  value={form.companyState}
-                  onChange={(e) => updateField('companyState', e.target.value)}
-                />
-                <Input
-                  label="Pincode"
-                  value={form.companyPincode}
-                  onChange={(e) => updateField('companyPincode', e.target.value)}
-                />
-                <Input
-                  label="Country"
-                  value={form.companyCountry}
-                  onChange={(e) => updateField('companyCountry', e.target.value)}
-                />
-              </div>
-            )}
+            <Collapse
+              size="small"
+              items={[
+                {
+                  key: 'issuer',
+                  label: (
+                    <div className="flex flex-wrap items-center gap-3 text-xs text-gray-700">
+                      <span>
+                        <strong>Company:</strong>{' '}
+                        {form.companyName || invoiceCompanyDefaults.companyName}
+                      </span>
+                      <span>•</span>
+                      <span>
+                        <strong>GSTIN:</strong>{' '}
+                        {form.companyGSTIN || invoiceCompanyDefaults.companyGSTIN}
+                      </span>
+                      <span>•</span>
+                      <span>
+                        <strong>Address:</strong>{' '}
+                        {form.companyCity || invoiceCompanyDefaults.companyCity},{' '}
+                        {form.companyState || invoiceCompanyDefaults.companyState}
+                      </span>
+                    </div>
+                  ),
+                  children: (
+                    <Row gutter={[16, 4]}>
+                      <Col xs={24} md={8}>
+                        <Form.Item label="Company Name">
+                          <Input
+                            value={form.companyName}
+                            onChange={(e) => updateField('companyName', e.target.value)}
+                          />
+                        </Form.Item>
+                      </Col>
+                      <Col xs={24} md={8}>
+                        <Form.Item label="Contact Person">
+                          <Input
+                            value={form.companyContact}
+                            onChange={(e) => updateField('companyContact', e.target.value)}
+                          />
+                        </Form.Item>
+                      </Col>
+                      <Col xs={24} md={8}>
+                        <Form.Item label="Company GSTIN">
+                          <Input
+                            value={form.companyGSTIN}
+                            onChange={(e) => updateField('companyGSTIN', e.target.value)}
+                          />
+                        </Form.Item>
+                      </Col>
+                      <Col xs={24} md={16}>
+                        <Form.Item label="Company Address">
+                          <Input
+                            value={form.companyAddress}
+                            onChange={(e) => updateField('companyAddress', e.target.value)}
+                          />
+                        </Form.Item>
+                      </Col>
+                      <Col xs={24} sm={12} md={8}>
+                        <Form.Item label="City">
+                          <Input
+                            value={form.companyCity}
+                            onChange={(e) => updateField('companyCity', e.target.value)}
+                          />
+                        </Form.Item>
+                      </Col>
+                      <Col xs={24} sm={12} md={8}>
+                        <Form.Item label="State">
+                          <Input
+                            value={form.companyState}
+                            onChange={(e) => updateField('companyState', e.target.value)}
+                          />
+                        </Form.Item>
+                      </Col>
+                      <Col xs={24} sm={12} md={8}>
+                        <Form.Item label="Pincode">
+                          <Input
+                            value={form.companyPincode}
+                            onChange={(e) => updateField('companyPincode', e.target.value)}
+                          />
+                        </Form.Item>
+                      </Col>
+                      <Col xs={24} sm={12} md={8}>
+                        <Form.Item label="Country">
+                          <Input
+                            value={form.companyCountry}
+                            onChange={(e) => updateField('companyCountry', e.target.value)}
+                          />
+                        </Form.Item>
+                      </Col>
+                    </Row>
+                  ),
+                },
+              ]}
+            />
           </section>
 
           {/* Section 4: Invoice Line Items */}
-          <section className="space-y-4">
+          <section>
             <SectionTitle
               icon={<IndianRupee size={18} />}
               title="Invoice Line Items"
               description="Add deliverables, professional services, or products."
             />
 
-            {errors.items && <p className="text-xs text-red-500 font-medium">{errors.items}</p>}
+            {errors.items && (
+              <Alert type="error" showIcon message={errors.items} className="mb-3" />
+            )}
 
-            <div className="bg-gray-50/70 p-4 rounded-2xl border border-gray-200">
-              <div className="flex flex-wrap items-center justify-between pb-3 border-b border-gray-200 mb-3 gap-2">
+            <Card
+              size="small"
+              style={{ borderRadius: 12, background: '#F9FAFB' }}
+              title={
                 <span className="font-bold text-gray-900 text-sm flex items-center gap-1.5">
                   <IndianRupee size={16} className="text-emerald-600" /> Billed Items
                 </span>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={addInventoryItem}
-                    className="text-xs text-indigo-700 bg-indigo-50 border border-indigo-200 hover:bg-indigo-100 font-semibold px-2.5 py-1 rounded-lg flex items-center gap-1.5 cursor-pointer transition">
-                    <Package size={14} /> Add from Inventory
-                  </button>
-                  <button
-                    type="button"
-                    onClick={addItem}
-                    className="text-xs text-gray-800 bg-white border border-gray-300 hover:bg-gray-100 font-semibold px-2.5 py-1 rounded-lg flex items-center gap-1 cursor-pointer transition">
-                    <Plus size={14} /> Add Custom Item
-                  </button>
-                </div>
-              </div>
-
+              }
+              extra={
+                <Space size={8} wrap>
+                  <Button
+                    size="small"
+                    icon={<Package size={13} />}
+                    onClick={addInventoryItem}>
+                    Add from Inventory
+                  </Button>
+                  <Button size="small" icon={<Plus size={13} />} onClick={addItem}>
+                    Add Custom Item
+                  </Button>
+                </Space>
+              }>
               <div className="space-y-3">
                 {safeItems.map((item, idx) => {
                   const lineTotal = Number(item.quantity || 0) * Number(item.rate || 0);
@@ -934,22 +1021,27 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
                     Number(item.quantity || 0) > Number(item.available_stock);
 
                   return (
-                    <div
+                    <Card
                       key={idx}
-                      className={`flex flex-col gap-2.5 bg-white p-3 rounded-2xl border transition ${isInsufficient
-                          ? 'border-red-300 bg-red-50/20 shadow-xs'
-                          : 'border-gray-200 hover:border-gray-300'
-                        }`}>
-                      {/* Inventory Item Selector Ribbon */}
-                      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-gray-100 text-xs">
+                      size="small"
+                      style={{
+                        borderRadius: 10,
+                        borderColor: isInsufficient ? '#FCA5A5' : '#E5E7EB',
+                        background: isInsufficient ? '#FEF2F2' : '#FFFFFF',
+                      }}>
+                      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 mb-2 border-b border-gray-100">
                         <div className="flex items-center gap-2 flex-1 min-w-[240px]">
-                          <span className="text-[11px] font-semibold text-gray-500 flex items-center gap-1 shrink-0">
+                          <Text type="secondary" className="text-xs flex items-center gap-1 shrink-0">
                             <Package size={13} className="text-indigo-600" /> Source:
-                          </span>
-                          <select
-                            value={item.inventory_item_id || ''}
-                            onChange={(e) => {
-                              const selectedId = Number(e.target.value);
+                          </Text>
+                          <Select
+                            size="small"
+                            showSearch
+                            optionFilterProp="label"
+                            style={{ width: '100%', maxWidth: 420 }}
+                            value={item.inventory_item_id || 0}
+                            options={inventorySelectOptions}
+                            onChange={(selectedId) => {
                               if (!selectedId) {
                                 updateItem(idx, {
                                   inventory_item_id: undefined,
@@ -973,35 +1065,25 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
                                 });
                               }
                             }}
-                            className="text-xs bg-gray-50 border border-gray-200 rounded-lg px-2.5 py-1 text-gray-800 font-medium focus:border-black outline-none cursor-pointer flex-1 max-w-md">
-                            <option value="">
-                              Custom Deliverable / Service (No Inventory Link)
-                            </option>
-                            {inventoryItems.map((inv) => (
-                              <option key={inv.id} value={inv.id}>
-                                {inv.name} ({inv.asset_id}) — Stock: {inv.quantity} — ₹
-                                {Number(inv.purchase_cost || 0).toLocaleString('en-IN')}
-                              </option>
-                            ))}
-                          </select>
+                          />
                         </div>
 
-                        {/* Live Stock Badge */}
                         {isLinkedToInventory && (
-                          <div className="flex items-center gap-2 shrink-0">
+                          <Space size={6} className="shrink-0">
                             {isInsufficient ? (
-                              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-red-700 bg-red-100/90 border border-red-300 px-2.5 py-0.5 rounded-full animate-pulse">
-                                <AlertCircle size={12} className="text-red-600" /> Insufficient
-                                Stock! Only {item.available_stock} available
-                              </span>
+                              <Tag color="error" icon={<AlertCircle size={11} className="inline mr-1" />}>
+                                Insufficient Stock! Only {item.available_stock} available
+                              </Tag>
                             ) : (
-                              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-300 px-2.5 py-0.5 rounded-full">
-                                <CheckCircle2 size={12} className="text-emerald-600" /> In Stock (
-                                {item.available_stock} available)
-                              </span>
+                              <Tag
+                                color="success"
+                                icon={<CheckCircle2 size={11} className="inline mr-1" />}>
+                                In Stock ({item.available_stock} available)
+                              </Tag>
                             )}
-                            <button
-                              type="button"
+                            <Button
+                              type="link"
+                              size="small"
                               onClick={() =>
                                 updateItem(idx, {
                                   inventory_item_id: undefined,
@@ -1009,191 +1091,154 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
                                   available_stock: undefined,
                                 })
                               }
-                              className="text-[11px] text-gray-400 hover:text-gray-700 underline cursor-pointer">
+                              style={{ padding: 0, height: 'auto', fontSize: 11 }}>
                               Unlink
-                            </button>
-                          </div>
+                            </Button>
+                          </Space>
                         )}
                       </div>
 
-                      {/* Line Item Inputs */}
-                      <div className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center">
-                        <input
-                          type="text"
-                          placeholder="Item Description / Deliverable / Service"
-                          value={item.description}
-                          onChange={(e) => updateItem(idx, 'description', e.target.value)}
-                          className="flex-1 border border-gray-200 rounded-lg px-3 py-2 text-xs focus:border-black outline-none bg-white font-medium"
-                        />
-
-                        <div className="flex items-center gap-2">
-                          <div className="flex items-center gap-1">
-                            <span className="text-[11px] text-gray-500 font-medium sm:hidden">
-                              Qty:
+                      <Row gutter={[8, 8]} align="middle">
+                        <Col xs={24} sm={12} md={12}>
+                          <Input
+                            placeholder="Item Description / Deliverable / Service"
+                            value={item.description}
+                            onChange={(e) => updateItem(idx, 'description', e.target.value)}
+                          />
+                        </Col>
+                        <Col xs={8} sm={4} md={3}>
+                          <InputNumber
+                            min={1}
+                            style={{ width: '100%' }}
+                            status={isInsufficient ? 'error' : undefined}
+                            placeholder="Qty"
+                            value={item.quantity}
+                            onChange={(val) => updateItem(idx, 'quantity', Number(val || 0))}
+                          />
+                        </Col>
+                        <Col xs={10} sm={4} md={5}>
+                          <InputNumber
+                            min={0}
+                            prefix="₹"
+                            style={{ width: '100%' }}
+                            placeholder="Rate"
+                            value={item.rate}
+                            onChange={(val) => updateItem(idx, 'rate', Number(val || 0))}
+                          />
+                        </Col>
+                        <Col xs={6} sm={4} md={4}>
+                          <div className="flex items-center justify-end gap-1">
+                            <span className="font-mono font-bold text-xs text-gray-900">
+                              ₹{lineTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                             </span>
-                            <div className="relative">
-                              <input
-                                type="number"
-                                min="1"
-                                placeholder="Qty"
-                                value={item.quantity || ''}
-                                onChange={(e) =>
-                                  updateItem(idx, 'quantity', Number(e.target.value))
-                                }
-                                className={`w-20 border rounded-lg px-2.5 py-2 text-xs text-center font-mono outline-none ${isInsufficient
-                                    ? 'border-red-500 bg-red-50 text-red-900 font-bold ring-2 ring-red-200'
-                                    : 'border-gray-200 focus:border-black bg-white'
-                                  }`}
+                            {safeItems.length > 1 && (
+                              <Button
+                                type="text"
+                                danger
+                                size="small"
+                                icon={<Trash2 size={15} />}
+                                onClick={() => removeItem(idx)}
                               />
-                            </div>
+                            )}
                           </div>
+                        </Col>
+                      </Row>
 
-                          <div className="flex items-center gap-1">
-                            <span className="text-[11px] text-gray-500 font-medium sm:hidden">
-                              Rate:
-                            </span>
-                            <input
-                              type="number"
-                              min="0"
-                              placeholder="Rate (₹)"
-                              value={item.rate || ''}
-                              onChange={(e) => updateItem(idx, 'rate', Number(e.target.value))}
-                              className="w-28 border border-gray-200 rounded-lg px-2.5 py-2 text-xs text-right font-mono focus:border-black outline-none bg-white"
-                            />
-                          </div>
-
-                          <div className="w-28 text-right font-mono font-bold text-xs text-gray-900 px-2 shrink-0">
-                            ₹{lineTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                          </div>
-
-                          {safeItems.length > 1 && (
-                            <button
-                              type="button"
-                              onClick={() => removeItem(idx)}
-                              className="text-gray-400 hover:text-red-500 transition p-1.5 cursor-pointer">
-                              <Trash2 size={16} />
-                            </button>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Stock Warning Notice if Insufficient */}
                       {isInsufficient && (
-                        <div className="flex items-center gap-1.5 text-xs font-semibold text-red-700 bg-red-50 px-2.5 py-1.5 rounded-lg border border-red-200">
-                          <AlertTriangle size={14} className="shrink-0 text-red-600" />
-                          <span>
-                            Inventory stock is insufficient! Available in stock:{' '}
-                            <strong>{item.available_stock}</strong> unit(s), but{' '}
-                            <strong>{item.quantity}</strong> requested. Reduce quantity to create
-                            invoice.
-                          </span>
-                        </div>
+                        <Alert
+                          type="error"
+                          showIcon
+                          icon={<AlertTriangle size={14} />}
+                          className="mt-2"
+                          message={
+                            <span className="text-xs">
+                              Inventory stock is insufficient! Available:{' '}
+                              <strong>{item.available_stock}</strong> unit(s), requested:{' '}
+                              <strong>{item.quantity}</strong>.
+                            </span>
+                          }
+                        />
                       )}
-                    </div>
+                    </Card>
                   );
                 })}
               </div>
 
-              {/* Items Subtotal Footer */}
-              <div className="mt-4 pt-3 border-t border-gray-200 flex justify-between font-bold text-xs text-gray-900">
+              <Divider style={{ margin: '12px 0' }} />
+              <div className="flex justify-between font-bold text-xs text-gray-900">
                 <span>Subtotal (Excl. Tax)</span>
                 <span className="font-mono">
                   ₹{subTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                 </span>
               </div>
-            </div>
+            </Card>
           </section>
 
           {/* Section 5: Calculation Summary & Notes */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div>
+          <Row gutter={[16, 16]}>
+            <Col xs={24} md={12}>
               <SectionTitle
                 icon={<FileText size={18} />}
                 title="Notes & Payment Terms"
                 description="Optional terms displayed on the invoice."
               />
-              <textarea
-                rows={3}
+              <Input.TextArea
+                rows={4}
                 value={form.notes}
                 onChange={(e) => updateField('notes', e.target.value)}
                 placeholder="e.g. Thank you for your business. Payment is due within 15 days."
-                className="mt-3 w-full border border-gray-300 rounded-xl px-3.5 py-2.5 text-xs outline-none focus:ring-2 focus:ring-black resize-none"
               />
-            </div>
+            </Col>
 
-            <div className="bg-gray-50/80 border border-gray-200 rounded-2xl p-4.5 flex flex-col justify-between space-y-3">
-              <div className="space-y-2 text-xs">
-                <div className="flex justify-between items-center text-gray-600">
-                  <span>Sub Total (Taxable Value)</span>
-                  <span className="font-mono font-semibold text-gray-900">
-                    ₹{subTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+            <Col xs={24} md={12}>
+              <Card
+                size="small"
+                style={{ borderRadius: 12, background: '#F9FAFB', height: '100%' }}>
+                <div className="space-y-2 text-xs">
+                  <div className="flex justify-between items-center text-gray-600">
+                    <span>Sub Total (Taxable Value)</span>
+                    <span className="font-mono font-semibold text-gray-900">
+                      ₹{subTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-center text-gray-600">
+                    <span>GST ({form.gstRate}%)</span>
+                    <span className="font-mono font-semibold text-gray-900">
+                      ₹{gstAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                    </span>
+                  </div>
+                </div>
+
+                <Divider style={{ margin: '12px 0' }} />
+
+                <div className="flex justify-between items-baseline">
+                  <div>
+                    <span className="text-xs font-bold uppercase tracking-wider text-gray-500 block">
+                      Total Amount Due
+                    </span>
+                    <span className="text-[11px] text-gray-400">
+                      Includes all applicable taxes
+                    </span>
+                  </div>
+                  <span className="text-2xl font-black font-mono text-gray-900">
+                    ₹{total.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                   </span>
                 </div>
-                <div className="flex justify-between items-center text-gray-600">
-                  <span>GST ({form.gstRate}%)</span>
-                  <span className="font-mono font-semibold text-gray-900">
-                    ₹{gstAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                  </span>
-                </div>
-              </div>
+              </Card>
+            </Col>
+          </Row>
 
-              <div className="border-t border-gray-200 pt-3 flex justify-between items-baseline">
-                <div>
-                  <span className="text-xs font-bold uppercase tracking-wider text-gray-500 block">
-                    Total Amount Due
-                  </span>
-                  <span className="text-[11px] text-gray-400">Includes all applicable taxes</span>
-                </div>
-                <span className="text-2xl font-black font-mono text-gray-900">
-                  ₹{total.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Net Amount Banner - Matching Payroll Pattern */}
-          <div className="p-4 rounded-2xl bg-black text-white flex justify-between items-center">
+          {/* Net Amount Banner */}
+          <div className="p-4 rounded-xl bg-gray-900 text-white flex justify-between items-center">
             <div>
-              <p className="text-xs text-gray-400 font-medium">Total Invoice Amount</p>
-              <p className="text-xl font-bold font-mono mt-0.5">
+              <p className="text-xs text-gray-400 font-medium m-0">Total Invoice Amount</p>
+              <p className="text-xl font-bold font-mono mt-0.5 m-0">
                 ₹{total.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
               </p>
             </div>
           </div>
-        </form>
-
-        {/* Sticky Modal Footer */}
-        <div className="px-6 py-4 bg-gray-50 border-t border-gray-200 flex justify-end gap-3 sticky bottom-0 shrink-0">
-          <button
-            type="button"
-            disabled={isSubmitting}
-            onClick={handleClose}
-            className="px-5 py-2.5 rounded-xl border border-gray-300 text-sm font-semibold text-gray-700 hover:bg-gray-100 transition disabled:opacity-50 cursor-pointer">
-            Cancel
-          </button>
-          <button
-            type="button"
-            disabled={isSubmitting || hasStockError}
-            onClick={handleFormSubmit}
-            className={`px-6 py-2.5 rounded-xl text-sm font-semibold transition flex items-center gap-2 shadow-xs cursor-pointer ${hasStockError
-                ? 'bg-red-600 text-white hover:bg-red-700 cursor-not-allowed opacity-90'
-                : 'bg-black text-white hover:bg-gray-800 disabled:opacity-50'
-              }`}>
-            {isSubmitting && <Loader2 size={16} className="animate-spin" />}
-            {hasStockError
-              ? 'Insufficient Stock (Cannot Create)'
-              : isSubmitting
-                ? isEditing
-                  ? 'Updating Invoice...'
-                  : 'Creating Invoice...'
-                : isEditing
-                  ? 'Update Invoice'
-                  : 'Create Invoice'}
-          </button>
         </div>
-      </div>
-    </div>
+      </Form>
+    </Modal>
   );
 };
-
-export default InvoiceFormModal;

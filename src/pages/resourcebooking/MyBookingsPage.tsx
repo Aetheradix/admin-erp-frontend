@@ -1,6 +1,15 @@
 import { useState } from 'react';
-import { Search } from 'lucide-react';
-import { Table, Popconfirm, message } from 'antd';
+import {
+  BadgeCheck,
+  Ban,
+  CalendarDays,
+  CheckCircle2,
+  Clock3,
+  Package,
+  Search,
+  XCircle,
+} from 'lucide-react';
+import { Button, Card, Input, Popconfirm, Segmented, Space, Table, Tag, message } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 
 import {
@@ -14,40 +23,36 @@ export const getStatusBadge = (status?: string) => {
   switch (s) {
     case 'confirmed':
       return (
-        <span className="inline-flex items-center rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-medium text-green-800">
+        <Tag color="success" icon={<CheckCircle2 size={12} className="inline mr-1" />}>
           Confirmed
-        </span>
+        </Tag>
       );
     case 'pending':
       return (
-        <span className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-800">
+        <Tag color="warning" icon={<Clock3 size={12} className="inline mr-1" />}>
           Pending
-        </span>
+        </Tag>
       );
     case 'cancelled':
       return (
-        <span className="inline-flex items-center rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-medium text-red-800">
+        <Tag color="error" icon={<Ban size={12} className="inline mr-1" />}>
           Cancelled
-        </span>
+        </Tag>
       );
     case 'rejected':
       return (
-        <span className="inline-flex items-center rounded-full bg-rose-100 px-2.5 py-0.5 text-xs font-medium text-rose-800">
+        <Tag color="magenta" icon={<XCircle size={12} className="inline mr-1" />}>
           Rejected
-        </span>
+        </Tag>
       );
     case 'completed':
       return (
-        <span className="inline-flex items-center rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-medium text-blue-800">
+        <Tag color="processing" icon={<BadgeCheck size={12} className="inline mr-1" />}>
           Completed
-        </span>
+        </Tag>
       );
     default:
-      return (
-        <span className="inline-flex items-center rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-medium text-gray-800">
-          {status || 'Unknown'}
-        </span>
-      );
+      return <Tag>{status || 'Unknown'}</Tag>;
   }
 };
 
@@ -62,9 +67,9 @@ const MyBookingsPage = () => {
     try {
       await cancelBooking(id).unwrap();
       message.success('Booking cancelled successfully.');
-    } catch (error: any) {
-      console.error(error);
-      message.error(error?.data?.message || 'Failed to cancel booking.');
+    } catch (error: unknown) {
+      const apiErr = error as { data?: { message?: string } };
+      message.error(apiErr?.data?.message || 'Failed to cancel booking.');
     }
   };
 
@@ -86,10 +91,15 @@ const MyBookingsPage = () => {
       title: 'Resource',
       key: 'resource',
       render: (_, booking) => (
-        <div>
-          <p className="font-medium text-foreground">{booking.resource_name || 'Resource'}</p>
-          <p className="text-xs text-muted-foreground">{booking.resource_type || 'Asset'}</p>
-        </div>
+        <Space size={10}>
+          <div className="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
+            <Package size={15} />
+          </div>
+          <div>
+            <p className="font-medium text-slate-900 m-0">{booking.resource_name || 'Resource'}</p>
+            <p className="text-xs text-slate-500 m-0">{booking.resource_type || 'Asset'}</p>
+          </div>
+        </Space>
       ),
     },
     {
@@ -98,11 +108,9 @@ const MyBookingsPage = () => {
       key: 'purpose',
       render: (value, booking) => (
         <div>
-          <p>{value || '-'}</p>
+          <p className="m-0">{value || '-'}</p>
           {booking.notes && (
-            <p className="text-xs text-muted-foreground italic truncate max-w-xs">
-              {booking.notes}
-            </p>
+            <p className="text-xs text-slate-500 italic truncate max-w-xs m-0">{booking.notes}</p>
           )}
         </div>
       ),
@@ -111,7 +119,12 @@ const MyBookingsPage = () => {
       title: 'Date',
       dataIndex: 'start_datetime',
       key: 'date',
-      render: (value) => new Date(value).toLocaleDateString(),
+      render: (value) => (
+        <span className="inline-flex items-center gap-1.5 text-xs">
+          <CalendarDays size={13} className="text-slate-400" />
+          {new Date(value).toLocaleDateString()}
+        </span>
+      ),
     },
     {
       title: 'Time',
@@ -144,53 +157,49 @@ const MyBookingsPage = () => {
             okText="Yes, Cancel"
             cancelText="No"
             okButtonProps={{ danger: true }}>
-            <button
-              type="button"
-              disabled={cancelling}
-              className="text-sm font-medium text-red-600 hover:text-red-700 hover:underline disabled:opacity-50">
+            <Button
+              type="text"
+              danger
+              size="small"
+              icon={<Ban size={13} />}
+              disabled={cancelling}>
               Cancel
-            </button>
+            </Button>
           </Popconfirm>
         ),
     },
   ];
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-6 p-4 sm:p-6">
       <div>
-        <h1 className="text-2xl font-semibold">My Bookings</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Manage your resource reservations.</p>
+        <h1 className="text-2xl font-semibold flex items-center gap-2.5 m-0">
+          <CalendarDays className="h-6 w-6 text-slate-900" />
+          <span>My Bookings</span>
+        </h1>
+        <p className="mt-1 text-sm text-slate-500 mb-0">Manage your resource reservations.</p>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="relative w-72">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search bookings..."
-            className="w-full rounded-lg border bg-background py-2 pl-9 pr-3 text-sm outline-none focus:ring-2 focus:ring-primary/20"
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <Input
+          allowClear
+          prefix={<Search className="h-4 w-4 text-slate-400" />}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search bookings..."
+          className="w-full md:w-72"
+        />
+
+        <div className="overflow-x-auto">
+          <Segmented
+            value={statusFilter}
+            onChange={(val) => setStatusFilter(String(val))}
+            options={['All', 'Confirmed', 'Pending', 'Cancelled']}
           />
         </div>
-
-        <div className="flex items-center gap-2">
-          {['All', 'Confirmed', 'Pending', 'Cancelled'].map((st) => (
-            <button
-              key={st}
-              type="button"
-              onClick={() => setStatusFilter(st)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
-                statusFilter === st
-                  ? 'bg-primary text-primary-foreground'
-                  : 'border bg-background hover:bg-muted text-muted-foreground'
-              }`}>
-              {st}
-            </button>
-          ))}
-        </div>
       </div>
 
-      <div className="overflow-hidden rounded-xl border bg-card">
+      <Card style={{ borderRadius: 14 }} styles={{ body: { padding: 0 } }}>
         <Table
           columns={columns}
           dataSource={filteredBookings}
@@ -200,7 +209,7 @@ const MyBookingsPage = () => {
           locale={{ emptyText: 'No bookings found' }}
           scroll={{ x: 'max-content' }}
         />
-      </div>
+      </Card>
     </div>
   );
 };

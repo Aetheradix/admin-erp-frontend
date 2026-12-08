@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react';
-import { CalendarDays, Plus, Clock, User } from 'lucide-react';
-import { Calendar, Modal, Popconfirm, message, Spin } from 'antd';
+import { CalendarDays, CalendarPlus, Clock, MapPin, Plus, User } from 'lucide-react';
+import { Button, Calendar, Card, Col, Modal, Popconfirm, Row, Select, Space, Spin, message } from 'antd';
 import type { Dayjs } from 'dayjs';
 import dayjs from 'dayjs';
 
@@ -9,6 +9,7 @@ import {
   useGetResourcesQuery,
   useCreateResourceBookingMutation,
   useCancelResourceBookingMutation,
+  type CreateResourceBookingRequest,
   type ResourceBooking,
 } from '../../store/api/resourceBookingSlice';
 import ResourceBookingModal from './components/ResourceBookingModal';
@@ -26,7 +27,6 @@ const ResourceCalendarPage = () => {
   const [createBooking, { isLoading: isCreating }] = useCreateResourceBookingMutation();
   const [cancelBooking, { isLoading: isCancelling }] = useCancelResourceBookingMutation();
 
-  // Filter bookings based on active filters
   const filteredBookings = useMemo(() => {
     return bookings.filter((b) => {
       const matchResource =
@@ -42,7 +42,6 @@ const ResourceCalendarPage = () => {
     });
   }, [bookings, selectedResourceFilter, selectedStatusFilter]);
 
-  // Bookings grouped by date string (YYYY-MM-DD)
   const bookingsByDate = useMemo(() => {
     const map = new Map<string, ResourceBooking[]>();
     for (const booking of filteredBookings) {
@@ -55,20 +54,19 @@ const ResourceCalendarPage = () => {
     return map;
   }, [filteredBookings]);
 
-  // Bookings for the currently selected date
   const selectedDayBookings = useMemo(() => {
     const key = selectedDate.format('YYYY-MM-DD');
     return bookingsByDate.get(key) || [];
   }, [selectedDate, bookingsByDate]);
 
-  const handleCreateSubmit = async (data: any) => {
+  const handleCreateSubmit = async (data: CreateResourceBookingRequest) => {
     try {
       await createBooking(data).unwrap();
       message.success('Resource booking created successfully!');
       setIsBookingModalOpen(false);
-    } catch (err: any) {
-      console.error(err);
-      message.error(err?.data?.message || 'Failed to create booking.');
+    } catch (err: unknown) {
+      const apiErr = err as { data?: { message?: string } };
+      message.error(apiErr?.data?.message || 'Failed to create booking.');
       throw err;
     }
   };
@@ -78,17 +76,15 @@ const ResourceCalendarPage = () => {
       await cancelBooking(id).unwrap();
       message.success('Booking cancelled successfully.');
       setSelectedBooking(null);
-    } catch (err: any) {
-      console.error(err);
-      message.error(err?.data?.message || 'Failed to cancel booking.');
+    } catch (err: unknown) {
+      const apiErr = err as { data?: { message?: string } };
+      message.error(apiErr?.data?.message || 'Failed to cancel booking.');
     }
   };
 
-  // Cell renderer for calendar date cells
   const dateCellRender = (current: Dayjs) => {
     const key = current.format('YYYY-MM-DD');
     const dayBookings = bookingsByDate.get(key) || [];
-
     if (dayBookings.length === 0) return null;
 
     return (
@@ -111,16 +107,16 @@ const ResourceCalendarPage = () => {
                 e.stopPropagation();
                 setSelectedBooking(b);
               }}
-              className="group flex items-center gap-1.5 truncate rounded px-1.5 py-0.5 text-[11px] font-medium leading-tight bg-muted/60 hover:bg-primary/10 hover:text-primary cursor-pointer transition-colors"
+              className="group flex items-center gap-1.5 truncate rounded px-1.5 py-0.5 text-[11px] font-medium leading-tight bg-slate-100 hover:bg-blue-50 hover:text-blue-700 cursor-pointer transition-colors"
               title={`${timeStr} - ${b.resource_name || 'Resource'} (${b.status})`}>
               <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dotClass}`} />
-              <span className="shrink-0 text-muted-foreground">{timeStr}</span>
+              <span className="shrink-0 text-slate-500">{timeStr}</span>
               <span className="truncate">{b.resource_name}</span>
             </li>
           );
         })}
         {dayBookings.length > 3 && (
-          <li className="text-[10px] text-muted-foreground font-medium pl-1">
+          <li className="text-[10px] text-slate-500 font-medium pl-1">
             +{dayBookings.length - 3} more
           </li>
         )}
@@ -129,164 +125,172 @@ const ResourceCalendarPage = () => {
   };
 
   return (
-    <div className="space-y-6 p-6">
-      {/* Page Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
+    <div className="space-y-6 p-4 sm:p-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold flex items-center gap-2">
-            <CalendarDays className="h-6 w-6 text-primary" />
-            Resource Booking Calendar
+          <h1 className="text-2xl font-semibold flex items-center gap-2.5 m-0">
+            <CalendarDays className="h-6 w-6 text-slate-900" />
+            <span>Resource Booking Calendar</span>
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="mt-1 text-sm text-slate-500 mb-0">
             View resource bookings and asset reservations in an interactive timeline calendar.
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setIsBookingModalOpen(true)}
-          className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow transition-colors hover:bg-primary/90">
-          <Plus className="h-4 w-4" />
+        <Button
+          type="primary"
+          icon={<CalendarPlus size={15} />}
+          onClick={() => setIsBookingModalOpen(true)}>
           Book Resource
-        </button>
+        </Button>
       </div>
 
-      {/* Filter and Legend Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border bg-card p-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1">Resource</label>
-            <select
-              value={selectedResourceFilter}
-              onChange={(e) => setSelectedResourceFilter(e.target.value)}
-              className="rounded-lg border bg-background px-3 py-1.5 text-xs outline-none focus:ring-2 focus:ring-primary/20">
-              <option value="All">All Resources</option>
-              {resources.map((r) => (
-                <option key={r.id} value={String(r.id)}>
-                  {r.name} ({r.type})
-                </option>
+      <Card size="small" style={{ borderRadius: 14 }}>
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <div>
+              <label className="block text-xs font-medium text-slate-500 mb-1">Resource</label>
+              <Select
+                showSearch
+                optionFilterProp="label"
+                style={{ minWidth: 210 }}
+                value={selectedResourceFilter}
+                onChange={(val) => setSelectedResourceFilter(val)}
+                options={[
+                  { value: 'All', label: 'All Resources' },
+                  ...resources.map((r) => ({
+                    value: String(r.id),
+                    label: `${r.name} (${r.type})`,
+                  })),
+                ]}
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-500 mb-1">Status</label>
+              <Select
+                style={{ minWidth: 150 }}
+                value={selectedStatusFilter}
+                onChange={(val) => setSelectedStatusFilter(val)}
+                options={[
+                  { value: 'All', label: 'All Statuses' },
+                  { value: 'Confirmed', label: 'Confirmed' },
+                  { value: 'Pending', label: 'Pending' },
+                  { value: 'Cancelled', label: 'Cancelled' },
+                  { value: 'Completed', label: 'Completed' },
+                ]}
+              />
+            </div>
+          </div>
+
+          <Space size={16} wrap className="text-xs text-slate-500">
+            <div className="flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
+              <span>Confirmed</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-full bg-amber-500" />
+              <span>Pending</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-full bg-red-500" />
+              <span>Cancelled</span>
+            </div>
+          </Space>
+        </div>
+      </Card>
+
+      <Row gutter={[20, 20]}>
+        <Col xs={24} lg={18}>
+          <Card style={{ borderRadius: 14 }}>
+            <Spin spinning={bookingsLoading}>
+              <Calendar
+                value={selectedDate}
+                onSelect={(date) => setSelectedDate(date)}
+                cellRender={(current, info) => {
+                  if (info.type === 'date') return dateCellRender(current);
+                  return info.originNode;
+                }}
+              />
+            </Spin>
+          </Card>
+        </Col>
+
+        <Col xs={24} lg={6}>
+          <Card style={{ borderRadius: 14, height: '100%' }}>
+            <div className="mb-4">
+              <h3 className="font-semibold text-base m-0">
+                {selectedDate.format('dddd, MMMM D, YYYY')}
+              </h3>
+              <p className="text-xs text-slate-500 mt-1 mb-0">
+                {selectedDayBookings.length === 0
+                  ? 'No bookings scheduled for this date.'
+                  : `${selectedDayBookings.length} booking${
+                      selectedDayBookings.length > 1 ? 's' : ''
+                    } scheduled`}
+              </p>
+            </div>
+
+            <div className="space-y-3 max-h-[600px] overflow-y-auto pr-1">
+              {selectedDayBookings.map((b) => (
+                <Card
+                  key={b.id}
+                  hoverable
+                  size="small"
+                  onClick={() => setSelectedBooking(b)}
+                  style={{ borderRadius: 10 }}>
+                  <div className="flex items-start justify-between gap-2 mb-2">
+                    <h4 className="text-sm font-medium text-slate-900 leading-snug m-0">
+                      {b.resource_name || 'Resource'}
+                    </h4>
+                    {getStatusBadge(b.status)}
+                  </div>
+
+                  <div className="flex items-center gap-1.5 text-xs text-slate-500 mb-1.5">
+                    <Clock className="h-3.5 w-3.5 shrink-0" />
+                    <span>
+                      {dayjs(b.start_datetime).format('h:mm A')} -{' '}
+                      {dayjs(b.end_datetime).format('h:mm A')}
+                    </span>
+                  </div>
+
+                  {b.purpose && (
+                    <p className="text-xs text-slate-500 line-clamp-2 mb-2">
+                      <span className="font-medium text-slate-800">Purpose:</span> {b.purpose}
+                    </p>
+                  )}
+
+                  <div className="flex items-center gap-1.5 text-xs text-slate-500 pt-1.5 border-t border-slate-100">
+                    <User className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">{b.username || 'Employee'}</span>
+                  </div>
+                </Card>
               ))}
-            </select>
-          </div>
 
-          <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1">Status</label>
-            <select
-              value={selectedStatusFilter}
-              onChange={(e) => setSelectedStatusFilter(e.target.value)}
-              className="rounded-lg border bg-background px-3 py-1.5 text-xs outline-none focus:ring-2 focus:ring-primary/20">
-              <option value="All">All Statuses</option>
-              <option value="Confirmed">Confirmed</option>
-              <option value="Pending">Pending</option>
-              <option value="Cancelled">Cancelled</option>
-              <option value="Completed">Completed</option>
-            </select>
-          </div>
-        </div>
-
-        {/* Legend */}
-        <div className="flex items-center gap-4 text-xs text-muted-foreground">
-          <div className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
-            <span>Confirmed</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-amber-500" />
-            <span>Pending</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-red-500" />
-            <span>Cancelled</span>
-          </div>
-        </div>
-      </div>
-
-      {/* Calendar & Selected Date Schedule layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
-        {/* Main Calendar View (3 cols on large screens) */}
-        <div className="lg:col-span-3 rounded-xl border bg-card p-4 shadow-sm">
-          <Spin spinning={bookingsLoading}>
-            <Calendar
-              value={selectedDate}
-              onSelect={(date) => setSelectedDate(date)}
-              cellRender={(current, info) => {
-                if (info.type === 'date') return dateCellRender(current);
-                return info.originNode;
-              }}
-            />
-          </Spin>
-        </div>
-
-        {/* Day Schedule Sidebar (1 col on large screens) */}
-        <div className="lg:col-span-1 rounded-xl border bg-card p-5 shadow-sm space-y-4">
-          <div>
-            <h3 className="font-semibold text-base">{selectedDate.format('dddd, MMMM D, YYYY')}</h3>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              {selectedDayBookings.length === 0
-                ? 'No bookings scheduled for this date.'
-                : `${selectedDayBookings.length} booking${
-                    selectedDayBookings.length > 1 ? 's' : ''
-                  } scheduled`}
-            </p>
-          </div>
-
-          <div className="space-y-3 max-h-[600px] overflow-y-auto pr-1">
-            {selectedDayBookings.map((b) => (
-              <div
-                key={b.id}
-                onClick={() => setSelectedBooking(b)}
-                className="cursor-pointer rounded-lg border bg-background p-3 hover:border-primary/50 hover:shadow-sm transition-all space-y-2">
-                <div className="flex items-start justify-between gap-2">
-                  <h4 className="text-sm font-medium text-foreground leading-snug">
-                    {b.resource_name || 'Resource'}
-                  </h4>
-                  {getStatusBadge(b.status)}
+              {selectedDayBookings.length === 0 && (
+                <div className="py-10 text-center text-slate-500 text-xs">
+                  <CalendarDays className="h-8 w-8 mx-auto mb-2 opacity-40" />
+                  <p className="mb-2">No bookings for this date.</p>
+                  <Button
+                    type="link"
+                    size="small"
+                    icon={<Plus className="h-3 w-3" />}
+                    onClick={() => setIsBookingModalOpen(true)}>
+                    Book a resource for this day
+                  </Button>
                 </div>
+              )}
+            </div>
+          </Card>
+        </Col>
+      </Row>
 
-                <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                  <Clock className="h-3.5 w-3.5 shrink-0" />
-                  <span>
-                    {dayjs(b.start_datetime).format('h:mm A')} -{' '}
-                    {dayjs(b.end_datetime).format('h:mm A')}
-                  </span>
-                </div>
-
-                {b.purpose && (
-                  <p className="text-xs text-muted-foreground line-clamp-2">
-                    <span className="font-medium text-foreground">Purpose:</span> {b.purpose}
-                  </p>
-                )}
-
-                <div className="flex items-center gap-1.5 text-xs text-muted-foreground pt-1 border-t">
-                  <User className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate">{b.username || 'Employee'}</span>
-                </div>
-              </div>
-            ))}
-
-            {selectedDayBookings.length === 0 && (
-              <div className="py-12 text-center text-muted-foreground text-xs">
-                <CalendarDays className="h-8 w-8 mx-auto mb-2 opacity-40" />
-                <p>No bookings for this date.</p>
-                <button
-                  type="button"
-                  onClick={() => setIsBookingModalOpen(true)}
-                  className="mt-3 text-xs text-primary font-medium hover:underline inline-flex items-center gap-1">
-                  <Plus className="h-3 w-3" />
-                  Book a resource for this day
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Booking Detail Modal */}
       {selectedBooking && (
         <Modal
           title="Booking Details"
           open={Boolean(selectedBooking)}
           onCancel={() => setSelectedBooking(null)}
+          centered
           footer={[
             selectedBooking.status?.toLowerCase() !== 'cancelled' && (
               <Popconfirm
@@ -297,85 +301,80 @@ const ResourceCalendarPage = () => {
                 okText="Yes, Cancel"
                 cancelText="No"
                 okButtonProps={{ danger: true }}>
-                <button
-                  type="button"
-                  disabled={isCancelling}
-                  className="rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100 disabled:opacity-50 mr-2">
+                <Button danger disabled={isCancelling}>
                   Cancel Booking
-                </button>
+                </Button>
               </Popconfirm>
             ),
-            <button
-              key="close"
-              type="button"
-              onClick={() => setSelectedBooking(null)}
-              className="rounded-lg border px-4 py-1.5 text-xs font-medium hover:bg-muted">
+            <Button key="close" onClick={() => setSelectedBooking(null)}>
               Close
-            </button>,
+            </Button>,
           ]}>
           <div className="space-y-4 py-2">
-            <div className="flex items-center justify-between border-b pb-3">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
-                <h3 className="text-base font-semibold">
+                <h3 className="text-base font-semibold m-0">
                   {selectedBooking.resource_name || 'Resource'}
                 </h3>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs text-slate-500 m-0">
                   {selectedBooking.resource_type || 'Asset'}
                 </p>
               </div>
               {getStatusBadge(selectedBooking.status)}
             </div>
 
-            <div className="grid grid-cols-2 gap-4 text-xs">
-              <div>
-                <p className="font-medium text-muted-foreground">Booked By</p>
-                <p className="mt-0.5 text-foreground font-semibold">
+            <Row gutter={[16, 12]} className="text-xs">
+              <Col span={12}>
+                <p className="font-medium text-slate-500 m-0">Booked By</p>
+                <p className="mt-0.5 text-slate-900 font-semibold m-0">
                   {selectedBooking.username || 'Employee'}
                 </p>
-                <p className="text-muted-foreground">{selectedBooking.email || '-'}</p>
-              </div>
+                <p className="text-slate-500 m-0">{selectedBooking.email || '-'}</p>
+              </Col>
 
-              <div>
-                <p className="font-medium text-muted-foreground">Date</p>
-                <p className="mt-0.5 text-foreground font-medium">
+              <Col span={12}>
+                <p className="font-medium text-slate-500 m-0">Date</p>
+                <p className="mt-0.5 text-slate-900 font-medium m-0">
                   {dayjs(selectedBooking.start_datetime).format('MMMM D, YYYY')}
                 </p>
-              </div>
+              </Col>
 
-              <div>
-                <p className="font-medium text-muted-foreground">Time Slot</p>
-                <p className="mt-0.5 text-foreground font-medium">
+              <Col span={12}>
+                <p className="font-medium text-slate-500 m-0">Time Slot</p>
+                <p className="mt-0.5 text-slate-900 font-medium m-0">
                   {dayjs(selectedBooking.start_datetime).format('h:mm A')} -{' '}
                   {dayjs(selectedBooking.end_datetime).format('h:mm A')}
                 </p>
-              </div>
+              </Col>
 
               {selectedBooking.resource_location && (
-                <div>
-                  <p className="font-medium text-muted-foreground">Location</p>
-                  <p className="mt-0.5 text-foreground">{selectedBooking.resource_location}</p>
-                </div>
+                <Col span={12}>
+                  <p className="font-medium text-slate-500 m-0">Location</p>
+                  <p className="mt-0.5 text-slate-900 flex items-center gap-1 m-0">
+                    <MapPin size={12} className="text-slate-400" />
+                    {selectedBooking.resource_location}
+                  </p>
+                </Col>
               )}
-            </div>
+            </Row>
 
             {selectedBooking.purpose && (
-              <div className="rounded-lg bg-muted/40 p-3 text-xs">
-                <p className="font-medium text-foreground">Purpose</p>
-                <p className="mt-1 text-muted-foreground">{selectedBooking.purpose}</p>
-              </div>
+              <Card size="small" style={{ background: '#F8FAFC' }}>
+                <p className="font-medium text-xs text-slate-900 m-0">Purpose</p>
+                <p className="mt-1 text-xs text-slate-600 m-0">{selectedBooking.purpose}</p>
+              </Card>
             )}
 
             {selectedBooking.notes && (
-              <div className="rounded-lg bg-muted/40 p-3 text-xs">
-                <p className="font-medium text-foreground">Notes</p>
-                <p className="mt-1 text-muted-foreground">{selectedBooking.notes}</p>
-              </div>
+              <Card size="small" style={{ background: '#F8FAFC' }}>
+                <p className="font-medium text-xs text-slate-900 m-0">Notes</p>
+                <p className="mt-1 text-xs text-slate-600 m-0">{selectedBooking.notes}</p>
+              </Card>
             )}
           </div>
         </Modal>
       )}
 
-      {/* Book Resource Modal */}
       <ResourceBookingModal
         open={isBookingModalOpen}
         resource={null}

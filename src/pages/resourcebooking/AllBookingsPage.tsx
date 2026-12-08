@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Search, Trash2, Ban } from 'lucide-react';
-import { Table, Popconfirm, message } from 'antd';
+import { CalendarDays, Package, Search, Trash2, Ban, User } from 'lucide-react';
+import { Button, Card, Input, Popconfirm, Segmented, Space, Table, message } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 
 import {
@@ -23,9 +23,9 @@ const AllBookingsPage = () => {
     try {
       await cancelBooking(id).unwrap();
       message.success('Booking cancelled successfully.');
-    } catch (error: any) {
-      console.error(error);
-      message.error(error?.data?.message || 'Failed to cancel booking.');
+    } catch (error: unknown) {
+      const apiErr = error as { data?: { message?: string } };
+      message.error(apiErr?.data?.message || 'Failed to cancel booking.');
     }
   };
 
@@ -33,9 +33,9 @@ const AllBookingsPage = () => {
     try {
       await deleteBooking(id).unwrap();
       message.success('Booking deleted successfully.');
-    } catch (error: any) {
-      console.error(error);
-      message.error(error?.data?.message || 'Failed to delete booking.');
+    } catch (error: unknown) {
+      const apiErr = error as { data?: { message?: string } };
+      message.error(apiErr?.data?.message || 'Failed to delete booking.');
     }
   };
 
@@ -59,20 +59,30 @@ const AllBookingsPage = () => {
       title: 'Employee',
       key: 'employee',
       render: (_, booking) => (
-        <div>
-          <p className="font-medium text-foreground">{booking.username || 'Unknown Employee'}</p>
-          <p className="text-xs text-muted-foreground">{booking.email || '-'}</p>
-        </div>
+        <Space size={8}>
+          <div className="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
+            <User size={14} />
+          </div>
+          <div>
+            <p className="font-medium text-slate-900 m-0">
+              {booking.username || 'Unknown Employee'}
+            </p>
+            <p className="text-xs text-slate-500 m-0">{booking.email || '-'}</p>
+          </div>
+        </Space>
       ),
     },
     {
       title: 'Resource',
       key: 'resource',
       render: (_, booking) => (
-        <div>
-          <p className="font-medium text-foreground">{booking.resource_name || 'Resource'}</p>
-          <p className="text-xs text-muted-foreground">{booking.resource_type || 'Asset'}</p>
-        </div>
+        <Space size={8}>
+          <Package size={15} className="text-slate-400 shrink-0" />
+          <div>
+            <p className="font-medium text-slate-900 m-0">{booking.resource_name || 'Resource'}</p>
+            <p className="text-xs text-slate-500 m-0">{booking.resource_type || 'Asset'}</p>
+          </div>
+        </Space>
       ),
     },
     {
@@ -81,11 +91,9 @@ const AllBookingsPage = () => {
       key: 'purpose',
       render: (value, booking) => (
         <div>
-          <p>{value || '-'}</p>
+          <p className="m-0">{value || '-'}</p>
           {booking.notes && (
-            <p className="text-xs text-muted-foreground italic truncate max-w-xs">
-              {booking.notes}
-            </p>
+            <p className="text-xs text-slate-500 italic truncate max-w-xs m-0">{booking.notes}</p>
           )}
         </div>
       ),
@@ -95,10 +103,10 @@ const AllBookingsPage = () => {
       key: 'date_time',
       render: (_, booking) => (
         <div>
-          <p className="text-xs font-medium">
+          <p className="text-xs font-medium m-0">
             {new Date(booking.start_datetime).toLocaleDateString()}
           </p>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-slate-500 m-0">
             {new Date(booking.start_datetime).toLocaleTimeString([], {
               hour: '2-digit',
               minute: '2-digit',
@@ -123,7 +131,7 @@ const AllBookingsPage = () => {
       key: 'actions',
       align: 'right',
       render: (_, booking) => (
-        <div className="flex items-center justify-end gap-2">
+        <Space size={4}>
           {booking.status?.toLowerCase() !== 'cancelled' && (
             <Popconfirm
               title="Cancel Booking"
@@ -132,14 +140,13 @@ const AllBookingsPage = () => {
               okText="Yes, Cancel"
               cancelText="No"
               okButtonProps={{ danger: true }}>
-              <button
-                type="button"
+              <Button
+                type="text"
+                size="small"
                 disabled={cancelling}
-                className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium text-amber-700 hover:bg-amber-50 disabled:opacity-50"
-                title="Cancel booking">
-                <Ban className="h-3.5 w-3.5" />
-                Cancel
-              </button>
+                icon={<Ban className="h-3.5 w-3.5 text-amber-600" />}>
+                <span className="text-amber-700">Cancel</span>
+              </Button>
             </Popconfirm>
           )}
 
@@ -150,58 +157,52 @@ const AllBookingsPage = () => {
             okText="Yes, Delete"
             cancelText="No"
             okButtonProps={{ danger: true }}>
-            <button
-              type="button"
+            <Button
+              type="text"
+              danger
+              size="small"
               disabled={deleting}
-              className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
-              title="Delete record">
-              <Trash2 className="h-3.5 w-3.5" />
+              icon={<Trash2 className="h-3.5 w-3.5" />}>
               Delete
-            </button>
+            </Button>
           </Popconfirm>
-        </div>
+        </Space>
       ),
     },
   ];
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-6 p-4 sm:p-6">
       <div>
-        <h1 className="text-2xl font-semibold">All Resource Bookings</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
+        <h1 className="text-2xl font-semibold flex items-center gap-2.5 m-0">
+          <CalendarDays className="h-6 w-6 text-slate-900" />
+          <span>All Resource Bookings</span>
+        </h1>
+        <p className="mt-1 text-sm text-slate-500 mb-0">
           Manage and monitor company-wide resource reservations.
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="relative w-72">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search employee, resource, purpose..."
-            className="w-full rounded-lg border bg-background py-2 pl-9 pr-3 text-sm outline-none focus:ring-2 focus:ring-primary/20"
-          />
-        </div>
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <Input
+          allowClear
+          prefix={<Search className="h-4 w-4 text-slate-400" />}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search employee, resource, purpose..."
+          className="w-full md:w-80"
+        />
 
-        <div className="flex items-center gap-2">
-          {['All', 'Confirmed', 'Pending', 'Cancelled', 'Completed'].map((st) => (
-            <button
-              key={st}
-              type="button"
-              onClick={() => setStatusFilter(st)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
-                statusFilter === st
-                  ? 'bg-primary text-primary-foreground'
-                  : 'border bg-background hover:bg-muted text-muted-foreground'
-              }`}>
-              {st}
-            </button>
-          ))}
+        <div className="overflow-x-auto">
+          <Segmented
+            value={statusFilter}
+            onChange={(val) => setStatusFilter(String(val))}
+            options={['All', 'Confirmed', 'Pending', 'Cancelled', 'Completed']}
+          />
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-xl border bg-card">
+      <Card style={{ borderRadius: 14 }} styles={{ body: { padding: 0 } }}>
         <Table
           columns={columns}
           dataSource={filteredBookings}
@@ -211,7 +212,7 @@ const AllBookingsPage = () => {
           locale={{ emptyText: 'No resource bookings found' }}
           scroll={{ x: 'max-content' }}
         />
-      </div>
+      </Card>
     </div>
   );
 };
