@@ -5,6 +5,7 @@ import {
   CalendarPlus,
   Car,
   Clock,
+  Filter,
   Layers,
   Monitor,
   Package,
@@ -20,7 +21,7 @@ import AddResourceModal from './components/AddResourceModal';
 import BookingStats from './components/BookingStats';
 import ResourceBookingNav from './components/ResourceBookingNav';
 import { BookingStatusBadge } from './components/BookingStatusBadge';
-import { getResourceTypeMeta } from './components/resourceTypeMeta';
+import { cleanResourceLabel, getResourceTypeMeta } from './components/resourceTypeMeta';
 
 import { useResourceBookingPage } from './hooks/useResouceBookingPage';
 
@@ -57,9 +58,9 @@ const ResourceBooking = () => {
     const term = search.trim().toLowerCase();
     const matchesSearch =
       !term ||
-      resource.name.toLowerCase().includes(term) ||
-      (resource.location || '').toLowerCase().includes(term) ||
-      (resource.type || '').toLowerCase().includes(term);
+      cleanResourceLabel(resource.name).toLowerCase().includes(term) ||
+      cleanResourceLabel(resource.location).toLowerCase().includes(term) ||
+      cleanResourceLabel(resource.type).toLowerCase().includes(term);
 
     const matchesType =
       typeFilter === 'All' || (resource.type || '').toLowerCase() === typeFilter.toLowerCase();
@@ -98,15 +99,23 @@ const ResourceBooking = () => {
       <BookingStats bookings={myBookings} />
 
       <div className="space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-bold text-foreground m-0">Available Resources</h2>
-            <p className="text-xs text-muted mt-0.5 mb-0">
-              Select a resource to check conflicts and create a reservation.
-            </p>
+        <div className="p-4 sm:p-5 rounded-3xl bg-surface-elevated border border-border-subtle shadow-soft flex flex-col gap-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-bold text-foreground flex items-center gap-2 m-0">
+                <Filter size={15} className="text-primary" />
+                <span>Available Resources</span>
+              </h2>
+              <p className="text-xs text-muted mt-0.5 mb-0">
+                Select a resource to check conflicts and create a reservation.
+              </p>
+            </div>
+            <span className="text-xs font-semibold text-muted">
+              Showing {filteredResources.length} of {resources.length} resources
+            </span>
           </div>
 
-          <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div className="overflow-x-auto">
               <Segmented
                 value={typeFilter}
@@ -164,17 +173,23 @@ const ResourceBooking = () => {
             <Input
               allowClear
               prefix={<Search className="h-4 w-4 text-muted" />}
-              placeholder="Search resources..."
+              placeholder="Search resources by name, type, location..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full sm:w-64"
+              className="w-full lg:w-72"
             />
           </div>
         </div>
 
         {filteredResources.length === 0 ? (
-          <Card className="border-border-subtle rounded-2xl shadow-soft">
+          <Card className="border-border-subtle rounded-3xl shadow-soft">
             <Empty
+              image={
+                <div className="w-14 h-14 mx-auto rounded-2xl bg-primary/10 text-primary flex items-center justify-center">
+                  <Package size={28} />
+                </div>
+              }
+              styles={{ image: { height: 'auto', marginBottom: 12 } }}
               description={
                 <div>
                   <p className="font-semibold text-foreground m-0">No resources found</p>
@@ -208,16 +223,24 @@ const ResourceBooking = () => {
         </div>
 
         <Card
-          className="border-border-subtle rounded-2xl shadow-soft overflow-hidden"
+          className="border-border-subtle rounded-3xl shadow-soft overflow-hidden"
           styles={{ body: { padding: 0 } }}>
           {myBookings.length === 0 ? (
             <div className="p-8">
-              <Empty description="No upcoming bookings. Book a resource to see it here." />
+              <Empty
+                image={
+                  <div className="w-14 h-14 mx-auto rounded-2xl bg-primary/10 text-primary flex items-center justify-center">
+                    <CalendarDays size={28} />
+                  </div>
+                }
+                styles={{ image: { height: 'auto', marginBottom: 12 } }}
+                description="No upcoming bookings. Book a resource to see it here."
+              />
             </div>
           ) : (
             <div className="divide-y divide-border-subtle">
               {myBookings.slice(0, 5).map((booking) => {
-                const meta = getResourceTypeMeta(booking.resource_type);
+                const meta = getResourceTypeMeta(booking.resource_type, booking.resource_name);
                 const TypeIcon = meta.icon;
                 return (
                   <div
@@ -231,12 +254,12 @@ const ResourceBooking = () => {
                       <div>
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="font-semibold text-foreground">
-                            {booking.resource_name || 'Resource'}
+                            {cleanResourceLabel(booking.resource_name) || 'Resource'}
                           </span>
                           <BookingStatusBadge status={booking.status} />
                         </div>
                         <p className="text-xs text-muted mt-0.5 mb-0">
-                          {booking.purpose || 'Resource booking'}
+                          {cleanResourceLabel(booking.purpose) || 'Resource booking'}
                         </p>
                       </div>
                     </div>

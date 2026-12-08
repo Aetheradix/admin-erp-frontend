@@ -4,14 +4,16 @@ import {
   Ban,
   CalendarDays,
   CheckCircle2,
+  ClipboardList,
   Clock,
   Clock3,
+  Filter,
   Layers,
   Search,
   Trash2,
   User,
 } from 'lucide-react';
-import { Button, Card, Input, Popconfirm, Segmented, Space, Table, message } from 'antd';
+import { Button, Card, Empty, Input, Popconfirm, Segmented, Space, Table, message } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 
 import { PageHeader } from '@/components/ui/composed/PageHeader';
@@ -23,7 +25,7 @@ import {
 } from '../../store/api/resourceBookingSlice';
 import ResourceBookingNav from './components/ResourceBookingNav';
 import { BookingStatusBadge } from './components/BookingStatusBadge';
-import { getResourceTypeMeta } from './components/resourceTypeMeta';
+import { cleanResourceLabel, getResourceTypeMeta } from './components/resourceTypeMeta';
 
 const AllBookingsPage = () => {
   const [search, setSearch] = useState('');
@@ -56,11 +58,11 @@ const AllBookingsPage = () => {
   const filteredBookings = bookings.filter((booking) => {
     const value = search.toLowerCase();
     const matchesSearch =
-      booking.username?.toLowerCase().includes(value) ||
+      cleanResourceLabel(booking.username).toLowerCase().includes(value) ||
       booking.email?.toLowerCase().includes(value) ||
-      booking.resource_name?.toLowerCase().includes(value) ||
-      booking.purpose?.toLowerCase().includes(value) ||
-      booking.notes?.toLowerCase().includes(value);
+      cleanResourceLabel(booking.resource_name).toLowerCase().includes(value) ||
+      cleanResourceLabel(booking.purpose).toLowerCase().includes(value) ||
+      cleanResourceLabel(booking.notes).toLowerCase().includes(value);
 
     const matchesStatus =
       statusFilter === 'All' || booking.status?.toLowerCase() === statusFilter.toLowerCase();
@@ -79,7 +81,7 @@ const AllBookingsPage = () => {
           </div>
           <div>
             <p className="font-semibold text-foreground m-0">
-              {booking.username || 'Unknown Employee'}
+              {cleanResourceLabel(booking.username) || 'Unknown Employee'}
             </p>
             <p className="text-xs text-muted m-0">{booking.email || '-'}</p>
           </div>
@@ -90,7 +92,7 @@ const AllBookingsPage = () => {
       title: 'Resource',
       key: 'resource',
       render: (_, booking) => {
-        const meta = getResourceTypeMeta(booking.resource_type);
+        const meta = getResourceTypeMeta(booking.resource_type, booking.resource_name);
         const TypeIcon = meta.icon;
         return (
           <Space size={8}>
@@ -100,9 +102,9 @@ const AllBookingsPage = () => {
             </div>
             <div>
               <p className="font-semibold text-foreground m-0">
-                {booking.resource_name || 'Resource'}
+                {cleanResourceLabel(booking.resource_name) || 'Resource'}
               </p>
-              <p className="text-xs text-muted m-0">{booking.resource_type || 'Asset'}</p>
+              <p className="text-xs text-muted m-0">{meta.label}</p>
             </div>
           </Space>
         );
@@ -114,9 +116,11 @@ const AllBookingsPage = () => {
       key: 'purpose',
       render: (value, booking) => (
         <div>
-          <p className="text-foreground m-0">{value || '-'}</p>
+          <p className="text-foreground m-0">{cleanResourceLabel(value) || '-'}</p>
           {booking.notes && (
-            <p className="text-xs text-muted italic truncate max-w-xs m-0">{booking.notes}</p>
+            <p className="text-xs text-muted italic truncate max-w-xs m-0">
+              {cleanResourceLabel(booking.notes)}
+            </p>
           )}
         </div>
       ),
@@ -206,15 +210,18 @@ const AllBookingsPage = () => {
 
       <ResourceBookingNav />
 
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <Input
-          allowClear
-          prefix={<Search className="h-4 w-4 text-muted" />}
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search employee, resource, purpose..."
-          className="w-full md:w-80"
-        />
+      <div className="p-4 sm:p-5 rounded-3xl bg-surface-elevated border border-border-subtle shadow-soft flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="flex items-center gap-3 w-full md:w-auto">
+          <Filter size={15} className="text-primary shrink-0 hidden sm:block" />
+          <Input
+            allowClear
+            prefix={<Search className="h-4 w-4 text-muted" />}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search employee, resource, purpose..."
+            className="w-full md:w-80"
+          />
+        </div>
 
         <div className="overflow-x-auto">
           <Segmented
@@ -272,7 +279,7 @@ const AllBookingsPage = () => {
       </div>
 
       <Card
-        className="border-border-subtle rounded-2xl shadow-soft overflow-hidden"
+        className="border-border-subtle rounded-3xl shadow-soft overflow-hidden"
         styles={{ body: { padding: 0 } }}>
         <Table
           columns={columns}
@@ -280,7 +287,19 @@ const AllBookingsPage = () => {
           rowKey="id"
           loading={isLoading}
           pagination={{ pageSize: 10, showSizeChanger: true }}
-          locale={{ emptyText: 'No resource bookings found' }}
+          locale={{
+            emptyText: (
+              <Empty
+                image={
+                  <div className="w-12 h-12 mx-auto rounded-2xl bg-primary/10 text-primary flex items-center justify-center">
+                    <ClipboardList size={24} />
+                  </div>
+                }
+                styles={{ image: { height: 'auto', marginBottom: 8 } }}
+                description="No resource bookings found"
+              />
+            ),
+          }}
           scroll={{ x: 'max-content' }}
         />
       </Card>

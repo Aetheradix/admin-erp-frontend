@@ -11,7 +11,7 @@ const NAV_ITEMS = [
 
 const ResourceBookingNav = () => {
   return (
-    <div className="inline-flex flex-wrap items-center gap-1.5 p-1.5 rounded-2xl bg-surface-elevated border border-border-subtle shadow-soft">
+    <div className="flex flex-wrap items-center gap-2 border-b border-border-subtle pb-3 -mt-2">
       {NAV_ITEMS.map((item) => {
         const Icon = item.icon;
         return (
@@ -21,10 +21,10 @@ const ResourceBookingNav = () => {
             end={item.end}
             className={({ isActive }) =>
               cn(
-                'inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all whitespace-nowrap',
+                'inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs font-bold transition-all whitespace-nowrap',
                 isActive
-                  ? 'bg-primary text-white shadow-sm'
-                  : 'text-muted hover:text-foreground hover:bg-surface-subtle'
+                  ? 'bg-primary text-white shadow-md shadow-primary/20'
+                  : 'text-muted hover:text-foreground hover:bg-surface-subtle border border-transparent hover:border-border-subtle'
               )
             }>
             <Icon size={15} />
@@ -37,4 +37,3 @@ const ResourceBookingNav = () => {
 };
 
 export default ResourceBookingNav;
-

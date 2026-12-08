@@ -1,17 +1,10 @@
 import { useEffect, useMemo } from 'react';
-import {
-  Building2,
-  CalendarClock,
-  Car,
-  CheckCircle2,
-  Monitor,
-  Package,
-  XCircle,
-} from 'lucide-react';
+import { CalendarClock, CheckCircle2, XCircle } from 'lucide-react';
 import { Alert, Button, Col, ConfigProvider, Form, Input, Modal, Row, Select, Space } from 'antd';
 
 import type { ResourceBooking } from '@/store/api/resourceBookingSlice';
 
+import { cleanResourceLabel, getResourceTypeMeta } from './resourceTypeMeta';
 import type { Resource, CreateResourceBookingRequest } from '../types/index.types';
 
 interface ResourceBookingModalProps {
@@ -32,17 +25,13 @@ interface BookingFormValues {
   notes?: string;
 }
 
-function getResourceTypeIcon(type?: string) {
-  switch ((type || '').toLowerCase()) {
-    case 'room':
-      return <Building2 size={14} className="text-blue-600" />;
-    case 'vehicle':
-      return <Car size={14} className="text-emerald-600" />;
-    case 'equipment':
-      return <Monitor size={14} className="text-indigo-600" />;
-    default:
-      return <Package size={14} className="text-slate-600" />;
-  }
+function getResourceTypeIcon(type?: string, name?: string) {
+  const { icon: Icon, badgeClass } = getResourceTypeMeta(type, name);
+  return (
+    <span className={`inline-flex items-center justify-center w-5 h-5 rounded-md ${badgeClass}`}>
+      <Icon size={12} />
+    </span>
+  );
 }
 
 const ResourceBookingModal = ({
@@ -175,19 +164,21 @@ const ResourceBookingModal = ({
             optionFilterProp="searchText"
             placeholder="Select resource"
             disabled={isSubmitting}
-            options={resources.map((item) => ({
-              value: item.id,
-              searchText: `${item.name} ${item.type} ${item.location || ''}`,
-              label: (
-                <Space size={8}>
-                  {getResourceTypeIcon(item.type)}
-                  <span>{item.name}</span>
-                  {item.location && (
-                    <span className="text-xs text-slate-400">({item.location})</span>
-                  )}
-                </Space>
-              ),
-            }))}
+            options={resources.map((item) => {
+              const name = cleanResourceLabel(item.name);
+              const location = cleanResourceLabel(item.location);
+              return {
+                value: item.id,
+                searchText: `${name} ${item.type} ${location}`,
+                label: (
+                  <Space size={8}>
+                    {getResourceTypeIcon(item.type, name)}
+                    <span>{name}</span>
+                    {location && <span className="text-xs text-muted">({location})</span>}
+                  </Space>
+                ),
+              };
+            })}
           />
         </Form.Item>
 

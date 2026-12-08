@@ -1,5 +1,13 @@
 import { useState, useMemo } from 'react';
-import { CalendarDays, CalendarPlus, Clock, MapPin, Plus, User } from 'lucide-react';
+import {
+  CalendarDays,
+  CalendarPlus,
+  Clock,
+  Filter,
+  MapPin,
+  Plus,
+  User,
+} from 'lucide-react';
 import {
   Button,
   Calendar,
@@ -28,7 +36,7 @@ import {
 import ResourceBookingModal from './components/ResourceBookingModal';
 import ResourceBookingNav from './components/ResourceBookingNav';
 import { BookingStatusBadge } from './components/BookingStatusBadge';
-import { getResourceTypeMeta } from './components/resourceTypeMeta';
+import { cleanResourceLabel, getResourceTypeMeta } from './components/resourceTypeMeta';
 
 const ResourceCalendarPage = () => {
   const [selectedDate, setSelectedDate] = useState<Dayjs>(dayjs());
@@ -47,7 +55,8 @@ const ResourceCalendarPage = () => {
       const matchResource =
         selectedResourceFilter === 'All' ||
         String(b.resource_id) === selectedResourceFilter ||
-        b.resource_name?.toLowerCase() === selectedResourceFilter.toLowerCase();
+        cleanResourceLabel(b.resource_name).toLowerCase() ===
+          selectedResourceFilter.toLowerCase();
 
       const matchStatus =
         selectedStatusFilter === 'All' ||
@@ -114,6 +123,7 @@ const ResourceCalendarPage = () => {
               : 'bg-emerald-500';
 
           const timeStr = dayjs(b.start_datetime).format('HH:mm');
+          const resName = cleanResourceLabel(b.resource_name) || 'Resource';
 
           return (
             <li
@@ -123,10 +133,10 @@ const ResourceCalendarPage = () => {
                 setSelectedBooking(b);
               }}
               className="group flex items-center gap-1.5 truncate rounded-md px-1.5 py-0.5 text-[11px] font-medium leading-tight bg-surface-subtle hover:bg-primary/10 hover:text-primary cursor-pointer transition-colors"
-              title={`${timeStr} - ${b.resource_name || 'Resource'} (${b.status})`}>
+              title={`${timeStr} - ${resName} (${b.status})`}>
               <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dotClass}`} />
               <span className="shrink-0 text-muted">{timeStr}</span>
-              <span className="truncate text-foreground">{b.resource_name}</span>
+              <span className="truncate text-foreground">{resName}</span>
             </li>
           );
         })}
@@ -157,9 +167,13 @@ const ResourceCalendarPage = () => {
 
       <ResourceBookingNav />
 
-      <Card size="small" className="border-border-subtle rounded-2xl shadow-soft">
+      <div className="p-4 sm:p-5 rounded-3xl bg-surface-elevated border border-border-subtle shadow-soft">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="flex items-center gap-2 text-xs font-bold text-foreground pb-2 pr-1">
+              <Filter size={14} className="text-primary" />
+              <span>Filters</span>
+            </div>
             <div>
               <label className="block text-xs font-semibold text-muted mb-1">Resource</label>
               <Select
@@ -172,7 +186,7 @@ const ResourceCalendarPage = () => {
                   { value: 'All', label: 'All Resources' },
                   ...resources.map((r) => ({
                     value: String(r.id),
-                    label: `${r.name} (${r.type})`,
+                    label: `${cleanResourceLabel(r.name)} (${r.type})`,
                   })),
                 ]}
               />
@@ -210,11 +224,11 @@ const ResourceCalendarPage = () => {
             </div>
           </Space>
         </div>
-      </Card>
+      </div>
 
       <Row gutter={[20, 20]}>
         <Col xs={24} lg={18}>
-          <Card className="border-border-subtle rounded-2xl shadow-soft">
+          <Card className="border-border-subtle rounded-3xl shadow-soft">
             <Spin spinning={bookingsLoading}>
               <Calendar
                 value={selectedDate}
@@ -229,7 +243,7 @@ const ResourceCalendarPage = () => {
         </Col>
 
         <Col xs={24} lg={6}>
-          <Card className="border-border-subtle rounded-2xl shadow-soft h-full">
+          <Card className="border-border-subtle rounded-3xl shadow-soft h-full">
             <div className="mb-4">
               <h3 className="font-bold text-base text-foreground m-0">
                 {selectedDate.format('dddd, MMMM D, YYYY')}
@@ -245,7 +259,7 @@ const ResourceCalendarPage = () => {
 
             <div className="space-y-3 max-h-[600px] overflow-y-auto pr-1">
               {selectedDayBookings.map((b) => {
-                const meta = getResourceTypeMeta(b.resource_type);
+                const meta = getResourceTypeMeta(b.resource_type, b.resource_name);
                 const TypeIcon = meta.icon;
                 return (
                   <Card
@@ -253,7 +267,7 @@ const ResourceCalendarPage = () => {
                     hoverable
                     size="small"
                     onClick={() => setSelectedBooking(b)}
-                    className="border-border-subtle rounded-xl">
+                    className="border-border-subtle rounded-2xl">
                     <div className="flex items-start justify-between gap-2 mb-2">
                       <div className="flex items-center gap-2 min-w-0">
                         <div
@@ -261,7 +275,7 @@ const ResourceCalendarPage = () => {
                           <TypeIcon size={13} />
                         </div>
                         <h4 className="text-sm font-semibold text-foreground leading-snug truncate m-0">
-                          {b.resource_name || 'Resource'}
+                          {cleanResourceLabel(b.resource_name) || 'Resource'}
                         </h4>
                       </div>
                       <BookingStatusBadge status={b.status} />
@@ -277,13 +291,14 @@ const ResourceCalendarPage = () => {
 
                     {b.purpose && (
                       <p className="text-xs text-muted line-clamp-2 mb-2">
-                        <span className="font-semibold text-foreground">Purpose:</span> {b.purpose}
+                        <span className="font-semibold text-foreground">Purpose:</span>{' '}
+                        {cleanResourceLabel(b.purpose)}
                       </p>
                     )}
 
                     <div className="flex items-center gap-1.5 text-xs text-muted pt-1.5 border-t border-border-subtle">
                       <User className="h-3.5 w-3.5 shrink-0" />
-                      <span className="truncate">{b.username || 'Employee'}</span>
+                      <span className="truncate">{cleanResourceLabel(b.username) || 'Employee'}</span>
                     </div>
                   </Card>
                 );
@@ -343,10 +358,10 @@ const ResourceCalendarPage = () => {
             <div className="flex items-center justify-between border-b border-border-subtle pb-3">
               <div>
                 <h3 className="text-base font-bold text-foreground m-0">
-                  {selectedBooking.resource_name || 'Resource'}
+                  {cleanResourceLabel(selectedBooking.resource_name) || 'Resource'}
                 </h3>
                 <p className="text-xs text-muted m-0">
-                  {selectedBooking.resource_type || 'Asset'}
+                  {cleanResourceLabel(selectedBooking.resource_type) || 'Asset'}
                 </p>
               </div>
               <BookingStatusBadge status={selectedBooking.status} />
@@ -356,7 +371,7 @@ const ResourceCalendarPage = () => {
               <Col span={12}>
                 <p className="font-medium text-muted m-0">Booked By</p>
                 <p className="mt-0.5 text-foreground font-semibold m-0">
-                  {selectedBooking.username || 'Employee'}
+                  {cleanResourceLabel(selectedBooking.username) || 'Employee'}
                 </p>
                 <p className="text-muted m-0">{selectedBooking.email || '-'}</p>
               </Col>
@@ -381,7 +396,7 @@ const ResourceCalendarPage = () => {
                   <p className="font-medium text-muted m-0">Location</p>
                   <p className="mt-0.5 text-foreground flex items-center gap-1 m-0">
                     <MapPin size={12} className="text-primary" />
-                    {selectedBooking.resource_location}
+                    {cleanResourceLabel(selectedBooking.resource_location)}
                   </p>
                 </Col>
               )}
@@ -390,14 +405,18 @@ const ResourceCalendarPage = () => {
             {selectedBooking.purpose && (
               <Card size="small" className="bg-surface-subtle border-border-subtle rounded-xl">
                 <p className="font-semibold text-xs text-foreground m-0">Purpose</p>
-                <p className="mt-1 text-xs text-muted m-0">{selectedBooking.purpose}</p>
+                <p className="mt-1 text-xs text-muted m-0">
+                  {cleanResourceLabel(selectedBooking.purpose)}
+                </p>
               </Card>
             )}
 
             {selectedBooking.notes && (
               <Card size="small" className="bg-surface-subtle border-border-subtle rounded-xl">
                 <p className="font-semibold text-xs text-foreground m-0">Notes</p>
-                <p className="mt-1 text-xs text-muted m-0">{selectedBooking.notes}</p>
+                <p className="mt-1 text-xs text-muted m-0">
+                  {cleanResourceLabel(selectedBooking.notes)}
+                </p>
               </Card>
             )}
           </div>

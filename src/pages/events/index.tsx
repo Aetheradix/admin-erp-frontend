@@ -379,8 +379,8 @@ const Events = () => {
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-[10px] font-black uppercase tracking-wider bg-amber-500 text-white px-2 py-0.5 rounded-md">
-                  ⚠️ Company Broadcast
+                <span className="text-[10px] font-black uppercase tracking-wider bg-amber-500 text-white px-2 py-0.5 rounded-md inline-flex items-center gap-1">
+                  <AlertCircle size={11} /> Company Broadcast
                 </span>
                 <span className="text-sm font-black text-amber-950 dark:text-amber-100">
                   {mandatoryUpcomingEvents[0].title}
