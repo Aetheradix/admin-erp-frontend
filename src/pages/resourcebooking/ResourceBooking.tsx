@@ -13,11 +13,14 @@ import {
 } from 'lucide-react';
 import { Button, Card, Col, Empty, Input, Row, Segmented, Space, Tag } from 'antd';
 
+import { PageHeader } from '@/components/ui/composed/PageHeader';
 import ResourceCard from './components/ResourceCard';
 import ResourceBookingModal from './components/ResourceBookingModal';
 import AddResourceModal from './components/AddResourceModal';
 import BookingStats from './components/BookingStats';
-import { getStatusBadge } from './MyBookingsPage';
+import ResourceBookingNav from './components/ResourceBookingNav';
+import { BookingStatusBadge } from './components/BookingStatusBadge';
+import { getResourceTypeMeta } from './components/resourceTypeMeta';
 
 import { useResourceBookingPage } from './hooks/useResouceBookingPage';
 
@@ -70,96 +73,97 @@ const ResourceBooking = () => {
   };
 
   return (
-    <div className="space-y-6 p-4 sm:p-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold flex items-center gap-2.5 m-0">
-            <CalendarDays className="h-6 w-6 text-slate-900" />
-            <span>Resource Booking</span>
-          </h1>
-          <p className="mt-1 text-sm text-slate-500 mb-0">
-            Book conference rooms, equipment, vehicles and other company resources.
-          </p>
-        </div>
+    <div className="space-y-6 p-4 sm:p-6 lg:p-8 max-w-[1600px] mx-auto">
+      <PageHeader
+        title="Resource Booking"
+        description="Reserve conference rooms, shared equipment, vehicles, and workspace assets."
+        className="mb-2"
+        actions={
+          <Space size={10} wrap>
+            <Button icon={<Plus size={15} />} onClick={() => setAddResourceOpen(true)}>
+              Add Resource
+            </Button>
+            <Button
+              type="primary"
+              icon={<CalendarPlus size={15} />}
+              onClick={() => openBooking()}>
+              Book Resource
+            </Button>
+          </Space>
+        }
+      />
 
-        <Space size={10} wrap>
-          <Button icon={<Plus size={15} />} onClick={() => setAddResourceOpen(true)}>
-            Add Resource
-          </Button>
-          <Button
-            type="primary"
-            icon={<CalendarPlus size={15} />}
-            onClick={() => openBooking()}>
-            Book Resource
-          </Button>
-        </Space>
-      </div>
+      <ResourceBookingNav />
 
       <BookingStats bookings={myBookings} />
 
       <div className="space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div>
-            <h2 className="text-lg font-semibold m-0">Available Resources</h2>
-            <p className="text-sm text-slate-500 mb-0">Select a resource to create a booking.</p>
+            <h2 className="text-lg font-bold text-foreground m-0">Available Resources</h2>
+            <p className="text-xs text-muted mt-0.5 mb-0">
+              Select a resource to check conflicts and create a reservation.
+            </p>
           </div>
 
           <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-            <Segmented
-              value={typeFilter}
-              onChange={(val) => setTypeFilter(String(val))}
-              options={[
-                {
-                  value: 'All',
-                  label: (
-                    <Space size={4}>
-                      <Layers size={13} />
-                      <span>All</span>
-                    </Space>
-                  ),
-                },
-                {
-                  value: 'Room',
-                  label: (
-                    <Space size={4}>
-                      <Building2 size={13} />
-                      <span>Room</span>
-                    </Space>
-                  ),
-                },
-                {
-                  value: 'Equipment',
-                  label: (
-                    <Space size={4}>
-                      <Monitor size={13} />
-                      <span>Equipment</span>
-                    </Space>
-                  ),
-                },
-                {
-                  value: 'Vehicle',
-                  label: (
-                    <Space size={4}>
-                      <Car size={13} />
-                      <span>Vehicle</span>
-                    </Space>
-                  ),
-                },
-                {
-                  value: 'Other',
-                  label: (
-                    <Space size={4}>
-                      <Package size={13} />
-                      <span>Other</span>
-                    </Space>
-                  ),
-                },
-              ]}
-            />
+            <div className="overflow-x-auto">
+              <Segmented
+                value={typeFilter}
+                onChange={(val) => setTypeFilter(String(val))}
+                options={[
+                  {
+                    value: 'All',
+                    label: (
+                      <Space size={5}>
+                        <Layers size={13} />
+                        <span>All</span>
+                      </Space>
+                    ),
+                  },
+                  {
+                    value: 'Room',
+                    label: (
+                      <Space size={5}>
+                        <Building2 size={13} />
+                        <span>Room</span>
+                      </Space>
+                    ),
+                  },
+                  {
+                    value: 'Equipment',
+                    label: (
+                      <Space size={5}>
+                        <Monitor size={13} />
+                        <span>Equipment</span>
+                      </Space>
+                    ),
+                  },
+                  {
+                    value: 'Vehicle',
+                    label: (
+                      <Space size={5}>
+                        <Car size={13} />
+                        <span>Vehicle</span>
+                      </Space>
+                    ),
+                  },
+                  {
+                    value: 'Other',
+                    label: (
+                      <Space size={5}>
+                        <Package size={13} />
+                        <span>Other</span>
+                      </Space>
+                    ),
+                  },
+                ]}
+              />
+            </div>
 
             <Input
               allowClear
-              prefix={<Search className="h-4 w-4 text-slate-400" />}
+              prefix={<Search className="h-4 w-4 text-muted" />}
               placeholder="Search resources..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -169,13 +173,13 @@ const ResourceBooking = () => {
         </div>
 
         {filteredResources.length === 0 ? (
-          <Card style={{ borderRadius: 14 }}>
+          <Card className="border-border-subtle rounded-2xl shadow-soft">
             <Empty
               description={
                 <div>
-                  <p className="font-medium text-slate-700 m-0">No resources found</p>
-                  <p className="text-xs text-slate-500 mt-1 mb-0">
-                    Add a resource or try a different search term.
+                  <p className="font-semibold text-foreground m-0">No resources found</p>
+                  <p className="text-xs text-muted mt-1 mb-0">
+                    Add a resource or try adjusting your search or category filter.
                   </p>
                 </div>
               }>
@@ -197,57 +201,66 @@ const ResourceBooking = () => {
 
       <div className="space-y-3">
         <div>
-          <h2 className="text-lg font-semibold m-0">My Upcoming Bookings</h2>
-          <p className="text-sm text-slate-500 mb-0">Your upcoming resource reservations.</p>
+          <h2 className="text-lg font-bold text-foreground m-0">My Upcoming Bookings</h2>
+          <p className="text-xs text-muted mt-0.5 mb-0">
+            Recent and upcoming reservations scheduled under your account.
+          </p>
         </div>
 
-        <Card style={{ borderRadius: 14 }} styles={{ body: { padding: 0 } }}>
+        <Card
+          className="border-border-subtle rounded-2xl shadow-soft overflow-hidden"
+          styles={{ body: { padding: 0 } }}>
           {myBookings.length === 0 ? (
             <div className="p-8">
               <Empty description="No upcoming bookings. Book a resource to see it here." />
             </div>
           ) : (
-            <div className="divide-y divide-slate-100">
-              {myBookings.slice(0, 5).map((booking) => (
-                <div
-                  key={booking.id}
-                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 hover:bg-slate-50/70 transition-colors">
-                  <div className="flex items-start gap-3">
-                    <div className="w-9 h-9 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
-                      <Package size={16} />
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-medium text-slate-900">
-                          {booking.resource_name || 'Resource'}
-                        </span>
-                        {getStatusBadge(booking.status)}
+            <div className="divide-y divide-border-subtle">
+              {myBookings.slice(0, 5).map((booking) => {
+                const meta = getResourceTypeMeta(booking.resource_type);
+                const TypeIcon = meta.icon;
+                return (
+                  <div
+                    key={booking.id}
+                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 hover:bg-surface-subtle/60 transition-colors">
+                    <div className="flex items-start gap-3">
+                      <div
+                        className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${meta.badgeClass}`}>
+                        <TypeIcon size={17} />
                       </div>
-                      <p className="text-xs text-slate-500 mt-0.5 mb-0">
-                        {booking.purpose || 'Resource booking'}
-                      </p>
+                      <div>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-semibold text-foreground">
+                            {booking.resource_name || 'Resource'}
+                          </span>
+                          <BookingStatusBadge status={booking.status} />
+                        </div>
+                        <p className="text-xs text-muted mt-0.5 mb-0">
+                          {booking.purpose || 'Resource booking'}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="sm:text-right flex sm:flex-col items-center sm:items-end justify-between gap-1.5">
+                      <Tag icon={<CalendarDays size={11} className="inline mr-1" />}>
+                        {new Date(booking.start_datetime).toLocaleDateString()}
+                      </Tag>
+                      <span className="text-xs text-muted flex items-center gap-1">
+                        <Clock size={12} />
+                        {new Date(booking.start_datetime).toLocaleTimeString([], {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}{' '}
+                        -{' '}
+                        {new Date(booking.end_datetime).toLocaleTimeString([], {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </span>
                     </div>
                   </div>
-
-                  <div className="sm:text-right flex sm:flex-col items-center sm:items-end justify-between gap-2">
-                    <Tag icon={<CalendarDays size={11} className="inline mr-1" />}>
-                      {new Date(booking.start_datetime).toLocaleDateString()}
-                    </Tag>
-                    <span className="text-xs text-slate-500 flex items-center gap-1">
-                      <Clock size={12} />
-                      {new Date(booking.start_datetime).toLocaleTimeString([], {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })}{' '}
-                      -{' '}
-                      {new Date(booking.end_datetime).toLocaleTimeString([], {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })}
-                    </span>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </Card>

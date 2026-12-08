@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X } from 'lucide-react';
 import { useAuth } from '../../../hooks/useAuth';
@@ -56,6 +56,7 @@ const ROUTE_RBAC_MAP: Record<string, string> = {
 export default function Sidebar({ isOpen, onClose }: SidebarProps) {
   const { user, logout } = useAuth();
   const { hasPermission, isSuperadmin: isRbacSuperadmin } = usePermission();
+  const location = useLocation();
   const navigate = useNavigate();
   const { pendingUsers } = usePendingUsers();
   const pendingUsersCount = pendingUsers.length;
@@ -329,6 +330,35 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
       return canAccessPage(item.path, user, item.roles?.map(String));
     });
 
+  const activeDropdownItemPath = useMemo(() => {
+    const matched = navItemsWithBadge.find((item) => {
+      if (!item.children || item.children.length === 0) return false;
+      if (location.pathname === item.path) return true;
+      return item.children.some((child) =>
+        child.path === item.path
+          ? location.pathname === child.path
+          : location.pathname === child.path ||
+            (child.path !== '/' && location.pathname.startsWith(child.path + '/'))
+      );
+    });
+    return matched ? matched.path : null;
+  }, [navItemsWithBadge, location.pathname]);
+
+  const [openDropdownPath, setOpenDropdownPath] = useState<string | null>(activeDropdownItemPath);
+  const [prevPathname, setPrevPathname] = useState(location.pathname);
+
+  if (location.pathname !== prevPathname) {
+    setPrevPathname(location.pathname);
+    setOpenDropdownPath(activeDropdownItemPath);
+  }
+
+  const handleToggleDropdown = (path: string, forceOpen = false) => {
+    setOpenDropdownPath((prev) => {
+      if (forceOpen) return path;
+      return prev === path ? null : path;
+    });
+  };
+
   return (
     <motion.aside
       custom={isMobile}
@@ -367,6 +397,8 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
             category={category}
             items={navItemsWithBadge.filter((item) => item.category === category)}
             isOpen={isOpen}
+            openDropdownPath={openDropdownPath}
+            onToggleDropdown={handleToggleDropdown}
             onOpenAccessControl={isSuperAdminUser ? handleOpenAccessPanel : undefined}
           />
         ))}

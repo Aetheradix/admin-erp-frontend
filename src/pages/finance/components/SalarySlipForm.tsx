@@ -11,7 +11,6 @@ import {
   UserCheck,
   ChevronDown,
   ChevronUp,
-  Search,
   Calculator,
   FileSpreadsheet,
   Sparkles,
@@ -23,6 +22,7 @@ import {
   Checkbox,
   Col,
   Collapse,
+  ConfigProvider,
   Divider,
   Form,
   Input as AntInput,
@@ -32,7 +32,6 @@ import {
   Segmented,
   Select,
   Space,
-  Spin,
   Tag,
   Typography,
 } from 'antd';
@@ -153,8 +152,8 @@ interface SectionTitleProps {
 const { Text, Title } = Typography;
 
 const SectionTitle: React.FC<SectionTitleProps> = ({ icon, title, description }) => (
-  <div className="flex items-center gap-2.5 pb-2 border-b border-gray-100">
-    <div className="p-2 bg-gray-100 text-gray-800 rounded-xl">{icon}</div>
+  <div className="flex items-center gap-2.5 pb-2 border-b border-border-subtle">
+    <div className="p-2 bg-primary/10 text-primary rounded-xl">{icon}</div>
     <div>
       <Title level={5} style={{ margin: 0, fontSize: 15 }}>
         {title}
@@ -455,7 +454,6 @@ const SalarySlipForm = ({
   const [customEnd, setCustomEnd] = useState<string>('');
   const [isCompanyExpanded, setIsCompanyExpanded] = useState<boolean>(false);
   const [selectedEmployeeObj, setSelectedEmployeeObj] = useState<any>(null);
-  const [highlightedIndex, setHighlightedIndex] = useState<number>(-1);
   const [isCtcManualOverride, setIsCtcManualOverride] = useState<boolean>(
     Boolean(initialValues?.totalCompensation)
   );
@@ -479,8 +477,6 @@ const SalarySlipForm = ({
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
   const [searchTerm, setSearchTerm] = useState<string>('');
-  const [isDropdownOpen, setIsDropdownOpen] = useState<boolean>(false);
-  const dropdownRef = useRef<HTMLDivElement>(null);
 
   const { data: rtkUsersData, isLoading: isRtkLoading } = useGetUsersQuery(undefined, {
     skip: !!fetchUsers,
@@ -1232,18 +1228,102 @@ const SalarySlipForm = ({
 
   const isLoadingUsers = fetchUsers ? isCustomLoading : isRtkLoading;
 
-  const displayedUsers = useMemo(() => {
+  const employeeSelectOptions = useMemo(() => {
     if (!Array.isArray(rawUsersList)) return [];
-    if (!searchTerm.trim()) return rawUsersList;
+    const seen = new Set<string>();
+    const options: Array<{
+      value: string;
+      label: string;
+      searchText: string;
+      user: any;
+      name: string;
+      empId: string;
+      role: string;
+      account: string;
+      salary: string | number;
+    }> = [];
 
-    const term = searchTerm.toLowerCase();
-    return rawUsersList.filter((user) => {
-      const name = getEmployeeName(user).toLowerCase();
-      const empId = String(user.employeeId ?? user.id ?? user._id ?? '').toLowerCase();
-      const position = String(user.position ?? user.designation ?? user.role ?? '').toLowerCase();
-      return name.includes(term) || empId.includes(term) || position.includes(term);
+    rawUsersList.forEach((empUser: any, idx: number) => {
+      const baseValue = String(
+        empUser.id ?? empUser._id ?? empUser.employee_code ?? empUser.employeeId ?? `emp-${idx}`
+      );
+      const uniqueValue = seen.has(baseValue) ? `${baseValue}-${idx}` : baseValue;
+      seen.add(uniqueValue);
+
+      const name = getEmployeeName(empUser);
+      const empId = String(
+        empUser.employee_code ?? empUser.employee_id ?? empUser.employeeId ?? empUser.id ?? empUser._id ?? 'N/A'
+      );
+      const role = String(empUser.position || empUser.designation || empUser.role || '');
+      const account = String(
+        empUser.bank_account_number ||
+          empUser.account_number ||
+          empUser.accountNumber ||
+          empUser.bank_account ||
+          empUser.bankAccount ||
+          ''
+      );
+      const salary =
+        empUser.base_salary ||
+        empUser.basic_salary ||
+        empUser.baseSalary ||
+        empUser.salary ||
+        '';
+
+      options.push({
+        value: uniqueValue,
+        label: `${name}${empId !== 'N/A' ? ` (${empId})` : ''}`,
+        searchText: `${name} ${empId} ${role}`.toLowerCase(),
+        user: empUser,
+        name,
+        empId,
+        role,
+        account,
+        salary,
+      });
     });
-  }, [rawUsersList, searchTerm]);
+
+    return options;
+  }, [rawUsersList]);
+
+  const selectedEmployeeSelectValue = useMemo(() => {
+    if (selectedEmployeeObj) {
+      const selId = String(
+        selectedEmployeeObj.id ??
+          selectedEmployeeObj._id ??
+          selectedEmployeeObj.employee_code ??
+          selectedEmployeeObj.employeeId ??
+          ''
+      );
+      const match = employeeSelectOptions.find((opt) => {
+        const optUser = opt.user;
+        const optId = String(
+          optUser.id ?? optUser._id ?? optUser.employee_code ?? optUser.employeeId ?? ''
+        );
+        return selId && optId === selId;
+      });
+      if (match) return match.value;
+    }
+
+    const activeUserId = formData.userId ? String(formData.userId).trim() : '';
+    const activeEmpCode = formData.employeeId ? String(formData.employeeId).trim().toLowerCase() : '';
+    if (activeUserId || activeEmpCode) {
+      const match = employeeSelectOptions.find((opt) => {
+        const optUser = opt.user;
+        const optUid = String(optUser.id ?? optUser._id ?? '').trim();
+        const optCode = formatEmployeeCode(
+          optUser.employee_code || optUser.employee_id || optUser.employeeId || optUser.id || ''
+        ).toLowerCase();
+        return (
+          (activeUserId && activeUserId !== '0' && optUid === activeUserId) ||
+          (activeEmpCode && optCode === activeEmpCode)
+        );
+      });
+      if (match) return match.value;
+    }
+
+    return formData.employeeName ? formData.employeeName : undefined;
+  }, [selectedEmployeeObj, employeeSelectOptions, formData.userId, formData.employeeId, formData.employeeName]);
 
   // Filter only Admin, SuperAdmin, FinanceAdmin, HrAdmin for Authorized Signatories
   const authorizedSignatories = useMemo(() => {
@@ -1305,16 +1385,6 @@ const SalarySlipForm = ({
 
     return list;
   }, [rawUsersList]);
-
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-        setIsDropdownOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
 
   const normalizePayCycle = (
     rawCycle: unknown,
@@ -1692,7 +1762,6 @@ const SalarySlipForm = ({
     const resolvedName = getEmployeeName(user);
 
     setSearchTerm(resolvedName);
-    setIsDropdownOpen(false);
     setSelectedEmployeeObj(user);
 
     const allSlips = Array.isArray(allSalarySlipsData)
@@ -1921,7 +1990,6 @@ const SalarySlipForm = ({
 
   const clearEmployeeSearch = () => {
     setSearchTerm('');
-    setIsDropdownOpen(true);
 
     setFormData((prev: SalarySlipData) => ({
       ...prev,
@@ -2487,18 +2555,18 @@ const SalarySlipForm = ({
         centered
         maskClosable={false}
         styles={{
-          body: { maxHeight: '72vh', overflowY: 'auto', paddingTop: 12, paddingRight: 6 },
+          body: { overflow: 'hidden', padding: '12px 20px 8px' },
         }}
         title={
           <div className="flex items-center gap-3 pr-6">
-            <div className="w-10 h-10 rounded-xl bg-black text-white flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary border border-primary/20 flex items-center justify-center shrink-0">
               <FileText size={18} />
             </div>
             <div>
-              <span className="text-lg font-bold text-gray-900 block">
+              <span className="text-lg font-bold text-foreground block">
                 {isEditing ? 'Edit Salary Slip' : 'Create Salary Slip'}
               </span>
-              <span className="text-xs font-normal text-gray-500">
+              <span className="text-xs font-normal text-muted">
                 {isEditing
                   ? 'Update compensation and payroll details.'
                   : 'Enter compensation and payroll details.'}
@@ -2508,16 +2576,15 @@ const SalarySlipForm = ({
         }
         footer={
           <div className="flex justify-end gap-2 pt-2">
-            <Button size="large" disabled={isSubmitting} onClick={onClose}>
+            <Button size="middle" disabled={isSubmitting} onClick={onClose}>
               Cancel
             </Button>
             <Button
               type="primary"
-              size="large"
+              size="middle"
               loading={isSubmitting}
               disabled={isSubmitting}
-              onClick={() => void handleSubmit()}
-              style={{ backgroundColor: '#111827', borderColor: '#111827' }}>
+              onClick={() => void handleSubmit()}>
               {isSubmitting
                 ? isEditing
                   ? 'Updating Slip...'
@@ -2528,8 +2595,17 @@ const SalarySlipForm = ({
             </Button>
           </div>
         }>
-        <Form layout="vertical" component="form" onFinish={() => void handleSubmit()}>
-          <div className="space-y-6">
+        <ConfigProvider
+          theme={{
+            components: {
+              Input: { controlHeight: 38, paddingBlock: 6, paddingInline: 12 },
+              Select: { controlHeight: 38 },
+              InputNumber: { controlHeight: 38 },
+            },
+          }}>
+          <div className="max-h-[70vh] overflow-y-auto overscroll-contain pr-2">
+            <Form layout="vertical" component="form" onFinish={() => void handleSubmit()}>
+              <div className="space-y-6 pb-2">
             {Object.keys(errors).length > 0 && (
               <Alert
                 type="error"
@@ -2566,15 +2642,15 @@ const SalarySlipForm = ({
                   key: 'company',
                   label: (
                     <div className="flex items-center gap-3">
-                      <div className="p-1.5 bg-gray-200 text-gray-800 rounded-lg">
+                      <div className="p-1.5 bg-primary/10 text-primary rounded-lg">
                         <Building2 size={16} />
                       </div>
                       <div>
                         <Space size={6}>
-                          <span className="text-sm font-bold text-gray-900">Company Details</span>
+                          <span className="text-sm font-bold text-foreground">Company Details</span>
                           <Tag>{formData.companyName || companyShortName}</Tag>
                         </Space>
-                        <div className="text-xs text-gray-500 line-clamp-1 max-w-xl">
+                        <div className="text-xs text-muted line-clamp-1 max-w-xl">
                           {formData.companyAddress || companyAddress}
                         </div>
                       </div>
@@ -3039,158 +3115,84 @@ const SalarySlipForm = ({
                 description="Select employee to auto-fill details."
               />
 
-              <div className="mt-4 relative" ref={dropdownRef}>
+              <div className="mt-4">
                 <Form.Item
                   label={
                     <span className="flex items-center gap-1.5 font-semibold">
-                      <UserCheck size={16} /> Search & Select Employee
+                      <UserCheck size={16} className="text-primary" /> Search &amp; Select Employee
                     </span>
                   }
                   validateStatus={errors.employeeId ? 'error' : ''}
                   help={errors.employeeId}>
-                  <AntInput
-                    data-field="employeeId"
+                  <Select
                     id="employeeId"
-                    size="large"
-                    prefix={<Search size={15} className="text-gray-400" />}
-                    value={searchTerm}
-                    placeholder="Type name or ID to search employee..."
-                    onFocus={() => {
-                      setIsDropdownOpen(true);
-                      if (highlightedIndex < 0 && displayedUsers.length > 0) {
-                        setHighlightedIndex(0);
-                      }
-                    }}
-                    onChange={(e) => {
-                      setSearchTerm(e.target.value);
-                      setIsDropdownOpen(true);
-                      setHighlightedIndex(0);
-                    }}
-                    onKeyDown={(e) => {
-                      if (!isDropdownOpen && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
-                        setIsDropdownOpen(true);
-                        setHighlightedIndex(0);
-                        return;
-                      }
-                      if (e.key === 'ArrowDown') {
-                        e.preventDefault();
-                        setHighlightedIndex((prev) =>
-                          prev < displayedUsers.length - 1 ? prev + 1 : 0
-                        );
-                      } else if (e.key === 'ArrowUp') {
-                        e.preventDefault();
-                        setHighlightedIndex((prev) =>
-                          prev > 0 ? prev - 1 : displayedUsers.length - 1
-                        );
-                      } else if (e.key === 'Enter') {
-                        if (
-                          isDropdownOpen &&
-                          highlightedIndex >= 0 &&
-                          highlightedIndex < displayedUsers.length
-                        ) {
-                          e.preventDefault();
-                          handleSelectEmployee(displayedUsers[highlightedIndex]);
-                        }
-                      } else if (e.key === 'Escape') {
-                        e.preventDefault();
-                        setIsDropdownOpen(false);
-                      }
-                    }}
+                    data-field="employeeId"
+                    showSearch
                     allowClear
-                    onClear={clearEmployeeSearch}
-                    suffix={
-                      isLoadingUsers ? (
-                        <Spin size="small" />
-                      ) : (
-                        <ChevronDown
-                          size={16}
-                          className={`cursor-pointer transition-transform text-gray-400 ${isDropdownOpen ? 'rotate-180' : ''}`}
-                          onClick={() => setIsDropdownOpen((prev) => !prev)}
-                        />
-                      )
+                    loading={isLoadingUsers}
+                    listHeight={280}
+                    style={{ width: '100%' }}
+                    placeholder="Type employee name, code, or role to search..."
+                    value={selectedEmployeeSelectValue}
+                    getPopupContainer={() => document.body}
+                    optionFilterProp="searchText"
+                    filterOption={(input, option) =>
+                      String((option as { searchText?: string })?.searchText || '')
+                        .toLowerCase()
+                        .includes(input.toLowerCase().trim())
                     }
+                    onSearch={(val) => {
+                      if (fetchUsers) setSearchTerm(val);
+                    }}
+                    onSelect={(val) => {
+                      const matched = employeeSelectOptions.find((opt) => opt.value === val);
+                      if (matched) {
+                        void handleSelectEmployee(matched.user);
+                      }
+                    }}
+                    onClear={clearEmployeeSearch}
+                    notFoundContent={
+                      isLoadingUsers ? 'Loading employees...' : 'No matching employees found'
+                    }
+                    options={employeeSelectOptions}
+                    optionRender={(option) => {
+                      const data = option.data as (typeof employeeSelectOptions)[number];
+                      return (
+                        <div className="flex items-center justify-between gap-3 py-1">
+                          <div className="min-w-0">
+                            <div className="text-sm font-semibold text-foreground truncate">
+                              {data.name}
+                            </div>
+                            <div className="text-xs text-muted truncate">
+                              {data.role || 'Employee'}
+                              {data.account ? ` • Acc: ${data.account}` : ''}
+                              {data.salary ? ` • ₹${Number(data.salary).toLocaleString('en-IN')}` : ''}
+                            </div>
+                          </div>
+                          <Tag className="font-mono shrink-0">{data.empId}</Tag>
+                        </div>
+                      );
+                    }}
                   />
                 </Form.Item>
 
-                {isDropdownOpen && (
+                {formData.employeeId && (
                   <Card
                     size="small"
-                    styles={{ body: { padding: 0, maxHeight: 240, overflowY: 'auto' } }}
-                    style={{
-                      position: 'absolute',
-                      zIndex: 1050,
-                      width: '100%',
-                      top: 72,
-                      boxShadow: '0 10px 25px rgba(0,0,0,0.12)',
-                    }}>
-                    {isLoadingUsers ? (
-                      <div className="p-4 text-center text-xs text-gray-500">
-                        <Spin size="small" /> Loading employees...
-                      </div>
-                    ) : displayedUsers.length === 0 ? (
-                      <div className="p-4 text-center text-xs text-gray-500">
-                        No matching employees found
-                      </div>
-                    ) : (
-                      displayedUsers.map((empUser, idx) => {
-                        const id = empUser.id || empUser._id || empUser.employeeId || `emp-${idx}`;
-                        const name = getEmployeeName(empUser);
-                        const empId = empUser.employeeId ?? empUser.id ?? empUser._id ?? 'N/A';
-                        const role = empUser.position || empUser.designation || empUser.role || '';
-                        const account =
-                          empUser.bank_account_number ||
-                          empUser.account_number ||
-                          empUser.accountNumber ||
-                          empUser.bank_account ||
-                          empUser.bankAccount ||
-                          '';
-                        const salary =
-                          empUser.base_salary ||
-                          empUser.basic_salary ||
-                          empUser.baseSalary ||
-                          empUser.salary ||
-                          '';
-                        const isHighlighted = idx === highlightedIndex;
-
-                        return (
-                          <div
-                            key={id}
-                            onMouseEnter={() => setHighlightedIndex(idx)}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleSelectEmployee(empUser);
-                            }}
-                            className={`px-4 py-2.5 cursor-pointer flex justify-between items-center border-b border-gray-100 last:border-none transition ${
-                              isHighlighted ? 'bg-gray-100' : 'hover:bg-gray-50'
-                            }`}>
-                            <div>
-                              <p className="text-sm font-semibold text-gray-900 m-0">{name}</p>
-                              <p className="text-xs text-gray-500 m-0">
-                                {role || 'Employee'}
-                                {account ? ` • Acc: ${account}` : ''}
-                                {salary ? ` • ₹${Number(salary).toLocaleString('en-IN')}` : ''}
-                              </p>
-                            </div>
-                            <Tag className="font-mono">{String(empId)}</Tag>
-                          </div>
-                        );
-                      })
-                    )}
-                  </Card>
-                )}
-
-                {formData.employeeId && (
-                  <Card size="small" style={{ background: '#F9FAFB', marginBottom: 12 }}>
+                    className="bg-surface-subtle border-border-subtle mb-3"
+                    styles={{ body: { padding: '8px 12px' } }}>
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                       <Space size={8}>
                         <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" />
-                        <span className="font-semibold text-gray-900">{formData.employeeName}</span>
+                        <span className="font-semibold text-foreground">
+                          {formData.employeeName}
+                        </span>
                         <Tag className="font-mono">
                           Code: {formatEmployeeCode(formData.employeeId)}
                         </Tag>
                       </Space>
                       <Space size={6}>
-                        <span className="text-gray-500">Generated Slip No:</span>
+                        <span className="text-muted">Generated Slip No:</span>
                         <Tag color="default" className="font-mono font-bold">
                           {formData.paySlipNo || 'Pending generation'}
                         </Tag>
@@ -3329,7 +3331,7 @@ const SalarySlipForm = ({
               </Row>
 
               {/* Statutory Tax & Total Compensation Details */}
-              <Card size="small" style={{ background: '#F9FAFB', borderRadius: 12 }}>
+              <Card size="small" className="bg-surface-subtle border-border-subtle rounded-xl">
                 <Row gutter={[16, 4]}>
                   <Col xs={24} md={8}>
                     <Form.Item label="Annual Total Comp / CTC (₹)" style={{ marginBottom: 4 }}>
@@ -3458,10 +3460,10 @@ const SalarySlipForm = ({
                 <Col xs={24} md={12}>
                   <Card
                     size="small"
-                    style={{ borderRadius: 12, background: '#F9FAFB', height: '100%' }}
+                    className="bg-surface-subtle border-border-subtle rounded-xl h-full"
                     title={
                       <Space size={8}>
-                        <span className="font-bold text-gray-900 text-sm flex items-center gap-1.5">
+                        <span className="font-bold text-foreground text-sm flex items-center gap-1.5">
                           <IndianRupee size={16} className="text-emerald-600" /> Earnings
                         </span>
                         <Button
@@ -3521,9 +3523,9 @@ const SalarySlipForm = ({
                 <Col xs={24} md={12}>
                   <Card
                     size="small"
-                    style={{ borderRadius: 12, background: '#F9FAFB', height: '100%' }}
+                    className="bg-surface-subtle border-border-subtle rounded-xl h-full"
                     title={
-                      <span className="font-bold text-gray-900 text-sm flex items-center gap-1.5">
+                      <span className="font-bold text-foreground text-sm flex items-center gap-1.5">
                         <IndianRupee size={16} className="text-red-600" /> Deductions
                       </span>
                     }
@@ -3703,15 +3705,15 @@ const SalarySlipForm = ({
               {/* Signatory & HR Notes Section */}
               <Card
                 size="small"
-                style={{ marginTop: 16, borderRadius: 12, background: '#F9FAFB' }}
+                className="mt-4 bg-surface-subtle border-border-subtle rounded-xl"
                 title={
                   <Space size={8}>
-                    <UserCheck size={16} />
+                    <UserCheck size={16} className="text-primary" />
                     <div>
-                      <div className="text-sm font-bold text-gray-900">
+                      <div className="text-sm font-bold text-foreground">
                         Signatory & HR Discrepancy Note
                       </div>
-                      <div className="text-xs font-normal text-gray-500">
+                      <div className="text-xs font-normal text-muted">
                         Select authorized signatory and review discrepancy note.
                       </div>
                     </div>
@@ -3785,10 +3787,10 @@ const SalarySlipForm = ({
               </Card>
 
               {/* Net Salary Banner */}
-              <div className="mt-4 p-4 rounded-xl bg-gray-900 text-white flex justify-between items-center">
+              <div className="mt-4 p-4 rounded-xl bg-primary/10 border border-primary/20 flex justify-between items-center">
                 <div>
-                  <p className="text-xs text-gray-400 font-medium m-0">Net Payable Salary</p>
-                  <p className="text-xl font-bold font-mono mt-0.5 m-0">
+                  <p className="text-xs text-muted font-medium m-0">Net Payable Salary</p>
+                  <p className="text-xl font-bold font-mono text-primary mt-0.5 m-0">
                     ₹{netSalary.toLocaleString('en-IN')}
                   </p>
                 </div>
@@ -3796,7 +3798,9 @@ const SalarySlipForm = ({
             </section>
           </div>
         </Form>
-      </Modal>
+      </div>
+    </ConfigProvider>
+  </Modal>
 
       {showTaxProjectionModal && (
         <TaxProjectionModal

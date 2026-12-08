@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { Alert, Button, Col, Form, Input, Modal, Row } from 'antd';
+import { Alert, Button, Col, ConfigProvider, Form, Input, Modal, Row } from 'antd';
 import { showToast } from '@/components/ui/composed/Toast.utils';
 import { CalendarClock, Clock } from 'lucide-react';
 import type { InventoryItem } from '@/types/inventory';
@@ -98,12 +98,12 @@ export const BookResourceModal: React.FC<BookResourceModalProps> = ({
       maskClosable={!isLoading}
       title={
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary border border-primary/20 flex items-center justify-center shrink-0">
             <CalendarClock size={20} />
           </div>
           <div>
-            <div className="text-base font-bold text-slate-900">Schedule Resource Reservation</div>
-            <div className="text-xs font-normal text-slate-500">
+            <div className="text-base font-bold text-foreground">Schedule Resource Reservation</div>
+            <div className="text-xs font-normal text-muted">
               Reserve &quot;{item.name}&quot; ({item.category} &bull; {item.location})
             </div>
           </div>
@@ -119,7 +119,13 @@ export const BookResourceModal: React.FC<BookResourceModalProps> = ({
           </Button>
         </div>
       }>
-      <Form form={form} layout="vertical" onFinish={handleFinish} className="mt-4">
+      <ConfigProvider
+        theme={{
+          components: {
+            Input: { controlHeight: 38, paddingBlock: 6, paddingInline: 12 },
+          },
+        }}>
+        <Form form={form} layout="vertical" onFinish={handleFinish} className="mt-4">
         <Alert
           type="info"
           showIcon
@@ -166,6 +172,7 @@ export const BookResourceModal: React.FC<BookResourceModalProps> = ({
           />
         </Form.Item>
       </Form>
+      </ConfigProvider>
     </Modal>
   );
 };
