@@ -1,4 +1,4 @@
-import { useState, useEffect, useTransition } from 'react';
+import { useState, useTransition } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronRight, Eye } from 'lucide-react';
@@ -39,10 +39,18 @@ const getTranslatedLabel = (label: string, t: (key: string) => string) => {
 interface NavItemProps {
   item: NavItemType;
   isOpen: boolean;
+  isExpanded: boolean;
+  onToggleExpand: (forceOpen?: boolean) => void;
   onOpenAccessControl?: (item: NavItemType, rect: DOMRect) => void;
 }
 
-export function NavItem({ item, isOpen, onOpenAccessControl }: NavItemProps) {
+export function NavItem({
+  item,
+  isOpen,
+  isExpanded,
+  onToggleExpand,
+  onOpenAccessControl,
+}: NavItemProps) {
   const { t } = useTranslation();
   const { user } = useAuth();
   const location = useLocation();
@@ -69,16 +77,6 @@ export function NavItem({ item, isOpen, onOpenAccessControl }: NavItemProps) {
     : false;
   const isParentExactActive = location.pathname === item.path;
 
-  // Initialize expanded state: active on route load/refresh
-  const [expanded, setExpanded] = useState(isAnyChildActive || isParentExactActive);
-
-  // Auto-expand on route change or page refresh if active
-  useEffect(() => {
-    if (isAnyChildActive || isParentExactActive) {
-      setExpanded(true);
-    }
-  }, [location.pathname, isAnyChildActive, isParentExactActive]);
-
   const handleEyeClick = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation();
     e.preventDefault();
@@ -86,13 +84,12 @@ export function NavItem({ item, isOpen, onOpenAccessControl }: NavItemProps) {
     onOpenAccessControl?.(item, rect);
   };
 
-  // When clicking parent with children: navigate to first child AND keep dropdown open
+  // When clicking parent with children: navigate to first child AND keep only this dropdown open
   const handleParentClick = (e: React.MouseEvent) => {
     e.preventDefault();
     const firstChild = item.children && item.children.length > 0 ? item.children[0] : null;
 
-    // Keep dropdown open
-    setExpanded(true);
+    onToggleExpand(true);
 
     if (firstChild) {
       startTransition(() => navigate(firstChild.path));
@@ -101,11 +98,11 @@ export function NavItem({ item, isOpen, onOpenAccessControl }: NavItemProps) {
     }
   };
 
-  // Direct chevron click allows optional collapsing
+  // Direct chevron click toggles this dropdown while closing any other open dropdown
   const handleChevronClick = (e: React.MouseEvent) => {
     e.stopPropagation();
     e.preventDefault();
-    setExpanded((prev) => !prev);
+    onToggleExpand();
   };
 
   // For items with children, clicking row navigates to default child AND stays open
@@ -179,9 +176,9 @@ export function NavItem({ item, isOpen, onOpenAccessControl }: NavItemProps) {
                   exit="closed"
                   onClick={handleChevronClick}
                   className="p-1 -mr-1 hover:bg-white/10 rounded transition-colors"
-                  title={expanded ? 'Collapse menu' : 'Expand menu'}>
+                  title={isExpanded ? 'Collapse menu' : 'Expand menu'}>
                   <motion.div
-                    animate={{ rotate: expanded ? 90 : 0 }}
+                    animate={{ rotate: isExpanded ? 90 : 0 }}
                     transition={{ duration: 0.2 }}>
                     <ChevronRight size={14} className="text-white/30 hover:text-white/70" />
                   </motion.div>
@@ -212,7 +209,7 @@ export function NavItem({ item, isOpen, onOpenAccessControl }: NavItemProps) {
 
         {/* Children sub-menu */}
         <AnimatePresence initial={false}>
-          {expanded && isOpen && (
+          {isExpanded && isOpen && (
             <motion.div
               initial={{ height: 0, opacity: 0 }}
               animate={{ height: 'auto', opacity: 1 }}
