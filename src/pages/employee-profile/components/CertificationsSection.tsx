@@ -192,8 +192,8 @@ export function CertificationsSection({
                 )}
               </div>
 
-              <div className="grid grid-cols-2 gap-4 pl-3">
-                <div className="col-span-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pl-3">
+                <div className="col-span-full">
                   <label className={labelClass}>Certification / Achievement Title *</label>
                   <Input
                     size="large"
@@ -257,7 +257,7 @@ export function CertificationsSection({
                   />
                 </div>
 
-                <div className="col-span-2">
+                <div className="col-span-full">
                   <label className={labelClass}>Description</label>
                   <Input.TextArea
                     rows={3}
@@ -271,7 +271,7 @@ export function CertificationsSection({
 
                 {/* Certificate upload */}
                 {!readOnly && (
-                  <div className="col-span-2">
+                  <div className="col-span-full">
                     <label className={labelClass}>Certificate Document</label>
                     <input
                       ref={activeUploadId === entry.id ? fileRef : undefined}

@@ -199,7 +199,7 @@ export function PreviousEmploymentSection({
               )}
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className={labelClass}>Company / Employer *</label>
                 <Input
@@ -269,7 +269,7 @@ export function PreviousEmploymentSection({
                   disabled={readOnly}
                 />
               </div>
-              <div className="col-span-2">
+              <div className="col-span-full">
                 <label className={labelClass}>Key Responsibilities</label>
                 <Input.TextArea
                   rows={3}

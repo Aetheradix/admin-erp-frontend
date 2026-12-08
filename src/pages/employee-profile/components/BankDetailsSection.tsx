@@ -108,8 +108,8 @@ export function BankDetailsSection({
         </p>
       </div>
 
-      <div className="grid grid-cols-2 gap-5">
-        <div className="col-span-2">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+        <div className="col-span-full">
           <label className={labelClass}>Account Holder Name *</label>
           <Input
             size="large"

@@ -128,7 +128,7 @@ export function ProfilePictureSection({ profile, onSave, onContinue, readOnly }:
   };
 
   return (
-    <div className="space-y-6 max-w-2xl">
+    <div className="w-full max-w-2xl space-y-4 sm:space-y-6">
       {/* Header */}
       <div className="flex items-center gap-3 mb-6">
         <div className="w-10 h-10 rounded-2xl bg-primary/10 flex items-center justify-center">
@@ -143,13 +143,13 @@ export function ProfilePictureSection({ profile, onSave, onContinue, readOnly }:
       </div>
 
       {/* Main Avatar Card */}
-      <div className="p-8 rounded-3xl bg-surface-subtle border border-border-subtle flex flex-col sm:flex-row items-center gap-8">
+      <div className="p-4 sm:p-8 rounded-2xl sm:rounded-3xl bg-surface-subtle border border-border-subtle flex flex-col sm:flex-row items-center gap-4 sm:gap-8">
         {/* Avatar Display */}
         <div
           className="relative group shrink-0"
           onMouseEnter={() => setIsHovered(true)}
           onMouseLeave={() => setIsHovered(false)}>
-          <div className="w-36 h-36 rounded-full overflow-hidden border-4 border-white shadow-xl bg-surface-subtle flex items-center justify-center relative">
+          <div className="w-28 h-28 sm:w-36 sm:h-36 rounded-full overflow-hidden border-4 border-white shadow-xl bg-surface-subtle flex items-center justify-center relative">
             {previewUrl ? (
               <img src={previewUrl} alt="Profile Preview" className="w-full h-full object-cover" />
             ) : (
@@ -245,7 +245,7 @@ export function ProfilePictureSection({ profile, onSave, onContinue, readOnly }:
           onDragOver={handleDragOver}
           onDragLeave={handleDragLeave}
           onClick={() => !isLoading && fileInputRef.current?.click()}
-          className={`border-2 border-dashed rounded-3xl p-6 text-center cursor-pointer transition-all ${
+          className={`border-2 border-dashed rounded-2xl sm:rounded-3xl p-4 sm:p-6 text-center cursor-pointer transition-all ${
             isDragging
               ? 'border-primary bg-primary/5 scale-[1.01]'
               : 'border-border-subtle hover:border-primary/40 bg-surface-subtle/50'
@@ -271,7 +271,7 @@ export function ProfilePictureSection({ profile, onSave, onContinue, readOnly }:
       )}
 
       {/* Guidelines Box */}
-      <div className="p-5 rounded-2xl bg-surface-subtle border border-border-subtle space-y-2">
+      <div className="p-4 sm:p-5 rounded-2xl bg-surface-subtle border border-border-subtle space-y-2">
         <h5 className="text-xs font-bold text-foreground flex items-center gap-1.5">
           <CheckCircle2 size={14} className="text-success" />
           Photo Guidelines

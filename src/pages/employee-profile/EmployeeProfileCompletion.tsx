@@ -496,34 +496,34 @@ export default function EmployeeProfileCompletion({
   const isReadOnly = false;
 
   const containerClass = fullPage
-    ? 'min-h-screen bg-background'
-    : 'fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4';
+    ? 'min-h-[calc(100dvh-4rem)] bg-background'
+    : 'fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-start sm:items-center justify-center overflow-y-auto p-2 sm:p-4';
 
   const innerClass = fullPage
-    ? 'w-full w-full mx-auto px-2 py-8'
-    : 'bg-white rounded-3xl w-full max-w-6xl max-h-[92vh] overflow-hidden flex flex-col shadow-2xl';
+    ? 'w-full  mx-auto px-2 py-3 sm:px-4 sm:py-6 lg:px-6 lg:py-8'
+    : 'bg-white rounded-xl sm:rounded-3xl w-full max-w-6xl my-auto min-h-[calc(100dvh-1rem)] sm:min-h-0 max-h-[calc(100dvh-1rem)] sm:max-h-[92dvh] overflow-hidden flex flex-col shadow-2xl';
 
   return (
     <div className={containerClass}>
       <div className={innerClass}>
         {/* ── Header ── */}
-        <div className="flex items-center justify-between px-8 pt-8 pb-6 border-b border-border-subtle shrink-0">
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center">
-              <FileText size={22} className="text-primary" />
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6 lg:pt-8 pb-4 sm:pb-6 border-b border-border-subtle shrink-0">
+          <div className="flex items-start sm:items-center gap-3 sm:gap-4 min-w-0">
+            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center shrink-0">
+              <FileText size={20} className="text-primary" />
             </div>
-            <div>
-              <div className="flex items-center gap-3">
-                <h2 className="text-xl font-black text-foreground">Complete Your Profile</h2>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <h2 className="text-lg sm:text-xl font-black text-foreground">Complete Your Profile</h2>
                 <AutosaveStatusBadge status={autosaveStatus} lastSavedAt={lastSavedTimestamp} />
               </div>
-              <p className="text-xs text-muted mt-0.5">
+              <p className="text-xs text-muted mt-1">
                 Fill in all sections to activate your account fully
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 sm:gap-4">
             {/* Status badge */}
             <div
               className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold ${statusCfg.bg} ${statusCfg.color}`}>
@@ -532,7 +532,7 @@ export default function EmployeeProfileCompletion({
             </div>
 
             {/* Progress ring */}
-            <div className="relative w-14 h-14">
+            <div className="relative w-11 h-11 sm:w-14 sm:h-14 shrink-0">
               <svg viewBox="0 0 36 36" className="w-full h-full -rotate-90">
                 <circle
                   cx="18"
@@ -563,6 +563,8 @@ export default function EmployeeProfileCompletion({
             {onClose && (
               <button
                 onClick={onClose}
+                aria-label="Close profile completion"
+                title="Close"
                 className="w-9 h-9 rounded-xl flex items-center justify-center text-muted hover:text-foreground hover:bg-surface-subtle transition-all">
                 <X size={18} />
               </button>
@@ -572,7 +574,7 @@ export default function EmployeeProfileCompletion({
 
         {/* ── Status Alert Banners ── */}
         {profile.status === 'changes_required' && profile.reviewNotes && (
-          <div className="mx-8 mt-4 p-4 rounded-2xl bg-warning/10 border border-warning/20 flex items-start gap-3">
+          <div className="mx-3 sm:mx-5 lg:mx-8 mt-3 sm:mt-4 p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-warning/10 border border-warning/20 flex items-start gap-3">
             <AlertCircle size={18} className="text-warning shrink-0 mt-0.5" />
             <div>
               <div className="text-sm font-bold text-warning">Changes Requested by Hiring Team</div>
@@ -582,7 +584,7 @@ export default function EmployeeProfileCompletion({
         )}
 
         {profile.status === 'submitted' && (
-          <div className="mx-8 mt-4 p-4 rounded-2xl bg-info/10 border border-info/20 flex items-start gap-3">
+          <div className="mx-3 sm:mx-5 lg:mx-8 mt-3 sm:mt-4 p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-info/10 border border-info/20 flex items-start gap-3">
             <Clock size={18} className="text-info shrink-0 mt-0.5" />
             <div>
               <div className="text-sm font-bold text-info">Profile Under Review</div>
@@ -599,7 +601,7 @@ export default function EmployeeProfileCompletion({
         )}
 
         {(profile.status === 'approved' || profile.status === 'id_assigned') && (
-          <div className="mx-8 mt-4 p-4 rounded-2xl bg-success/10 border border-success/20 flex items-start gap-3">
+          <div className="mx-3 sm:mx-5 lg:mx-8 mt-3 sm:mt-4 p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-success/10 border border-success/20 flex items-start gap-3">
             <CheckCircle2 size={18} className="text-success shrink-0 mt-0.5" />
             <div>
               <div className="text-sm font-bold text-success">
@@ -619,14 +621,15 @@ export default function EmployeeProfileCompletion({
         )}
 
         {/* ── Main Body ── */}
-        <div className="flex flex-1 min-h-0 overflow-hidden">
+        <div className="flex flex-col md:flex-row flex-1 min-h-0 min-w-0 overflow-hidden">
           {/* ── Sidebar Navigation ── */}
-          <div className="w-72 border-r border-border-subtle bg-surface-subtle/30 flex flex-col overflow-y-auto shrink-0">
-            <div className="p-4 space-y-1">
+          <div className="w-full md:w-72 max-h-[34vh] md:max-h-none border-b md:border-b-0 md:border-r border-border-subtle bg-surface-subtle/30 flex flex-col md:overflow-y-auto shrink-0">
+            <div className="p-2 sm:p-3 md:p-4 flex md:flex-col gap-1 overflow-x-auto md:overflow-x-visible">
               {/* Profile picture quick link */}
               <button
                 onClick={() => handleSectionSwitch('profile_picture')}
-                className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-left transition-all group ${
+                aria-current={activeSection === 'profile_picture' ? 'step' : undefined}
+                className={`w-full min-w-40 md:min-w-0 flex items-center gap-3 px-3 md:px-4 py-2.5 md:py-3 rounded-xl md:rounded-2xl text-left transition-all group ${
                   activeSection === 'profile_picture'
                     ? 'bg-primary text-white shadow-md shadow-primary/20'
                     : 'hover:bg-white hover:shadow-sm text-foreground'
@@ -668,7 +671,8 @@ export default function EmployeeProfileCompletion({
                   <button
                     key={section.id}
                     onClick={() => handleSectionSwitch(section.id)}
-                    className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-left transition-all ${
+                    aria-current={isActive ? 'step' : undefined}
+                    className={`w-full min-w-40 md:min-w-0 flex items-center gap-3 px-3 md:px-4 py-2.5 md:py-3 rounded-xl md:rounded-2xl text-left transition-all ${
                       isActive
                         ? 'bg-primary text-white shadow-md shadow-primary/20'
                         : 'hover:bg-white hover:shadow-sm text-foreground'
@@ -707,7 +711,7 @@ export default function EmployeeProfileCompletion({
             </div>
 
             {/* Summary / Progress section */}
-            <div className="p-4 mt-auto border-t border-border-subtle">
+            <div className="hidden md:block p-4 mt-auto border-t border-border-subtle">
               <div className="p-4 rounded-2xl bg-white border border-border-subtle">
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-[11px] font-black uppercase tracking-wider text-muted">
@@ -743,9 +747,9 @@ export default function EmployeeProfileCompletion({
           </div>
 
           {/* ── Section Content ── */}
-          <div className="flex-1 overflow-y-auto">
+          <div className="flex-1 min-h-0 min-w-0 overflow-y-auto overscroll-contain">
             {/* Contextual Smart Alert Banner */}
-            <div className="pt-6">
+            <div className="px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6">
               <SmartAlertBanner
                 completionPercentage={completionPercentage}
                 incompleteSections={incompleteSections}
@@ -757,7 +761,7 @@ export default function EmployeeProfileCompletion({
               />
             </div>
 
-            <div key={activeSection} className="px-8 pb-8 transition-opacity duration-150">
+            <div key={activeSection} className="px-4 sm:px-6 lg:px-8 pb-6 sm:pb-8 transition-opacity duration-150">
               {activeSection === 'profile_picture' && (
                 <ProfilePictureSection
                   profile={profile}
@@ -857,8 +861,8 @@ export default function EmployeeProfileCompletion({
         </div>
 
         {/* ── Footer Actions ── */}
-        <div className="flex items-center justify-between px-8 py-5 border-t border-border-subtle bg-surface-subtle/20 shrink-0">
-          <div className="flex items-center gap-3">
+        <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2 px-3 sm:px-6 lg:px-8 py-3 sm:py-5 border-t border-border-subtle bg-surface-subtle/20 shrink-0">
+          <div className="w-full sm:w-auto flex items-center justify-between sm:justify-start gap-2">
             <button
               onClick={goToPrev}
               disabled={activeIdx <= 0 && activeSection !== 'profile_picture'}
@@ -875,7 +879,7 @@ export default function EmployeeProfileCompletion({
             </button>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="w-full sm:w-auto flex items-center justify-end gap-2 sm:gap-3">
             {isSaving && (
               <div className="flex items-center gap-2 text-xs text-muted">
                 <i className="pi pi-spin pi-spinner text-xs" />
@@ -888,7 +892,7 @@ export default function EmployeeProfileCompletion({
               <button
                 onClick={handleSubmit}
                 disabled={isSubmitting}
-                className="flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-bold bg-primary text-white shadow-md shadow-primary/25 hover:shadow-lg hover:shadow-primary/30 hover:-translate-y-0.5 transition-all disabled:opacity-50">
+                className="w-full sm:w-auto justify-center flex items-center gap-2 px-4 sm:px-6 py-2.5 rounded-xl text-sm font-bold bg-primary text-white shadow-md shadow-primary/25 hover:shadow-lg hover:shadow-primary/30 hover:-translate-y-0.5 transition-all disabled:opacity-50">
                 {isSubmitting ? (
                   <>
                     <i className="pi pi-spin pi-spinner" /> Saving...

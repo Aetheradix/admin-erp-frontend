@@ -88,8 +88,8 @@ export function PersonalDetailsSection({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-5">
-        <div className="col-span-2 md:col-span-1">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+        <div className="col-span-full md:col-span-1">
           <label className={labelClass}>Full Name *</label>
           <Input
             size="large"
@@ -101,7 +101,7 @@ export function PersonalDetailsSection({
             disabled={readOnly}
           />
         </div>
-        <div className="col-span-2 md:col-span-1">
+        <div className="col-span-full md:col-span-1">
           <label className={labelClass}>Email Address *</label>
           <Input size="large" value={form.email} disabled className="rounded-xl!" />
         </div>
@@ -234,7 +234,7 @@ export function PersonalDetailsSection({
           <h4 className="text-xs font-black uppercase tracking-wider text-muted">
             Emergency Contact
           </h4>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className={labelClass}>Name</label>
               <Input
@@ -265,7 +265,7 @@ export function PersonalDetailsSection({
                 ]}
               />
             </div>
-            <div className="col-span-2">
+            <div className="col-span-full">
               <label className={labelClass}>Phone Number</label>
               <Input
                 size="large"

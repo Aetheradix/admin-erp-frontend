@@ -205,7 +205,7 @@ export function EducationSection({
               )}
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className={labelClass}>Degree / Qualification *</label>
                 <Select
@@ -229,7 +229,7 @@ export function EducationSection({
                   disabled={readOnly}
                 />
               </div>
-              <div className="col-span-2">
+              <div className="col-span-full">
                 <label className={labelClass}>Institution / University *</label>
                 <Input
                   size="large"
