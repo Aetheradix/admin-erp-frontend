@@ -2,7 +2,6 @@ import React from 'react';
 import { Globe, Monitor } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Select } from '@/components/ui/primitives/Select';
-import { Button } from '@/components/ui/primitives/Button';
 import { SettingItem, SettingSection } from '../SettingUI';
 
 interface GeneralSettingsSectionProps {
@@ -36,7 +35,7 @@ export const GeneralSettingsSection: React.FC<GeneralSettingsSectionProps> = ({
               const val = typeof e === 'string' ? e : e?.value || e;
               if (val) onLanguageChange(val as string);
             }}
-            className="w-48!"
+            className="!w-44"
           />
         }
       />
@@ -45,27 +44,27 @@ export const GeneralSettingsSection: React.FC<GeneralSettingsSectionProps> = ({
         label={t('settings.displayDensity')}
         description={t('settings.displayDensityDesc')}
         control={
-          <div className="flex items-center gap-1 bg-surface-subtle p-1 rounded-lg border border-border-subtle">
-            <Button
-              variant="ghost"
+          <div className="inline-flex items-center gap-1 bg-background p-1 rounded-[10px] border border-border-subtle">
+            <button
+              type="button"
               onClick={() => onDensityChange('compact')}
-              className={`h-10 px-4 rounded-lg! text-xs font-bold transition-all ${
+              className={`h-8 px-3.5 rounded-[8px] text-xs font-medium transition-colors duration-150 cursor-pointer ${
                 density === 'compact'
-                  ? 'bg-surface-elevated shadow-xs text-primary! font-black'
-                  : 'text-muted-foreground hover:text-foreground'
+                  ? 'bg-primary-soft text-primary font-semibold'
+                  : 'text-muted hover:text-foreground hover:bg-surface-hover'
               }`}>
               {t('common.compact')}
-            </Button>
-            <Button
-              variant="ghost"
+            </button>
+            <button
+              type="button"
               onClick={() => onDensityChange('spacious')}
-              className={`h-10 px-4 rounded-lg! text-xs font-bold transition-all ${
+              className={`h-8 px-3.5 rounded-[8px] text-xs font-medium transition-colors duration-150 cursor-pointer ${
                 density === 'spacious'
-                  ? 'bg-surface-elevated shadow-xs text-primary! font-black'
-                  : 'text-muted-foreground hover:text-foreground'
+                  ? 'bg-primary-soft text-primary font-semibold'
+                  : 'text-muted hover:text-foreground hover:bg-surface-hover'
               }`}>
               {t('common.spacious')}
-            </Button>
+            </button>
           </div>
         }
       />

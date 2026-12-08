@@ -16,7 +16,15 @@ import { PROJECT_PERMISSION_KEYS } from '@/config/projectModule';
 export default function Dashboard() {
   const [allTasks, setAllTasks] = useState(false);
   const canViewAllTasks = useHasPermission(PROJECT_PERMISSION_KEYS.dashboardTasksAll);
-  const { summary, projects, isLoading, tasks } = useDashboardData(allTasks && canViewAllTasks);
+  const {
+    summary,
+    projects,
+    isLoading,
+    isSummaryLoading,
+    isSummaryError,
+    refetchSummary,
+    tasks,
+  } = useDashboardData(allTasks && canViewAllTasks);
   const { user } = useProfile();
 
   const userRole = user.roles?.[0]?.name || user.designation || 'Staff Member';
@@ -41,7 +49,12 @@ export default function Dashboard() {
       </DashboardSection>
 
       <DashboardSection y={8} delay={0.05}>
-        <CompactKpiRow data={summary || null} isLoading={isLoading} />
+        <CompactKpiRow
+          data={summary || null}
+          isLoading={isSummaryLoading}
+          isError={isSummaryError}
+          onRetry={refetchSummary}
+        />
       </DashboardSection>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch">

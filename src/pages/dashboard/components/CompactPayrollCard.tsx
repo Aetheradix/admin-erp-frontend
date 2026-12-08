@@ -11,57 +11,62 @@ interface CompactPayrollCardProps {
 export const CompactPayrollCard: React.FC<CompactPayrollCardProps> = ({ payroll, isLoading }) => {
   const navigate = useNavigate();
 
-  if (isLoading || !payroll) {
+  if (isLoading && !payroll) {
     return (
-      <div className="bg-white rounded-[12px] p-4 border border-border-subtle shadow-2xs animate-pulse">
-        <div className="h-4 w-28 bg-surface-subtle rounded mb-3" />
-        <div className="h-16 bg-surface-subtle rounded" />
+      <div className="erp-card p-4 sm:p-5 animate-pulse">
+        <div className="h-4 w-32 bg-surface-hover rounded mb-3" />
+        <div className="h-20 bg-surface-hover rounded" />
       </div>
     );
   }
 
-  const { nextSalarySchedule, currentMonthPayslip, lastPayroll } = payroll;
+  const nextSalarySchedule = payroll?.nextSalarySchedule;
+  const currentMonthPayslip = payroll?.currentMonthPayslip;
+  const lastPayroll = payroll?.lastPayroll;
 
   return (
-    <div className="bg-white rounded-[12px] p-4 border border-border-subtle shadow-2xs hover:border-border transition-all duration-200">
+    <div className="erp-card p-4 sm:p-5">
       <div className="flex items-center justify-between mb-3">
         <div>
-          <span className="text-[10px] font-black uppercase tracking-[0.2em] text-primary flex items-center gap-1">
-            <CreditCard size={11} /> Compensation
+          <span className="text-[13px] font-medium text-muted flex items-center gap-1.5">
+            <CreditCard size={13} className="text-muted" /> Compensation
           </span>
-          <h3 className="text-sm font-black text-foreground">Payroll & Payslips</h3>
+          <h3 className="text-[15px] font-semibold text-foreground m-0 mt-0.5">
+            Payroll &amp; Payslips
+          </h3>
         </div>
 
         <button
           type="button"
           onClick={() => navigate('/finance/my-payslip')}
-          className="flex items-center gap-1 text-[10px] font-bold text-muted hover:text-primary transition-colors cursor-pointer"
+          className="flex items-center gap-1 px-2.5 py-1 rounded-[8px] text-[13px] font-medium text-muted hover:text-foreground hover:bg-surface-hover transition-colors duration-150 cursor-pointer"
           title="View Payslips">
           <span>My Payslips</span>
-          <ArrowUpRight size={11} />
+          <ArrowUpRight size={13} />
         </button>
       </div>
 
-      <div className="grid grid-cols-2 gap-2.5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {/* Next Salary */}
-        <div
+        <button
+          type="button"
           onClick={() => navigate('/finance/payroll')}
-          className="p-3 rounded-xl bg-surface-subtle/70 hover:bg-surface-elevated border border-border-subtle/60 transition-all cursor-pointer group">
-          <div className="flex items-center justify-between mb-1">
-            <span className="text-[9px] font-bold text-muted uppercase tracking-wider flex items-center gap-1">
-              <CalendarDays size={10} className="text-primary" /> Cycle
+          className="p-3.5 rounded-[10px] bg-background hover:bg-surface-hover border border-border-subtle hover:border-border-strong transition-colors duration-150 cursor-pointer text-left">
+          <div className="flex items-center justify-between mb-1.5 gap-2">
+            <span className="text-xs font-medium text-muted flex items-center gap-1.5">
+              <CalendarDays size={12} className="text-muted" /> Cycle
             </span>
             <span
-              className={`text-[8.5px] font-black uppercase px-1.5 py-0.2 rounded ${
+              className={`text-xs font-medium px-2 py-0.5 rounded-[6px] ${
                 nextSalarySchedule?.status === 'Paid'
-                  ? 'bg-emerald-50 text-emerald-700'
-                  : 'bg-primary/10 text-primary'
+                  ? 'bg-primary-soft text-primary'
+                  : 'bg-surface-elevated border border-border-subtle text-muted'
               }`}>
               {nextSalarySchedule?.status || 'Scheduled'}
             </span>
           </div>
 
-          <div className="text-sm font-black text-foreground">
+          <div className="text-[15px] font-semibold text-foreground">
             {nextSalarySchedule?.expectedDate
               ? new Date(nextSalarySchedule.expectedDate).toLocaleDateString('en-US', {
                   month: 'short',
@@ -70,39 +75,40 @@ export const CompactPayrollCard: React.FC<CompactPayrollCardProps> = ({ payroll,
               : 'End of Month'}
           </div>
 
-          <p className="text-[10px] text-muted mt-0.5 truncate">
+          <p className="text-[13px] text-muted mt-0.5 mb-0 truncate">
             {nextSalarySchedule?.daysRemaining !== undefined
               ? `in ${nextSalarySchedule.daysRemaining} days`
               : 'Next cycle'}
           </p>
-        </div>
+        </button>
 
         {/* Current Payslip */}
-        <div
+        <button
+          type="button"
           onClick={() => navigate('/finance/my-payslip')}
-          className="p-3 rounded-xl bg-surface-subtle/70 hover:bg-surface-elevated border border-border-subtle/60 transition-all cursor-pointer group">
-          <div className="flex items-center justify-between mb-1">
-            <span className="text-[9px] font-bold text-muted uppercase tracking-wider flex items-center gap-1">
-              <FileCheck2 size={10} className="text-emerald-500" /> Payslip
+          className="p-3.5 rounded-[10px] bg-background hover:bg-surface-hover border border-border-subtle hover:border-border-strong transition-colors duration-150 cursor-pointer text-left">
+          <div className="flex items-center justify-between mb-1.5 gap-2">
+            <span className="text-xs font-medium text-muted flex items-center gap-1.5">
+              <FileCheck2 size={12} className="text-muted" /> Payslip
             </span>
             <span
-              className={`text-[8.5px] font-black uppercase px-1.5 py-0.2 rounded ${
+              className={`text-xs font-medium px-2 py-0.5 rounded-[6px] ${
                 currentMonthPayslip?.available
-                  ? 'bg-emerald-50 text-emerald-700'
-                  : 'bg-zinc-100 text-zinc-600'
+                  ? 'bg-primary-soft text-primary'
+                  : 'bg-surface-elevated border border-border-subtle text-muted'
               }`}>
               {currentMonthPayslip?.available ? 'Available' : 'Pending'}
             </span>
           </div>
 
-          <div className="text-sm font-black text-foreground">
+          <div className="text-[15px] font-semibold text-foreground">
             {currentMonthPayslip?.available ? 'Ready' : 'In Cycle'}
           </div>
 
-          <p className="text-[10px] text-muted mt-0.5 truncate">
+          <p className="text-[13px] text-muted mt-0.5 mb-0 truncate">
             {lastPayroll?.paySlipNo ? `#${lastPayroll.paySlipNo}` : 'Download PDF'}
           </p>
-        </div>
+        </button>
       </div>
     </div>
   );

@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { cn } from '@/utils/cn';
 
 export type ARXLogoProps = React.SVGProps<SVGSVGElement> & {
   isCheckedIn?: boolean;
@@ -9,6 +10,8 @@ export const ARXLogo: React.FC<ARXLogoProps> = ({
   isCheckedIn = false,
   isOnBreak = false,
   className = '',
+  width,
+  height,
   ...props
 }) => {
   const [isPulsingGreen, setIsPulsingGreen] = React.useState(false);
@@ -33,15 +36,27 @@ export const ARXLogo: React.FC<ARXLogoProps> = ({
     }
   }, [isCheckedIn, isOnBreak]);
 
+  const staticPathStyle: React.CSSProperties = {
+    fill: 'currentColor',
+    fillOpacity: 1,
+    strokeWidth: 0.264583,
+    transition: 'fill 150ms ease-out',
+  };
+
   return (
     <svg
-      width="136.05865mm"
-      height="117.82993mm"
+      width={width ?? '100%'}
+      height={height ?? '100%'}
       viewBox="0 0 136.05865 117.82993"
+      preserveAspectRatio="xMidYMid meet"
       id="svg1"
       xmlSpace="preserve"
       xmlns="http://www.w3.org/2000/svg"
-      className={className}
+      className={cn(
+        'block shrink-0 transition-colors duration-150',
+        !/\b!?text-/.test(className) && 'text-foreground',
+        className
+      )}
       {...props}>
       <g id="layer1" transform="translate(-0.407122,-6.296154)">
         <g id="g66" transform="translate(-35.86566,-46.256711)">
@@ -62,10 +77,10 @@ export const ARXLogo: React.FC<ARXLogoProps> = ({
           </style>
 
           {/* Center status triangle:
-              🟡 Yellow blinking  → on break
-              🟢 Green 5s pulse → initial check-in (5 sec duration)
-              🟢 Solid Green     → checked-in (after 5 sec pulse)
-              ⚪ White           → checked-out / normal */}
+            Yellow blinking  → on break
+            Green 5s pulse → initial check-in (5 sec duration)
+            Solid Green     → checked-in (after 5 sec pulse)
+            Theme-aware     → checked-out / normal */}
           <path
             id="path60"
             className={
@@ -76,7 +91,7 @@ export const ARXLogo: React.FC<ARXLogoProps> = ({
                   : ''
             }
             style={{
-              fill: isOnBreak ? '#EAB308' : isCheckedIn ? '#22C55E' : '#FFFFFF',
+              fill: isOnBreak ? '#EAB308' : isCheckedIn ? '#22C55E' : 'currentColor',
               fillOpacity: 1,
               strokeWidth: 0.264583,
               filter:
@@ -91,55 +106,35 @@ export const ARXLogo: React.FC<ARXLogoProps> = ({
           {/* Bottom-left */}
           <path
             id="path61"
-            style={{
-              fill: '#FFFFFF',
-              fillOpacity: 1,
-              strokeWidth: 0.264583,
-            }}
+            style={staticPathStyle}
             d="M 36.272782,170.3828 89.908723,138.77302 72.110742,170.3828 Z"
           />
 
           {/* Left side */}
           <path
             id="path62"
-            style={{
-              fill: '#FFFFFF',
-              fillOpacity: 1,
-              strokeWidth: 0.264583,
-            }}
+            style={staticPathStyle}
             d="M 40.738557,162.64785 56.777527,134.86754 H 66.510018 L 81.483397,109.44687 H 71.454157 L 89.908723,77.482622 L 100.98111,96.519168 L 74.116403,143.14037 Z"
           />
 
           {/* Top diamond */}
           <path
             id="path51"
-            style={{
-              fill: '#FFFFFF',
-              fillOpacity: 1,
-              strokeWidth: 0.264583,
-            }}
+            style={staticPathStyle}
             d="M 104.30216,52.552865 93.551396,71.172917 104.30216,90.644596 115.05241,71.172917 Z"
           />
 
           {/* Bottom-right */}
           <path
             id="path65"
-            style={{
-              fill: '#FFFFFF',
-              fillOpacity: 1,
-              strokeWidth: 0.264583,
-            }}
+            style={staticPathStyle}
             d="m 172.33144,170.3828 -53.63622,-31.60978 17.79809,31.60978 z"
           />
 
           {/* Right side */}
           <path
             id="path66"
-            style={{
-              fill: '#FFFFFF',
-              fillOpacity: 1,
-              strokeWidth: 0.264583,
-            }}
+            style={staticPathStyle}
             d="M 167.86566,162.64785 151.8266,134.86754 H 142.09406 L 127.12059,109.44687 H 137.1499 L 118.69522,77.482622 L 107.62277,96.519168 L 134.48764,143.14037 Z"
           />
         </g>

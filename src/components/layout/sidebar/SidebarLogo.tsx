@@ -9,13 +9,18 @@ export function SidebarLogo({ isOpen }: { isOpen: boolean }) {
   const isOnBreak = !!attendanceStatus?.onBreak;
 
   return (
-    <div className="h-[68px] flex items-center px-4 gap-3 border-b border-white/10">
+    <div
+      className={`h-16 flex items-center border-b border-border-subtle shrink-0 ${
+        isOpen ? 'px-3.5 gap-3 justify-start' : 'px-2 justify-center'
+      }`}>
       <div
-        className={`shrink-0 rounded-[14px] bg-white/5 border border-white/10 flex items-center justify-center text-primary shadow-md transition-all hover:scale-105 active:scale-95 ${isOpen ? 'w-14 h-14 p-2' : 'w-9 h-9 p-1.5'}`}>
+        className={`shrink-0 rounded-[10px] bg-surface-elevated border border-border-subtle flex items-center justify-center transition-colors duration-150 ${
+          isOpen ? 'w-12 h-11 p-1.5 sm:w-[52px] sm:h-12' : 'w-10 h-10 p-1.5'
+        }`}>
         <ARXLogo
           isCheckedIn={isCheckedIn}
           isOnBreak={isOnBreak}
-          className="w-full h-full text-white"
+          className="w-full h-full text-foreground"
         />
       </div>
       <AnimatePresence initial={false}>
@@ -26,8 +31,8 @@ export function SidebarLogo({ isOpen }: { isOpen: boolean }) {
             initial="closed"
             animate="open"
             exit="closed"
-            className="text-xl font-bold tracking-tight text-white whitespace-nowrap overflow-hidden">
-            Aetheradix<span className="text-[#8ac7a9]"> ERP</span>
+            className="text-[15px] font-semibold tracking-tight text-foreground whitespace-nowrap overflow-hidden">
+            Aetheradix <span className="text-muted font-medium">ERP</span>
           </motion.span>
         )}
       </AnimatePresence>

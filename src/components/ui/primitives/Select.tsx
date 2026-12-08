@@ -20,7 +20,7 @@ export const Select = React.forwardRef(function SelectInner<T = unknown>(
     <AntSelect<T>
       ref={ref as React.Ref<never>}
       className={cn(
-        'w-full [&_.ant-select-selector]:!h-12 [&_.ant-select-selector]:!rounded-md [&_.ant-select-selector]:!px-3',
+        'w-full [&_.ant-select-selector]:!h-9 [&_.ant-select-selector]:!rounded-[10px] [&_.ant-select-selector]:!px-3',
         className
       )}
       onChange={(value) => onChange?.({ value })}

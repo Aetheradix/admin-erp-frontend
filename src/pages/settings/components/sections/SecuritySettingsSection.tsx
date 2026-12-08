@@ -37,12 +37,13 @@ export const SecuritySettingsSection: React.FC<SecuritySettingsSectionProps> = (
           description="Update your account password and invalidate existing device sessions."
           control={
             <Button
-              variant="outline"
-              label="Change Password"
-              icon="pi pi-key"
+              variant="secondary"
+              size="small"
+              icon={<KeyRound size={14} />}
               onClick={() => setShowPasswordModal(true)}
-              className="rounded-xl! text-xs font-bold"
-            />
+              className="rounded-[10px]!">
+              Change Password
+            </Button>
           }
         />
       </SettingSection>

@@ -1,6 +1,8 @@
 import React from 'react';
 import { Sun, Moon, Palette, Check } from 'lucide-react';
+import { Tooltip } from 'antd';
 import { InputSwitch } from '@/components/ui/primitives/Switch';
+import { getAccentContrastColor } from '@/theme/antdTheme';
 import { SettingItem, SettingSection } from '../SettingUI';
 
 interface ThemeColor {
@@ -28,32 +30,30 @@ export const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps>
       <SettingItem
         icon={darkMode ? Moon : Sun}
         label="Dark Mode"
-        description="Optimize use for low-light environments with a refined dark palette."
+        description="Use the Calm Dark palette across every surface and dialog."
         control={<InputSwitch checked={darkMode} onChange={(e) => onDarkModeChange(e.value)} />}
       />
       <SettingItem
         icon={Palette}
         label="Theme Accent Color"
-        description="Customize the primary highlights of the system interface."
+        description="Select a single accent color applied globally to active states, toggles, and primary actions."
         control={
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5 flex-wrap">
             {themeColors.map(({ color, name }) => {
               const isSelected = accentColor.toLowerCase() === color.toLowerCase();
+              const checkInk = getAccentContrastColor(color);
               return (
-                <button
-                  key={color}
-                  type="button"
-                  title={name}
-                  onClick={() => onAccentColorChange(color)}
-                  className={`w-7 h-7 rounded-full cursor-pointer border-2 border-white shadow-sm flex items-center justify-center transition-all duration-200 hover:scale-125 ${
-                    isSelected
-                      ? 'ring-2 ring-primary ring-offset-2 scale-110'
-                      : 'opacity-80 hover:opacity-100'
-                  }`}
-                  style={{ backgroundColor: color }}
-                  aria-label={`Select accent color ${name}`}>
-                  {isSelected && <Check size={14} className="text-white drop-shadow-md" />}
-                </button>
+                <Tooltip key={color} title={name} mouseEnterDelay={0.3}>
+                  <button
+                    type="button"
+                    onClick={() => onAccentColorChange(color)}
+                    className={`erp-accent-dot ${isSelected ? 'is-selected' : ''}`}
+                    style={{ backgroundColor: color, color: checkInk }}
+                    aria-label={`Select accent color ${name}`}
+                    aria-pressed={isSelected}>
+                    {isSelected && <Check size={13} strokeWidth={2.5} />}
+                  </button>
+                </Tooltip>
               );
             })}
           </div>

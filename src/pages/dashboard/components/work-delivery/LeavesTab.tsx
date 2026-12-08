@@ -5,8 +5,8 @@ import { cn } from '@/utils/cn';
 import { WorkDeliveryEmpty, WorkDeliveryList, WorkDeliveryRow } from './WorkDeliveryPrimitives';
 
 const STATUS_CLASSES: Record<string, string> = {
-  Approved: 'bg-emerald-50 text-emerald-700',
-  Rejected: 'bg-rose-50 text-rose-700',
+  Approved: 'bg-primary-soft text-primary',
+  Rejected: 'bg-error/15 text-error',
 };
 
 export function LeavesTab({ leaves }: { leaves: MyUpcomingLeaveItem[] }) {
@@ -22,7 +22,7 @@ export function LeavesTab({ leaves }: { leaves: MyUpcomingLeaveItem[] }) {
             <button
               type="button"
               onClick={() => navigate('/calendar')}
-              className="mt-2 text-xs font-bold text-primary hover:underline cursor-pointer">
+              className="mt-2.5 text-[13px] font-medium text-primary hover:underline cursor-pointer">
               Apply for Leave
             </button>
           }
@@ -31,13 +31,15 @@ export function LeavesTab({ leaves }: { leaves: MyUpcomingLeaveItem[] }) {
         <WorkDeliveryList padded={false}>
           {leaves.map((leave) => (
             <WorkDeliveryRow key={leave.id} onClick={() => navigate('/calendar')}>
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-7 h-7 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                  {leave.type === 'Work from home' ? <Home size={13} /> : <Calendar size={13} />}
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-8 h-8 rounded-[8px] bg-primary-soft text-primary flex items-center justify-center shrink-0">
+                  {leave.type === 'Work from home' ? <Home size={15} /> : <Calendar size={15} />}
                 </div>
                 <div className="min-w-0">
-                  <h4 className="text-xs font-bold text-foreground truncate">{leave.type}</h4>
-                  <p className="text-[10px] text-muted truncate mt-0.5">
+                  <h4 className="text-sm font-semibold text-foreground truncate m-0">
+                    {leave.type}
+                  </h4>
+                  <p className="text-[13px] text-muted truncate mt-0.5 mb-0">
                     {leave.startDate}{' '}
                     {leave.endDate && leave.endDate !== leave.startDate
                       ? `to ${leave.endDate}`
@@ -49,8 +51,8 @@ export function LeavesTab({ leaves }: { leaves: MyUpcomingLeaveItem[] }) {
 
               <span
                 className={cn(
-                  'text-[9px] font-bold px-2 py-0.5 rounded-md shrink-0 uppercase tracking-wider',
-                  STATUS_CLASSES[leave.status] ?? 'bg-amber-50 text-amber-700'
+                  'text-xs font-medium px-2.5 py-0.5 rounded-[6px] shrink-0',
+                  STATUS_CLASSES[leave.status] ?? 'bg-warning/15 text-warning'
                 )}>
                 {leave.status}
               </span>

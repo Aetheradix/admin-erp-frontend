@@ -18,21 +18,24 @@ const variantMap = {
   secondary: 'default' as const,
   outline: 'default' as const,
   ghost: 'text' as const,
-  danger: 'primary' as const,
+  danger: 'default' as const,
 };
 
 const variantClasses = {
   primary: '',
-  secondary: '!bg-surface-subtle !border-border-subtle !text-foreground hover:!bg-surface-elevated',
-  outline: '!bg-transparent !border-primary !text-primary hover:!bg-primary-soft',
+  secondary:
+    '!bg-surface-elevated !border-border-subtle !text-foreground hover:!bg-surface-hover hover:!border-border-strong',
+  outline:
+    '!bg-surface-elevated !border-border-strong !text-foreground hover:!bg-surface-hover',
   ghost:
-    '!bg-transparent !border-transparent !text-muted hover:!bg-surface-subtle hover:!text-foreground !shadow-none',
-  danger: '!bg-error !border-error hover:!opacity-90',
+    '!bg-transparent !border-transparent !text-muted hover:!bg-surface-hover hover:!text-foreground !shadow-none',
+  danger:
+    '!bg-error/10 !border-error/30 !text-error hover:!bg-error/15 hover:!border-error/45',
 };
 
 const sizeClasses = {
-  small: '!h-7 !px-2.5 !text-xs',
-  medium: '!h-9 !px-3.5 !text-sm',
+  small: '!h-8 !px-3 !text-xs',
+  medium: '!h-9 !px-3.5 !text-[13px]',
   large: '!h-10 !px-4 !text-sm',
 };
 
@@ -60,11 +63,11 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         ref={ref}
         htmlType={htmlType ?? type}
         type={variantMap[variant]}
-        danger={variant === 'danger' || dangerProp}
+        danger={dangerProp}
         icon={resolvedIcon}
         className={cn(
-          'transition-colors duration-150 font-medium flex items-center justify-center gap-2',
-          !className?.includes('rounded-') && '!rounded-md',
+          'transition-colors duration-150 font-semibold flex items-center justify-center gap-2',
+          !className?.includes('rounded-') && '!rounded-[10px]',
           variantClasses[variant],
           sizeClasses[size],
           className

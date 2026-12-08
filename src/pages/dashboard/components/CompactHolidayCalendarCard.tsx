@@ -29,25 +29,25 @@ export function CompactHolidayCalendarCard() {
       <div className="flex items-center justify-between mb-3">
         <div>
           <div className="flex items-center gap-1.5 mb-0.5">
-            <span className="text-[10px] font-black uppercase tracking-[0.2em] text-amber-600 flex items-center gap-1">
-              <Sun size={11} className="text-amber-500" /> Holidays
+            <span className="text-[13px] font-medium text-muted flex items-center gap-1.5">
+              <Sun size={13} className="text-warning" /> Holidays
             </span>
             {calendar && (
-              <span className="text-[10px] text-muted font-bold truncate max-w-[120px]">
-                • {calendar.name}
+              <span className="text-[13px] text-muted truncate max-w-[150px]">
+                · {calendar.name}
               </span>
             )}
           </div>
-          <h3 className="text-sm font-black text-foreground">Calendar & Holidays</h3>
+          <h3 className="text-[15px] font-semibold text-foreground m-0">Calendar &amp; Holidays</h3>
         </div>
 
         <button
           type="button"
           onClick={() => navigate('/calendar')}
-          className="flex items-center gap-1 text-[10px] font-bold text-muted hover:text-primary transition-colors cursor-pointer"
+          className="flex items-center gap-1 px-2.5 py-1 rounded-[8px] text-[13px] font-medium text-muted hover:text-foreground hover:bg-surface-hover transition-colors duration-150 cursor-pointer"
           title="Open Calendar">
           <span>All ({allHolidays.length})</span>
-          <ArrowUpRight size={11} />
+          <ArrowUpRight size={13} />
         </button>
       </div>
 

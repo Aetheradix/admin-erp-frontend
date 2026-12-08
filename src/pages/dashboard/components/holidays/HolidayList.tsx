@@ -1,4 +1,4 @@
-import { CalendarDays, Sparkles } from 'lucide-react';
+import { CalendarDays } from 'lucide-react';
 import type { UpcomingHolidayItem } from '@/store/api/leaveSlice';
 import { HOLIDAY_UPCOMING_LIMIT } from '../../constants';
 import { formatHolidayDate } from '../../utils/holidays';
@@ -6,20 +6,20 @@ import { formatHolidayDate } from '../../utils/holidays';
 function HolidayDayBadge({ daysAway }: { daysAway: number }) {
   if (daysAway === 0) {
     return (
-      <span className="px-1.5 py-0.5 rounded bg-amber-500 text-white text-[9px] font-black flex items-center gap-0.5">
-        <Sparkles size={8} /> Today
+      <span className="px-2 py-0.5 rounded-[6px] bg-warning text-slate-950 text-xs font-semibold">
+        Today
       </span>
     );
   }
   if (daysAway === 1) {
     return (
-      <span className="px-1.5 py-0.5 rounded bg-emerald-500 text-white text-[9px] font-black">
+      <span className="px-2 py-0.5 rounded-[6px] bg-primary-soft text-primary text-xs font-medium">
         Tomorrow
       </span>
     );
   }
   return (
-    <span className="px-1.5 py-0.5 rounded bg-surface-elevated text-muted text-[9px] font-bold border border-border-subtle">
+    <span className="px-2 py-0.5 rounded-[6px] bg-surface-elevated text-muted text-xs font-medium border border-border-subtle">
       in {daysAway}d
     </span>
   );
@@ -28,29 +28,31 @@ function HolidayDayBadge({ daysAway }: { daysAway: number }) {
 export function HolidayList({ holidays }: { holidays: UpcomingHolidayItem[] }) {
   return (
     <div>
-      <div className="flex items-center justify-between mb-2">
-        <span className="text-[9px] font-black uppercase tracking-wider text-muted">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+        <span className="text-[13px] font-medium text-muted">
           Upcoming Holidays ({holidays.length})
         </span>
-        <span className="text-[8px] text-muted italic">Auto-disappears after date</span>
+        <span className="text-xs text-muted">Auto-disappears after date</span>
       </div>
 
       {holidays.length === 0 ? (
-        <div className="py-4 text-center text-muted text-xs">
-          <CalendarDays size={16} className="mx-auto mb-1 text-muted/60" />
-          <p className="text-[10px]">No upcoming holidays remaining this year.</p>
+        <div className="py-5 text-center text-muted text-[13px]">
+          <CalendarDays size={18} className="mx-auto mb-1.5 text-muted" />
+          <p className="text-[13px] m-0">No upcoming holidays remaining this year.</p>
         </div>
       ) : (
-        <div className="flex flex-col gap-1.5 max-h-40 overflow-y-auto no-scrollbar pr-0.5">
+        <div className="flex flex-col gap-2 max-h-48 overflow-y-auto no-scrollbar pr-0.5">
           {holidays.slice(0, HOLIDAY_UPCOMING_LIMIT).map((holiday) => (
             <div
               key={holiday.id}
-              className="p-2 rounded-lg bg-surface-subtle/60 hover:bg-surface-elevated border border-border-subtle/50 transition-all flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
+              className="p-2.5 rounded-[10px] bg-background hover:bg-surface-hover border border-border-subtle transition-colors duration-150 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="w-2 h-2 rounded-full bg-warning shrink-0" />
                 <div className="min-w-0">
-                  <p className="text-xs font-bold text-foreground truncate">{holiday.name}</p>
-                  <p className="text-[9px] text-muted truncate">
+                  <p className="text-sm font-medium text-foreground truncate m-0">
+                    {holiday.name}
+                  </p>
+                  <p className="text-xs text-muted truncate m-0 mt-0.5">
                     {formatHolidayDate(holiday.holiday_date)}
                   </p>
                 </div>

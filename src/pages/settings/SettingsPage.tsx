@@ -37,7 +37,6 @@ export function SettingsPage() {
 
   const [tokenModalVisible, setTokenModalVisible] = useState(false);
 
-  // Handle Cache Reset & Logout
   const handleCacheReset = () => {
     showConfirm({
       header: 'System Cache Reset & Deep Logout',
@@ -61,52 +60,55 @@ export function SettingsPage() {
   };
 
   return (
-    <div className="flex flex-col gap-10 pb-20 animate-in fade-in slide-in-from-bottom-4 duration-700">
+    <div className="flex flex-col gap-6 pb-16">
       <PageHeader title={t('settings.title')} description={t('settings.description')} />
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-12 gap-y-16">
-        <GeneralSettingsSection
-          language={settings.language}
-          density={settings.density}
-          languages={LANGUAGES}
-          onLanguageChange={updateLanguage}
-          onDensityChange={updateDensity}
-        />
+      {/* Two equal columns with 24px spacing between cards */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+        <div className="flex flex-col gap-6 min-w-0">
+          <GeneralSettingsSection
+            language={settings.language}
+            density={settings.density}
+            languages={LANGUAGES}
+            onLanguageChange={updateLanguage}
+            onDensityChange={updateDensity}
+          />
 
-        <SecuritySettingsSection
-          sessionTimeoutEnabled={settings.sessionTimeoutEnabled}
-          onSessionTimeoutChange={updateSessionTimeout}
-        />
+          <NotificationSettingsSection
+            pushNotifications={settings.pushNotifications}
+            marketingDigest={settings.marketingDigest}
+            onPushNotificationsChange={updatePushNotifications}
+            onMarketingDigestChange={updateMarketingDigest}
+          />
 
-        <NotificationSettingsSection
-          pushNotifications={settings.pushNotifications}
-          marketingDigest={settings.marketingDigest}
-          onPushNotificationsChange={updatePushNotifications}
-          onMarketingDigestChange={updateMarketingDigest}
-        />
-
-        <AppearanceSettingsSection
-          darkMode={settings.darkMode}
-          accentColor={settings.accentColor}
-          themeColors={THEME_COLORS}
-          onDarkModeChange={updateDarkMode}
-          onAccentColorChange={updateAccentColor}
-        />
-
-        <AdvancedSettingsSection
-          geminiApiKey={settings.geminiApiKey}
-          autoArchive={settings.autoArchive}
-          onGeminiApiKeySave={updateGeminiApiKey}
-          onAutoArchiveChange={updateAutoArchive}
-          onOpenTokenModal={() => setTokenModalVisible(true)}
-        />
-
-        <div className="col-span-1 lg:col-span-2">
-          <PayrollSettingsSection />
+          <AppearanceSettingsSection
+            darkMode={settings.darkMode}
+            accentColor={settings.accentColor}
+            themeColors={THEME_COLORS}
+            onDarkModeChange={updateDarkMode}
+            onAccentColorChange={updateAccentColor}
+          />
         </div>
 
-        <DangerZoneSection onCacheReset={handleCacheReset} />
+        <div className="flex flex-col gap-6 min-w-0">
+          <SecuritySettingsSection
+            sessionTimeoutEnabled={settings.sessionTimeoutEnabled}
+            onSessionTimeoutChange={updateSessionTimeout}
+          />
+
+          <AdvancedSettingsSection
+            geminiApiKey={settings.geminiApiKey}
+            autoArchive={settings.autoArchive}
+            onGeminiApiKeySave={updateGeminiApiKey}
+            onAutoArchiveChange={updateAutoArchive}
+            onOpenTokenModal={() => setTokenModalVisible(true)}
+          />
+
+          <DangerZoneSection onCacheReset={handleCacheReset} />
+        </div>
       </div>
+
+      <PayrollSettingsSection />
 
       <ApiTokenModal visible={tokenModalVisible} onHide={() => setTokenModalVisible(false)} />
     </div>

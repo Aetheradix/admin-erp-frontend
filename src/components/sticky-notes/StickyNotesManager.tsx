@@ -148,16 +148,16 @@ export function StickyNotesManager() {
 
   return (
     <>
-      {/* Global Floating Trigger Button (positioned cleanly above Copilot button) */}
-      <div className="fixed bottom-24 right-6 z-40">
-        <Tooltip title="Sticky Notes" placement="left">
+      {/* Global Floating Trigger Button (Calm Dark neutral surface, no yellow/glow/scale) */}
+      <div className="fixed bottom-20 right-6 z-40">
+        <Tooltip title="Sticky Notes" placement="left" mouseEnterDelay={0.3}>
           <Badge count={openNotes.length} size="small" offset={[-4, 4]}>
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
               aria-label="Open Sticky Notes"
-              className="w-12 h-12 rounded-2xl bg-amber-400 hover:bg-amber-500 text-amber-950 shadow-lg hover:shadow-xl border border-amber-300 flex items-center justify-center transition-all cursor-pointer active:scale-95">
-              <StickyNoteIcon size={20} />
+              className="w-11 h-11 rounded-[10px] bg-surface-elevated hover:bg-surface-hover text-muted hover:text-foreground border border-border-subtle hover:border-border-strong flex items-center justify-center transition-colors duration-150 cursor-pointer">
+              <StickyNoteIcon size={18} />
             </button>
           </Badge>
         </Tooltip>

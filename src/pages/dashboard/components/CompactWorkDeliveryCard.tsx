@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Tabs, Radio } from 'antd';
+import { Tabs, Segmented } from 'antd';
 import { Activity, Calendar, FolderKanban, ListTodo, Package } from 'lucide-react';
 import type { Project, Task } from '@/types/models';
 import type {
@@ -81,14 +81,21 @@ export function CompactWorkDeliveryCard({
               key: 'tasks',
               label: <TabLabel icon={ListTodo}>Tasks ({tasks.length})</TabLabel>,
               children: (
-                <div>
+                <div className="flex-1 flex flex-col pt-1">
                   {canViewAllTasks && (
-                    <Radio.Group
-                      size="small"
-                      value={taskScope}
-                      onChange={(event) => onTaskScopeChange?.(event.target.value)}
-                      options={[{ value: 'my', label: 'My Tasks' }, { value: 'company', label: 'All Tasks' }]}
-                    />
+                    <div className="mb-3">
+                      <Segmented
+                        size="small"
+                        value={taskScope}
+                        onChange={(value) =>
+                          onTaskScopeChange?.(value as 'my' | 'company')
+                        }
+                        options={[
+                          { value: 'my', label: 'My Tasks' },
+                          { value: 'company', label: 'All Tasks' },
+                        ]}
+                      />
+                    </div>
                   )}
                   <TasksTab tasks={tasks} />
                 </div>

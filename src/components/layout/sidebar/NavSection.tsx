@@ -3,12 +3,17 @@ import { type NavItem as NavItemType } from '@/config/navItems';
 import { NavItem } from './NavItem';
 import { labelVariants } from './variants';
 
+const CATEGORY_TITLE_MAP: Record<string, string> = {
+  OVERVIEW: 'Overview',
+  MANAGEMENT: 'Management',
+  SYSTEM: 'System',
+};
+
 function CategoryLabel({ label }: { label: string }) {
+  const displayLabel = CATEGORY_TITLE_MAP[label] || label;
   return (
-    <div className="px-4 mb-3">
-      <span className="text-[10px] font-extrabold text-white/20 uppercase tracking-[0.2em] whitespace-nowrap">
-        {label}
-      </span>
+    <div className="px-3 mb-1.5">
+      <span className="erp-sidebar-group-label whitespace-nowrap">{displayLabel}</span>
     </div>
   );
 }
@@ -27,7 +32,7 @@ export function NavSection({
   if (items.length === 0) return null;
 
   return (
-    <div className="mb-6 last:mb-0">
+    <div className="mb-4 last:mb-0">
       <AnimatePresence initial={false}>
         {isOpen && (
           <motion.div
@@ -41,7 +46,7 @@ export function NavSection({
           </motion.div>
         )}
       </AnimatePresence>
-      <div className="flex flex-col gap-1">
+      <div className="flex flex-col gap-0.5">
         {items.map((item) => (
           <NavItem
             key={item.path}

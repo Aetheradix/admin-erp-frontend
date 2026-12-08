@@ -1,3 +1,4 @@
+import { Alert, Button } from 'antd';
 import type { DashboardSummaryData } from '@/types/dashboard';
 import { KPI_COUNT, KPI_GRID_CLASS } from '../constants';
 import { buildKpiItems } from '../utils/dashboardKpis';
@@ -6,6 +7,8 @@ import { KpiCard } from './kpi/KpiCard';
 interface CompactKpiRowProps {
   data: DashboardSummaryData | null;
   isLoading: boolean;
+  isError?: boolean;
+  onRetry?: () => void;
 }
 
 function KpiRowSkeleton() {
@@ -14,17 +17,37 @@ function KpiRowSkeleton() {
       {Array.from({ length: KPI_COUNT }).map((_, index) => (
         <div
           key={index}
-          className="h-[68px] rounded-[12px] bg-white border border-border-subtle p-3 animate-pulse flex flex-col justify-between shadow-2xs">
-          <div className="h-3 w-16 bg-surface-subtle rounded" />
-          <div className="h-5 w-20 bg-surface-subtle rounded mt-1" />
+          className="h-[78px] rounded-[12px] bg-surface-elevated border border-border-subtle p-4 animate-pulse flex flex-col justify-between">
+          <div className="h-3.5 w-20 bg-surface-hover rounded" />
+          <div className="h-5 w-24 bg-surface-hover rounded mt-1" />
         </div>
       ))}
     </div>
   );
 }
 
-export function CompactKpiRow({ data, isLoading }: CompactKpiRowProps) {
-  if (isLoading || !data) return <KpiRowSkeleton />;
+export function CompactKpiRow({ data, isLoading, isError, onRetry }: CompactKpiRowProps) {
+  if (isLoading && !data) return <KpiRowSkeleton />;
+
+  if ((isError || !data) && !isLoading) {
+    return (
+      <Alert
+        type="warning"
+        showIcon
+        message="Unable to load live organization KPI metrics."
+        action={
+          onRetry ? (
+            <Button size="small" onClick={onRetry}>
+              Retry
+            </Button>
+          ) : undefined
+        }
+        className="rounded-[12px]"
+      />
+    );
+  }
+
+  if (!data) return <KpiRowSkeleton />;
 
   return (
     <div className={KPI_GRID_CLASS}>

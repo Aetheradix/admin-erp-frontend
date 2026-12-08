@@ -19,21 +19,23 @@ export function ActivityTab({ items }: { items: DashboardActivityItem[] }) {
             return (
               <div
                 key={item.id}
-                className="p-2.5 rounded-xl bg-surface-subtle/40 hover:bg-surface-elevated border border-border-subtle/50 transition-all flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5 min-w-0">
+                className="p-3 rounded-[10px] bg-background hover:bg-surface-hover border border-border-subtle transition-colors duration-150 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
                   <div
                     className={cn(
-                      'w-7 h-7 rounded-lg flex items-center justify-center shrink-0',
+                      'w-8 h-8 rounded-[8px] flex items-center justify-center shrink-0',
                       item.color
                     )}>
-                    <Icon size={13} />
+                    <Icon size={15} />
                   </div>
                   <div className="min-w-0">
-                    <h4 className="text-xs font-bold text-foreground truncate">{item.title}</h4>
-                    <p className="text-[10px] text-muted mt-0.5">{item.time}</p>
+                    <h4 className="text-sm font-medium text-foreground truncate m-0">
+                      {item.title}
+                    </h4>
+                    <p className="text-xs text-muted mt-0.5 mb-0">{item.time}</p>
                   </div>
                 </div>
-                <span className="text-[9px] font-bold px-2 py-0.5 rounded-md bg-surface-subtle text-muted shrink-0 uppercase tracking-wider">
+                <span className="text-xs font-medium px-2 py-0.5 rounded-[6px] bg-surface-elevated border border-border-subtle text-muted shrink-0">
                   {item.type}
                 </span>
               </div>

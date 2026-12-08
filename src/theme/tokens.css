@@ -1,0 +1,124 @@
+/* ── Aetheradix ERP – Calm Dark, Single Accent Design Tokens ── */
+
+:root,
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* 3-level Surface Hierarchy */
+  --bg-page: #0c0f14;
+  --bg-card: #12161d;
+  --bg-hover: #171c25;
+  --bg-toggle-off: #2a3140;
+
+  /* Semantic Aliases */
+  --background: var(--bg-page);
+  --surface-elevated: var(--bg-card);
+  --surface-subtle: var(--bg-hover);
+  --surface-hover: var(--bg-hover);
+
+  /* Borders (1px, sole separation between surfaces) */
+  --border: #1f2530;
+  --border-subtle: #1f2530;
+  --border-hover: #2a3140;
+  --border-strong: #2a3140;
+
+  /* Typography Ink */
+  --text: #e6e9ef;
+  --foreground: #e6e9ef;
+  --text-muted: #7d8696;
+  --muted: #7d8696;
+  --muted-foreground: #7d8696;
+  --text-subtle: #566070;
+
+  /* Single Solid Accent (Soft Sky default, overridden dynamically by AntdProvider / Settings) */
+  --accent: #60a5fa;
+  --accent-hover: #6dacfa;
+  --accent-active: #5898e6;
+  --accent-soft: rgba(96, 165, 250, 0.12);
+  --accent-soft-hover: rgba(96, 165, 250, 0.16);
+  --accent-ring: rgba(96, 165, 250, 0.12);
+  --accent-contrast: #09192f;
+
+  --primary: var(--accent);
+  --primary-hover: var(--accent-hover);
+  --primary-soft: var(--accent-soft);
+  --primary-glow: transparent;
+  --primary-foreground: var(--accent-contrast);
+  --accent-strong: var(--accent-active);
+  --accent-light: var(--accent-soft);
+
+  /* Status Palette (calm, WCAG-AA readable on #12161D) */
+  --success: #34d399;
+  --warning: #fbbf24;
+  --error: #f87171;
+  --info: #60a5fa;
+
+  /* Strict Radii (12px cards/surfaces, 10px buttons/inputs/items) */
+  --radius-card: 12px;
+  --radius-control: 10px;
+  --radius-shell: 12px;
+  --radius-pill: 10px;
+
+  /* No heavy shadows or glow */
+  --shadow-soft: none;
+  --shadow-sm: none;
+  --shadow-md: none;
+  --shadow-lg: none;
+
+  /* Spacing & Typography Scale (fluid clamp + rem) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --font-body: Inter, 'Geist', 'Segoe UI', system-ui, sans-serif;
+  --text-display: clamp(1.25rem, 1.1rem + 0.6vw, 1.625rem);
+  --text-section: clamp(0.9375rem, 0.9rem + 0.2vw, 1.0625rem);
+  --text-body: clamp(0.875rem, 0.85rem + 0.1vw, 0.9375rem);
+  --text-secondary: 0.8125rem;
+  --text-label: 0.75rem;
+  --transition-ui: background-color 150ms ease-out, color 150ms ease-out, border-color 150ms ease-out, opacity 150ms ease-out;
+
+  --density-padding: clamp(16px, 2vw, 24px);
+  --density-gap: 16px;
+  --density-card-padding: clamp(16px, 2vw, 24px);
+}
+
+/* Light Mode fallback (when user switches Dark Mode OFF in Settings) */
+[data-theme='light'] {
+  color-scheme: light;
+
+  --bg-page: #f6f8fa;
+  --bg-card: #ffffff;
+  --bg-hover: #edf1f5;
+  --bg-toggle-off: #cbd5e1;
+
+  --background: var(--bg-page);
+  --surface-elevated: var(--bg-card);
+  --surface-subtle: var(--bg-hover);
+  --surface-hover: var(--bg-hover);
+
+  --border: #e2e8f0;
+  --border-subtle: #e2e8f0;
+  --border-hover: #cbd5e1;
+  --border-strong: #cbd5e1;
+
+  --text: #0f172a;
+  --foreground: #0f172a;
+  --text-muted: #64748b;
+  --muted: #64748b;
+  --muted-foreground: #64748b;
+  --text-subtle: #94a3b8;
+
+  --success: #059669;
+  --warning: #d97706;
+  --error: #dc2626;
+  --info: #2563eb;
+}
+
+[data-density='spacious'] {
+  --density-padding: 32px;
+  --density-gap: 24px;
+  --density-card-padding: 24px;
+}

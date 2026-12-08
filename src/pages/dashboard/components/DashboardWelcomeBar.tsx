@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom';
+import { Tooltip } from 'antd';
 import { Calendar, LogIn, LogOut, Settings, Shield, Sparkles } from 'lucide-react';
 import { useAttendanceToggle } from '@/shared/hooks/useAttendanceToggle';
 import type { DashboardSummaryData } from '@/types/dashboard';
@@ -39,34 +40,34 @@ export function DashboardWelcomeBar({
   );
 
   return (
-    <div className="bg-white rounded-[12px] p-4 sm:p-5 border border-border-subtle shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div className="erp-card p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
       <div>
-        <div className="flex items-center gap-2 mb-1">
-          <span className="text-[10px] font-black uppercase tracking-[0.2em] text-primary flex items-center gap-1">
-            <Sparkles size={11} />
+        <div className="flex flex-wrap items-center gap-2 mb-2">
+          <span className="text-[13px] font-medium text-primary flex items-center gap-1.5">
+            <Sparkles size={13} />
             StartupOS
           </span>
-          <span className="text-muted text-xs">•</span>
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-surface-subtle text-[10px] font-bold text-muted border border-border-subtle/60">
-            <Shield size={10} className="text-primary" />
+          <span className="text-muted text-sm">·</span>
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[8px] bg-surface-hover text-xs font-medium text-muted border border-border-subtle">
+            <Shield size={12} className="text-primary" />
             {userRole}
           </span>
-          <span className="text-muted text-xs">•</span>
-          <span className="text-[11px] font-medium text-muted flex items-center gap-1">
-            <Calendar size={11} className="text-muted/80" />
+          <span className="text-muted text-sm">·</span>
+          <span className="text-[13px] text-muted flex items-center gap-1.5">
+            <Calendar size={13} className="text-muted" />
             {formattedDate}
           </span>
         </div>
 
-        <h1 className="text-xl sm:text-2xl font-black text-foreground tracking-tight">
+        <h1 className="text-[clamp(1.25rem,1.1rem+0.6vw,1.625rem)] font-semibold text-foreground tracking-tight m-0 leading-snug">
           {greeting}, {userName || 'Team Member'}
         </h1>
-        <p className="text-xs text-muted mt-0.5">
+        <p className="text-sm text-muted mt-1 mb-0 leading-relaxed">
           Here is your organization pulse, daily presence, and operational timeline.
         </p>
       </div>
 
-      <div className="flex items-center gap-2.5 shrink-0">
+      <div className="flex flex-wrap items-center gap-2.5 shrink-0">
         <AttendanceStatusChip state={chipState} />
 
         <button
@@ -74,23 +75,24 @@ export function DashboardWelcomeBar({
           onClick={toggle}
           disabled={isLoading || isSubmitting}
           className={cn(
-            'flex items-center gap-1.5 px-4 py-2 rounded-[10px] text-xs font-black uppercase tracking-wider transition-all shadow-xs cursor-pointer disabled:opacity-50',
+            'flex items-center gap-2 h-10 px-4 rounded-[10px] text-[13.5px] font-semibold transition-colors duration-150 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed',
             isCheckedIn
-              ? 'bg-amber-500 hover:bg-amber-600 text-white shadow-amber-500/20'
-              : 'bg-primary hover:bg-primary-hover text-white shadow-primary/20'
+              ? 'bg-surface-hover hover:bg-border text-foreground border border-border-strong'
+              : 'bg-primary hover:bg-primary-hover text-primary-foreground'
           )}>
-          {isCheckedIn ? <LogOut size={13} /> : <LogIn size={13} />}
+          {isCheckedIn ? <LogOut size={14} /> : <LogIn size={14} />}
           <span>{isSubmitting ? 'Saving...' : isCheckedIn ? 'Check Out' : 'Check In'}</span>
         </button>
 
-        <button
-          type="button"
-          onClick={() => navigate('/settings')}
-          className="p-2 rounded-[10px] bg-surface-subtle hover:bg-surface-elevated border border-border-subtle text-muted hover:text-foreground transition-colors cursor-pointer"
-          title="Account Settings"
-          aria-label="Account Settings">
-          <Settings size={15} />
-        </button>
+        <Tooltip title="Account Settings" mouseEnterDelay={0.3}>
+          <button
+            type="button"
+            onClick={() => navigate('/settings')}
+            className="erp-icon-btn border border-border-subtle bg-surface-elevated"
+            aria-label="Account Settings">
+            <Settings size={15} />
+          </button>
+        </Tooltip>
       </div>
     </div>
   );

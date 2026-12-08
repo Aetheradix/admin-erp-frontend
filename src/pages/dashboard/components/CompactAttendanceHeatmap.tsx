@@ -45,47 +45,49 @@ export function CompactAttendanceHeatmap() {
 
   return (
     <div className={cn(DASHBOARD_CARD_CLASS, 'relative')}>
-      <div className="flex items-center justify-between mb-3">
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-black text-foreground tracking-tight flex items-center gap-1.5">
-            <TrendingUp size={13} className="text-primary" />
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[15px] font-semibold text-foreground flex items-center gap-2">
+            <TrendingUp size={15} className="text-primary" />
             Attendance Activity Heatmap
           </span>
-          <span className="text-[10px] text-muted font-bold">
-            •{' '}
+          <span className="text-[13px] text-muted">
+            ·{' '}
             {totalLoggedHours > 0 ? `${Math.round(totalLoggedHours)} hrs logged` : 'Daily presence'}
           </span>
         </div>
 
         <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1 text-[10px] text-muted">
+          <div className="flex items-center gap-1 text-[13px] text-muted">
             <button
               type="button"
               onClick={() => setMonthsBack((prev) => Math.min(HEATMAP_MONTHS_BACK_MAX, prev + 1))}
               disabled={monthsBack >= HEATMAP_MONTHS_BACK_MAX}
-              className="p-1 rounded-md hover:bg-surface-subtle disabled:opacity-30 cursor-pointer"
+              className="w-7 h-7 rounded-[8px] flex items-center justify-center hover:bg-surface-hover hover:text-foreground disabled:opacity-30 cursor-pointer transition-colors duration-150"
               title="Expand range"
               aria-label="Expand range">
-              <ChevronLeft size={13} />
+              <ChevronLeft size={14} />
             </button>
-            <span className="font-bold">{monthsBack + 1}M</span>
+            <span className="font-medium text-foreground min-w-7 text-center">
+              {monthsBack + 1}M
+            </span>
             <button
               type="button"
               onClick={() => setMonthsBack((prev) => Math.max(HEATMAP_MONTHS_BACK_MIN, prev - 1))}
               disabled={monthsBack <= HEATMAP_MONTHS_BACK_MIN}
-              className="p-1 rounded-md hover:bg-surface-subtle disabled:opacity-30 cursor-pointer"
+              className="w-7 h-7 rounded-[8px] flex items-center justify-center hover:bg-surface-hover hover:text-foreground disabled:opacity-30 cursor-pointer transition-colors duration-150"
               title="Shrink range"
               aria-label="Shrink range">
-              <ChevronRight size={13} />
+              <ChevronRight size={14} />
             </button>
           </div>
 
           <button
             type="button"
             onClick={() => navigate('/checkin')}
-            className="flex items-center gap-1 text-[10px] font-bold text-muted hover:text-primary transition-colors cursor-pointer">
+            className="flex items-center gap-1 px-2.5 py-1 rounded-[8px] text-[13px] font-medium text-muted hover:text-foreground hover:bg-surface-hover transition-colors duration-150 cursor-pointer">
             <span>Details</span>
-            <ArrowUpRight size={11} />
+            <ArrowUpRight size={13} />
           </button>
         </div>
       </div>

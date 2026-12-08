@@ -2,7 +2,6 @@ import { useNavigate } from 'react-router-dom';
 import { Tag } from 'antd';
 import { CheckCircle2, Clock, ListTodo, Plus } from 'lucide-react';
 import type { Task } from '@/types/models';
-import { COMPLETED_TASK_STATUS } from '../../constants';
 import { WorkDeliveryEmpty, WorkDeliveryList, WorkDeliveryRow } from './WorkDeliveryPrimitives';
 
 export function TasksTab({ tasks }: { tasks: Task[] }) {
@@ -19,40 +18,46 @@ export function TasksTab({ tasks }: { tasks: Task[] }) {
             <button
               type="button"
               onClick={() => navigate('/tasks')}
-              className="mt-2.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-surface-subtle hover:bg-surface-elevated text-xs font-bold text-foreground border border-border-subtle transition-colors cursor-pointer">
-              <Plus size={11} className="text-primary" />
+              className="mt-3 inline-flex items-center gap-1.5 h-9 px-3 rounded-[10px] bg-background hover:bg-surface-hover text-[13px] font-medium text-foreground border border-border-subtle transition-colors duration-150 cursor-pointer">
+              <Plus size={14} className="text-primary" />
               <span>Create First Task</span>
             </button>
           }
         />
       ) : (
         <WorkDeliveryList>
-          {tasks.map((task, index) => (
-            <WorkDeliveryRow key={index} onClick={() => navigate('/tasks')} group>
-              <div className="flex items-center gap-2.5 min-w-0">
-                {task.task_status === COMPLETED_TASK_STATUS ? (
-                  <CheckCircle2 size={14} className="text-emerald-500 shrink-0" />
-                ) : (
-                  <Clock size={14} className="text-amber-500 shrink-0" />
-                )}
-                <div className="min-w-0">
-                  <h4 className="text-xs font-bold text-foreground truncate group-hover:text-primary transition-colors">
-                    {task.task_title}
-                  </h4>
-                  {task.task_description && (
-                    <p className="text-[10px] text-muted truncate mt-0.5">
-                      {task.task_description}
-                    </p>
+          {tasks.map((task, index) => {
+            const isDone = ['completed', 'done'].includes((task.task_status || '').toLowerCase());
+            return (
+              <WorkDeliveryRow
+                key={`${task.task_title}-${task.allocated_to}-${index}`}
+                onClick={() => navigate('/tasks')}
+                group>
+                <div className="flex items-center gap-3 min-w-0">
+                  {isDone ? (
+                    <CheckCircle2 size={16} className="text-success shrink-0" />
+                  ) : (
+                    <Clock size={16} className="text-warning shrink-0" />
                   )}
+                  <div className="min-w-0">
+                    <h4 className="text-sm font-semibold text-foreground truncate group-hover:text-primary transition-colors duration-150 m-0">
+                      {task.task_title}
+                    </h4>
+                    {task.task_description && (
+                      <p className="text-[13px] text-muted truncate mt-0.5 mb-0">
+                        {task.task_description}
+                      </p>
+                    )}
+                  </div>
                 </div>
-              </div>
-              <Tag
-                color={task.task_status === COMPLETED_TASK_STATUS ? 'green' : 'gold'}
-                className="text-[9px] font-bold border-none m-0 rounded-md shrink-0">
-                {task.task_status}
-              </Tag>
-            </WorkDeliveryRow>
-          ))}
+                <Tag
+                  color={isDone ? 'green' : 'gold'}
+                  className="text-xs font-medium border-none m-0 rounded-[6px] shrink-0">
+                  {task.task_status}
+                </Tag>
+              </WorkDeliveryRow>
+            );
+          })}
         </WorkDeliveryList>
       )}
     </div>

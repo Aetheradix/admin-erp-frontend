@@ -85,28 +85,28 @@ export const SearchBar = ({
           type="button"
           onClick={open}
           className={cn(
-            'relative flex items-center w-full gap-3 px-4 py-2.5',
-            'rounded-pill border border-border-subtle bg-surface-subtle',
-            'hover:bg-surface-elevated hover:border-border-strong',
-            'transition-all duration-300 cursor-pointer group'
+            'relative flex items-center w-full gap-3 px-3.5 h-10',
+            'rounded-[10px] border border-border-subtle bg-surface-elevated',
+            'hover:bg-surface-hover hover:border-border-strong',
+            'transition-colors duration-150 cursor-pointer group'
           )}>
           <Search
             size={16}
-            className="text-muted shrink-0 group-hover:text-primary transition-colors"
+            className="text-muted shrink-0 group-hover:text-foreground transition-colors duration-150"
           />
-          <span className="text-sm text-muted font-medium truncate flex-1 text-left">
+          <span className="text-[14px] text-muted truncate flex-1 text-left">
             Search features, documents, staff...
           </span>
-          <kbd className="hidden sm:flex items-center gap-0.5 px-2 py-1 rounded-md bg-background border border-border-subtle text-[10px] font-bold text-muted uppercase tracking-wider shrink-0">
-            <Command size={10} />K
+          <kbd className="hidden sm:flex items-center gap-0.5 px-2 py-0.5 rounded-[6px] bg-surface-hover border border-border-subtle text-xs font-medium text-muted shrink-0">
+            <Command size={11} />K
           </kbd>
         </button>
       ) : (
         <div
           className={cn(
-            'flex items-center w-full gap-3 px-4 py-2.5',
-            'rounded-pill border-2 border-primary bg-surface-elevated',
-            'shadow-md transition-all duration-200'
+            'flex items-center w-full gap-3 px-3.5 h-10',
+            'rounded-[10px] border border-primary bg-surface-elevated',
+            'ring-[3px] ring-primary-soft transition-colors duration-150'
           )}>
           <Search size={16} className="text-primary shrink-0" />
           <input

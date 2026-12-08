@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Sparkles, Database, Share2 } from 'lucide-react';
 import { Button } from '@/components/ui/primitives/Button';
+import { Input } from '@/components/ui/primitives/Input';
 import { InputSwitch } from '@/components/ui/primitives/Switch';
 import { SettingItem, SettingSection } from '../SettingUI';
 
@@ -19,11 +20,8 @@ export const AdvancedSettingsSection: React.FC<AdvancedSettingsSectionProps> = (
   onAutoArchiveChange,
   onOpenTokenModal,
 }) => {
-  const [keyInput, setKeyInput] = useState(geminiApiKey || '');
-
-  useEffect(() => {
-    setKeyInput(geminiApiKey || '');
-  }, [geminiApiKey]);
+  const [draftKey, setDraftKey] = useState<string | null>(null);
+  const keyInput = draftKey !== null ? draftKey : geminiApiKey || '';
 
   return (
     <SettingSection title="Advanced & Data">
@@ -33,17 +31,20 @@ export const AdvancedSettingsSection: React.FC<AdvancedSettingsSectionProps> = (
         description="Set your Google Gemini API Key to enable the Aether Copilot agent."
         control={
           <div className="flex items-center gap-2">
-            <input
+            <Input
               type="password"
               placeholder="AIzaSy..."
               value={keyInput}
-              onChange={(e) => setKeyInput(e.target.value)}
-              className="w-48 sm:w-64 h-10 px-3 text-xs rounded-md bg-surface-subtle border border-border-strong text-foreground focus:outline-hidden focus:ring-1 focus:ring-primary font-mono"
+              onChange={(e) => setDraftKey(e.target.value)}
+              className="!w-44 sm:!w-52 font-mono text-xs"
             />
             <Button
               variant="primary"
-              onClick={() => onGeminiApiKeySave(keyInput)}
-              className="h-10 px-4 rounded-md! font-bold text-xs bg-primary! text-white! cursor-pointer">
+              size="small"
+              onClick={() => {
+                onGeminiApiKeySave(keyInput);
+                setDraftKey(null);
+              }}>
               Save
             </Button>
           </div>
@@ -62,10 +63,7 @@ export const AdvancedSettingsSection: React.FC<AdvancedSettingsSectionProps> = (
         label="Integration API Access"
         description="Manage tokens for external system connections and bots."
         control={
-          <Button
-            variant="secondary"
-            onClick={onOpenTokenModal}
-            className="h-10 px-4 rounded-md! font-bold text-xs uppercase underline tracking-wider cursor-pointer hover:bg-primary-soft hover:text-primary transition-colors">
+          <Button variant="secondary" size="small" onClick={onOpenTokenModal}>
             Manage Tokens
           </Button>
         }

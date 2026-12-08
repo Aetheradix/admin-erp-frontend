@@ -44,22 +44,22 @@ export function ContentCard({
           }
         : {})}
       className={cn(
-        'bg-white rounded-[32px] border border-border-subtle shadow-soft overflow-hidden transition-all duration-300 hover:shadow-lg flex flex-col group',
-        isInteractive &&
-          'cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40',
+        isInteractive ? 'erp-card-interactive' : 'erp-card',
+        'overflow-hidden flex flex-col',
+        isInteractive && 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
         className
       )}>
       {media && (
         <div className="relative">
           {media}
-          {badges && <div className="absolute top-4 left-4 flex flex-wrap gap-2">{badges}</div>}
-          {actions && <div className="absolute top-4 right-4 flex gap-2">{actions}</div>}
+          {badges && <div className="absolute top-3 left-3 flex flex-wrap gap-2">{badges}</div>}
+          {actions && <div className="absolute top-3 right-3 flex gap-2">{actions}</div>}
         </div>
       )}
-      <div className={cn('p-6 flex flex-col gap-3 flex-1', bodyClassName)}>
+      <div className={cn('p-5 sm:p-6 flex flex-col gap-3 flex-1', bodyClassName)}>
         <div className="min-w-0">
-          <h3 className="text-base font-black text-foreground truncate">{title}</h3>
-          {subtitle && <p className="text-xs text-muted font-bold mt-1">{subtitle}</p>}
+          <h3 className="text-[15px] font-semibold text-foreground truncate m-0">{title}</h3>
+          {subtitle && <p className="text-[13px] text-muted mt-1 mb-0">{subtitle}</p>}
         </div>
         {meta}
         {footer && <div className="mt-auto pt-2">{footer}</div>}

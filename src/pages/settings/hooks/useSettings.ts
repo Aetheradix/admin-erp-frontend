@@ -24,11 +24,12 @@ export const LANGUAGES = [
 ];
 
 export const THEME_COLORS = [
-  { color: '#176B53', name: 'Aether Evergreen' },
-  { color: '#E8583A', name: 'Aether Coral' },
-  { color: '#3B82F6', name: 'Ocean Blue' },
-  { color: '#10B981', name: 'Emerald Green' },
-  { color: '#F59E0B', name: 'Amber Gold' },
+  { color: '#60A5FA', name: 'Soft Sky' },
+  { color: '#34D399', name: 'Mint Emerald' },
+  { color: '#818CF8', name: 'Calm Indigo' },
+  { color: '#2DD4BF', name: 'Ocean Teal' },
+  { color: '#FBBF24', name: 'Warm Amber' },
+  { color: '#F472B6', name: 'Soft Rose' },
 ];
 
 export const useSettings = () => {

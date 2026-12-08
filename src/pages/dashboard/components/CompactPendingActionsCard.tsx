@@ -31,26 +31,26 @@ function PendingActionRow({ action }: { action: DashboardPendingAction }) {
       tabIndex={0}
       onClick={open}
       onKeyDown={handleKeyDown}
-      className="p-2.5 rounded-xl bg-surface-subtle/50 hover:bg-surface-elevated border border-border-subtle/50 transition-all flex items-center justify-between gap-2.5 cursor-pointer group">
-      <div className="flex items-center gap-2.5 min-w-0">
+      className="p-3 rounded-[10px] bg-background hover:bg-surface-hover border border-border-subtle hover:border-border-strong transition-colors duration-150 flex items-center justify-between gap-3 cursor-pointer group">
+      <div className="flex items-center gap-3 min-w-0">
         <div
           className={cn(
-            'w-7 h-7 rounded-lg flex items-center justify-center shrink-0',
+            'w-8 h-8 rounded-[8px] flex items-center justify-center shrink-0',
             action.color
           )}>
-          <Icon size={13} />
+          <Icon size={15} />
         </div>
         <div className="min-w-0">
-          <p className="text-xs font-bold text-foreground truncate group-hover:text-primary transition-colors">
+          <p className="text-sm font-semibold text-foreground truncate m-0">
             {action.title}
           </p>
-          <p className="text-[10px] text-muted truncate">{action.subtitle}</p>
+          <p className="text-[13px] text-muted truncate m-0 mt-0.5">{action.subtitle}</p>
         </div>
       </div>
 
-      <span className="text-[10px] font-bold text-primary flex items-center gap-0.5 shrink-0 group-hover:translate-x-0.5 transition-transform">
+      <span className="text-[13px] font-medium text-primary flex items-center gap-1 shrink-0">
         <span>{action.actionText}</span>
-        <ArrowUpRight size={11} />
+        <ArrowUpRight size={13} />
       </span>
     </div>
   );
@@ -69,20 +69,22 @@ export function CompactPendingActionsCard({
 
   return (
     <div className={cn(DASHBOARD_CARD_CLASS, 'h-full flex flex-col justify-between')}>
-      <div className="flex items-center justify-between mb-2.5">
+      <div className="flex items-center justify-between mb-3">
         <div>
-          <span className="text-[10px] font-black uppercase tracking-[0.2em] text-muted flex items-center gap-1">
-            <Bell size={11} className="text-primary" /> Attention
+          <span className="text-[13px] font-medium text-muted flex items-center gap-1.5">
+            <Bell size={13} className="text-primary" /> Attention
           </span>
-          <h3 className="text-sm font-black text-foreground">Pending Actions</h3>
+          <h3 className="text-[15px] font-semibold text-foreground m-0 mt-0.5">
+            Pending Actions
+          </h3>
         </div>
 
-        <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-surface-subtle text-muted">
-          Real-time
+        <span className="text-xs font-medium px-2.5 py-0.5 rounded-[8px] bg-surface-hover border border-border-subtle text-muted">
+          {actions.length} items
         </span>
       </div>
 
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-2.5">
         {actions.map((action) => (
           <PendingActionRow key={action.id} action={action} />
         ))}

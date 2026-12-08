@@ -17,7 +17,7 @@ export function AssetsTab({ assets }: { assets: AssignedAssetItem[] }) {
             <button
               type="button"
               onClick={() => navigate('/inventory')}
-              className="mt-2 text-xs font-bold text-primary hover:underline cursor-pointer">
+              className="mt-2.5 text-[13px] font-medium text-primary hover:underline cursor-pointer">
               View Inventory Catalog
             </button>
           }
@@ -27,13 +27,13 @@ export function AssetsTab({ assets }: { assets: AssignedAssetItem[] }) {
           {assets.map((asset) => (
             <WorkDeliveryRow key={asset.id} onClick={() => navigate('/inventory')}>
               <div className="min-w-0">
-                <h4 className="text-xs font-bold text-foreground truncate">{asset.name}</h4>
-                <p className="text-[10px] text-muted mt-0.5">
-                  ID: <span className="font-mono text-foreground font-bold">{asset.assetId}</span> •{' '}
-                  {asset.category}
+                <h4 className="text-sm font-semibold text-foreground truncate m-0">{asset.name}</h4>
+                <p className="text-[13px] text-muted mt-0.5 mb-0">
+                  ID: <span className="font-mono text-foreground font-medium">{asset.assetId}</span>{' '}
+                  · {asset.category}
                 </p>
               </div>
-              <Tag color="blue" className="text-[9px] font-bold border-none m-0 rounded-md">
+              <Tag color="blue" className="text-xs font-medium border-none m-0 rounded-[6px]">
                 {asset.conditionStatus || 'Assigned'}
               </Tag>
             </WorkDeliveryRow>

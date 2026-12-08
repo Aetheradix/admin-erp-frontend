@@ -7,12 +7,19 @@ import { mapDashboardProjects } from '../utils/dashboardProjects';
 import { buildDashboardMetrics } from '../utils/dashboardStats';
 
 export const useDashboardData = (allTasks = false) => {
-  const { data: summary, isLoading: isLoadingSummary } = useGetDashboardSummaryQuery(undefined, {
-    pollingInterval: 30000, // Background revalidation every 30s
+  const {
+    data: summary,
+    isLoading: isLoadingSummary,
+    isError: isErrorSummary,
+    refetch: refetchSummary,
+  } = useGetDashboardSummaryQuery(undefined, {
+    pollingInterval: 30000,
   });
 
   const { data: rawProjects, isLoading: isLoadingProjects } = useGetRawProjectsQuery();
-  const { data: rawTasks, isLoading: isLoadingTasks } = useGetDashboardTasksQuery(allTasks ? 'company' : 'my');
+  const { data: rawTasks, isLoading: isLoadingTasks } = useGetDashboardTasksQuery(
+    allTasks ? 'company' : 'my'
+  );
   const { data: rawReimbursements } = useGetReimbursementsQuery();
   const { data: rawUsers } = useGetUsersQuery();
 
@@ -33,5 +40,8 @@ export const useDashboardData = (allTasks = false) => {
     tasks,
     stats,
     isLoading: isLoadingSummary || isLoadingProjects || isLoadingTasks,
+    isSummaryLoading: isLoadingSummary,
+    isSummaryError: isErrorSummary,
+    refetchSummary,
   };
 };

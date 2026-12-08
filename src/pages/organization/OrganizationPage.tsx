@@ -91,7 +91,7 @@ export function OrganizationPage() {
         }
       />
 
-      <div className="bg-white rounded-2xl border border-border-subtle shadow-soft p-3">
+      <div className="bg-surface-elevated rounded-[12px] border border-border-subtle p-1.5">
         <Tabs items={ORGANIZATION_TABS} activeItem={activeTab} onItemChange={handleTabChange} />
       </div>
 

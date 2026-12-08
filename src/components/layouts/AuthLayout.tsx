@@ -23,8 +23,8 @@ export const AuthLayout = ({ children, title, subtitle }: AuthLayoutProps) => {
         </div>
 
         {/* Logo/Brand */}
-        <div className="relative z-10 flex items-center gap-3">
-          <div className="w-14 h-14 bg-white/10 rounded-xl flex items-center justify-center shadow-lg p-2.5 border border-white/10">
+        <div className="relative z-10 flex items-center gap-3.5">
+          <div className="w-16 h-16 xl:w-[72px] xl:h-[72px] bg-white/10 rounded-xl flex items-center justify-center p-2 border border-white/10 shrink-0">
             <ARXLogo className="w-full h-full text-white" />
           </div>
           <span className="text-white font-black text-2xl tracking-tighter">AetherERP</span>
@@ -81,9 +81,9 @@ export const AuthLayout = ({ children, title, subtitle }: AuthLayoutProps) => {
       <div className="flex flex-col justify-between min-h-screen p-8 sm:p-12 bg-background text-foreground overflow-y-auto border-l border-border-subtle">
         <div className="w-full max-w-md mx-auto my-auto">
           {/* Mobile Logo */}
-          <div className="mb-10 lg:hidden flex items-center gap-3">
-            <div className="w-12 h-12 bg-primary/10 rounded-lg flex items-center justify-center p-2 border border-primary/20">
-              <ARXLogo className="w-full h-full text-primary" />
+          <div className="mb-10 lg:hidden flex items-center gap-3.5">
+            <div className="w-14 h-14 sm:w-16 sm:h-16 bg-surface-elevated rounded-xl flex items-center justify-center p-2 border border-border-subtle shrink-0">
+              <ARXLogo className="w-full h-full text-foreground" />
             </div>
             <span className="text-foreground font-black text-xl tracking-tighter">AetherERP</span>
           </div>

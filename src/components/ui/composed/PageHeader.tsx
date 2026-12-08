@@ -1,5 +1,5 @@
 import React from 'react';
-import { Breadcrumb, Button, Space, Typography } from 'antd';
+import { Breadcrumb, Button, Space, Tooltip, Typography } from 'antd';
 import { ArrowLeft } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { resolvePrimeIcon } from '@/utils/primeIcon';
@@ -44,16 +44,18 @@ export const PageHeader = ({
       <div className="flex items-start justify-between gap-4 max-sm:flex-col">
         <div className="flex items-start gap-2 min-w-0">
           {back && (
-            <Button
-              type="text"
-              icon={<ArrowLeft size={17} />}
-              onClick={() => navigate(-1)}
-              aria-label="Go back"
-              className="!mt-0.5 !h-8 !w-8 !min-w-8 !text-muted"
-            />
+            <Tooltip title="Go back" mouseEnterDelay={0.3}>
+              <button
+                type="button"
+                onClick={() => navigate(-1)}
+                aria-label="Go back"
+                className="erp-icon-btn shrink-0">
+                <ArrowLeft size={17} />
+              </button>
+            </Tooltip>
           )}
           <div className="min-w-0">
-            <Typography.Title level={3} className="!m-0 !text-[22px] !font-semibold !leading-7">
+            <Typography.Title level={3} className="!m-0 !text-xl !font-semibold !leading-7">
               {title}
             </Typography.Title>
             {(description || subtitle) && (

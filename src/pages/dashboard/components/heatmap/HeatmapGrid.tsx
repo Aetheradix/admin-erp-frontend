@@ -32,21 +32,21 @@ export function HeatmapGrid({ weeks, monthHeaders, onCellClick, onHover }: Heatm
   return (
     <div className="overflow-x-auto no-scrollbar pb-1">
       <div className="inline-block min-w-full">
-        <div className="flex text-[9px] font-extrabold text-muted mb-1 h-3.5 relative">
+        <div className="flex text-xs font-medium text-muted mb-1.5 h-4 relative pl-5">
           {monthHeaders.map((header, index) => (
             <span
               key={index}
-              style={{ left: `${header.colIndex * HEATMAP_COLUMN_WIDTH_PX}px` }}
-              className="absolute uppercase tracking-wider">
+              style={{ left: `${20 + header.colIndex * HEATMAP_COLUMN_WIDTH_PX}px` }}
+              className="absolute leading-none">
               {header.monthName}
             </span>
           ))}
         </div>
 
         <div className="flex gap-[3px]">
-          <div className="flex flex-col gap-[3px] pr-1.5 text-[8px] font-extrabold text-muted uppercase select-none pt-0.5">
+          <div className="flex flex-col gap-[3px] pr-2 text-xs font-medium text-muted select-none">
             {HEATMAP_WEEKDAY_LABELS.map((label, index) => (
-              <span key={index} className="h-[10px] leading-[10px]">
+              <span key={index} className="h-3 leading-3 text-center">
                 {label}
               </span>
             ))}
@@ -67,9 +67,9 @@ export function HeatmapGrid({ weeks, monthHeaders, onCellClick, onHover }: Heatm
                     onMouseEnter={interactive ? (event) => handleEnter(cell, event) : undefined}
                     onMouseLeave={() => onHover(null)}
                     className={cn(
-                      'w-[10px] h-[10px] rounded-[2.5px] transition-all duration-150',
+                      'w-3 h-3 rounded-[3px] transition-colors duration-150',
                       HEATMAP_STATUS_COLORS[cell.status] || HEATMAP_STATUS_COLORS.future,
-                      interactive ? 'cursor-pointer hover:scale-125' : 'pointer-events-none'
+                      interactive ? 'cursor-pointer' : 'pointer-events-none'
                     )}
                   />
                 );

@@ -8,7 +8,7 @@ export const Input = React.forwardRef<unknown, AntInputProps>(({ className, ...p
     <AntInput
       ref={ref as React.Ref<never>}
       className={cn(
-        'w-full px-4 py-3 border-border-subtle rounded-md bg-white text-foreground font-medium text-sm shadow-xs',
+        'w-full h-9 px-3 border-border-subtle rounded-[10px] bg-surface-elevated text-foreground text-[13px]',
         className
       )}
       {...props}

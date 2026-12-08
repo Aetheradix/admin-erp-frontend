@@ -4,7 +4,6 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { X } from 'lucide-react';
 import { useAuth } from '../../../hooks/useAuth';
 import { navItems, type NavItem as NavItemType } from '@/config/navItems';
-import { Button } from '@/components/ui/primitives/Button';
 import { usePendingUsers } from '@/pages/settings/hooks/usePendingUsers';
 import { useGetDMConversationsQuery } from '@/store/api/chatSlice';
 import { SidebarLogo } from './SidebarLogo';
@@ -334,8 +333,8 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
       custom={isMobile}
       variants={sidebarVariants}
       animate={isOpen ? 'open' : 'closed'}
-      transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-      className="app-sidebar fixed lg:static inset-y-0 left-0 z-40 h-full bg-[#14231d] flex flex-col border-r border-white/5 overflow-hidden">
+      transition={{ duration: 0.15, ease: 'easeOut' }}
+      className="app-sidebar fixed lg:static inset-y-0 left-0 z-40 h-full bg-background flex flex-col border-r border-border-subtle overflow-hidden">
       {/* Mobile close */}
       <AnimatePresence>
         {isOpen && (
@@ -344,14 +343,15 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="absolute top-4 right-4 lg:hidden z-50">
-            <Button
-              variant="ghost"
+            transition={{ duration: 0.15 }}
+            className="absolute top-3.5 right-3 lg:hidden z-50">
+            <button
+              type="button"
               onClick={onClose}
-              className="p-2 text-white/50 hover:text-white transition-colors"
+              className="erp-icon-btn"
               aria-label="Close sidebar">
-              <X size={20} />
-            </Button>
+              <X size={18} />
+            </button>
           </motion.div>
         )}
       </AnimatePresence>

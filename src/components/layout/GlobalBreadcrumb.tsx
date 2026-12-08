@@ -211,7 +211,7 @@ export function GlobalBreadcrumb() {
   };
 
   return (
-    <div className="app-breadcrumb-bar w-full px-3 sm:px-5 lg:px-6 py-1.5 bg-background border-b border-border-subtle flex items-center justify-between gap-3 shrink-0 z-10">
+    <div className="app-breadcrumb-bar w-full px-3 sm:px-5 lg:px-6 py-2 bg-background border-b border-border-subtle flex items-center justify-between gap-3 shrink-0 z-10">
       <nav
         aria-label="Breadcrumb"
         className="flex items-center gap-1 sm:gap-1.5 min-w-0 overflow-x-auto no-scrollbar py-0.5">
@@ -220,22 +220,22 @@ export function GlobalBreadcrumb() {
           return (
             <React.Fragment key={`${crumb.to}-${index}`}>
               {index > 0 && (
-                <ChevronRight size={13} className="text-muted/45 shrink-0" aria-hidden="true" />
+                <ChevronRight size={14} className="text-muted/60 shrink-0" aria-hidden="true" />
               )}
               <Link
                 to={crumb.to}
                 title={`Click to open or right-click to copy link: ${typeof window !== 'undefined' ? window.location.origin : ''}${crumb.to}`}
                 aria-current={crumb.isCurrent ? 'page' : undefined}
                 className={cn(
-                  'inline-flex items-center gap-1.5 px-2 py-1 rounded-lg text-xs transition-all duration-150 whitespace-nowrap shrink-0',
+                  'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] text-[13px] transition-colors duration-150 whitespace-nowrap shrink-0',
                   crumb.isCurrent
                     ? 'text-foreground font-semibold'
-                    : 'text-muted font-semibold hover:text-primary hover:bg-surface-elevated/70'
+                    : 'text-muted font-medium hover:text-foreground hover:bg-surface-hover'
                 )}>
                 {isHome && (
                   <Home
-                    size={13}
-                    className={cn('shrink-0', crumb.isCurrent ? 'text-primary' : 'text-muted/80')}
+                    size={14}
+                    className={cn('shrink-0', crumb.isCurrent ? 'text-primary' : 'text-muted')}
                   />
                 )}
                 <span>{crumb.label}</span>
@@ -253,12 +253,12 @@ export function GlobalBreadcrumb() {
           aria-label="Copy current page link"
           title="Copy full page URL"
           className={cn(
-            'inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-[11px] font-semibold border transition-colors duration-150 cursor-pointer shrink-0',
+            'inline-flex items-center gap-1.5 px-3 py-1 rounded-[8px] text-xs font-medium border transition-colors duration-150 cursor-pointer shrink-0',
             copied
-              ? 'bg-emerald-500/10 text-emerald-600 border-emerald-500/30'
-              : 'bg-surface-elevated text-muted border-border-subtle hover:text-primary hover:border-primary/40 shadow-2xs'
+              ? 'bg-primary-soft text-primary border-primary/40'
+              : 'bg-surface-elevated text-muted border-border-subtle hover:text-foreground hover:bg-surface-hover hover:border-border-strong'
           )}>
-          {copied ? <Check size={12} /> : <Copy size={12} />}
+          {copied ? <Check size={13} /> : <Copy size={13} />}
           <span className="hidden sm:inline">{copied ? 'Copied' : 'Copy Link'}</span>
         </button>
       </div>

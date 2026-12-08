@@ -60,9 +60,9 @@ export function WorkDeliveryEmpty({
   title,
   message,
   action,
-  iconSize = 24,
-  iconClassName = 'text-muted/50 mb-1.5',
-  messageClassName = 'text-[11px] text-muted mt-0.5',
+  iconSize = 26,
+  iconClassName = 'text-muted/70 mb-2',
+  messageClassName = 'text-[13px] text-muted mt-1',
 }: {
   icon: LucideIcon;
   title: string;
@@ -75,7 +75,7 @@ export function WorkDeliveryEmpty({
   return (
     <div className={WORK_DELIVERY_EMPTY_CLASS}>
       <Icon size={iconSize} className={iconClassName} />
-      <p className="text-xs font-bold text-foreground">{title}</p>
+      <p className="text-sm font-semibold text-foreground m-0">{title}</p>
       {message && <p className={messageClassName}>{message}</p>}
       {action}
     </div>

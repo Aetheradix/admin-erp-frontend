@@ -33,12 +33,15 @@ const DEFAULT_STATE: SettingsState = {
   sessionTimeoutEnabled: true,
   pushNotifications: true,
   marketingDigest: false,
-  darkMode: false,
-  accentColor: '#176B53',
+  darkMode: true,
+  accentColor: '#60A5FA',
   autoArchive: true,
   apiTokens: [],
   geminiApiKey: '',
 };
+
+const MIGRATED_LEGACY_ACCENTS = new Set(['#E8583A', '#176B53', '#4F6BED', '#34D399']);
+const MIGRATION_FLAG_KEY = 'aether_soft_sky_v1';
 
 function loadFromStorage(): SettingsState {
   try {
@@ -48,10 +51,14 @@ function loadFromStorage(): SettingsState {
       if (parsed.language === 'English') {
         parsed.language = 'English (US)';
       }
-      const restored = { ...DEFAULT_STATE, ...parsed };
-      // Migrate users from the former product default; keep other saved accents.
-      if (restored.accentColor?.toUpperCase() === '#E8583A') {
-        restored.accentColor = DEFAULT_STATE.accentColor;
+      const restored: SettingsState = { ...DEFAULT_STATE, ...parsed };
+      if (!localStorage.getItem(MIGRATION_FLAG_KEY)) {
+        restored.darkMode = true;
+        if (!restored.accentColor || MIGRATED_LEGACY_ACCENTS.has(restored.accentColor.toUpperCase())) {
+          restored.accentColor = DEFAULT_STATE.accentColor;
+        }
+        localStorage.setItem(MIGRATION_FLAG_KEY, '1');
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(restored));
       }
       return restored;
     }

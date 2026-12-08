@@ -904,7 +904,7 @@ export function FloatingMessagingDock() {
                       title="Send"
                       disabled={!draft.trim()}
                       onClick={handleSendMiniMessage}
-                      className="p-2 rounded-xl bg-primary text-white disabled:opacity-40 hover:bg-primary-hover transition-colors cursor-pointer">
+                      className="p-2 rounded-[10px] bg-primary text-primary-foreground disabled:opacity-40 hover:bg-primary-hover transition-colors duration-150 cursor-pointer">
                       <Send size={13} />
                     </button>
                   </div>
@@ -914,11 +914,11 @@ export function FloatingMessagingDock() {
           )}
 
           {/* RIGHT MESSAGING DOCK */}
-          <div className="w-[292px] pointer-events-auto rounded-t-2xl bg-surface-elevated border border-b-0 border-border-subtle shadow-2xl overflow-hidden flex flex-col">
+          <div className="w-[300px] pointer-events-auto rounded-t-[12px] bg-surface-elevated border border-b-0 border-border-subtle overflow-hidden flex flex-col">
             {/* Dock Header Bar */}
             <div
               onClick={() => setIsListOpen((prev) => !prev)}
-              className="h-12 px-3.5 flex items-center justify-between bg-surface-elevated border-b border-border-subtle cursor-pointer select-none hover:bg-surface-subtle/60 transition-colors">
+              className="h-12 px-3.5 flex items-center justify-between bg-surface-elevated border-b border-border-subtle cursor-pointer select-none hover:bg-surface-hover transition-colors duration-150">
               <div className="flex items-center gap-2.5 min-w-0">
                 <DockAvatar
                   name={user?.username || 'You'}
@@ -926,11 +926,11 @@ export function FloatingMessagingDock() {
                   size={28}
                   showOnline={true}
                 />
-                <span className="text-xs font-extrabold text-foreground tracking-tight">
+                <span className="text-sm font-semibold text-foreground">
                   Messaging
                 </span>
                 {totalUnread > 0 && (
-                  <span className="px-1.5 py-0.5 min-w-[18px] text-center rounded-full bg-primary text-white text-[10px] font-black leading-none animate-pulse">
+                  <span className="px-2 py-0.5 min-w-[20px] text-center rounded-full bg-primary text-primary-foreground text-xs font-semibold leading-none">
                     {totalUnread > 99 ? '99+' : totalUnread}
                   </span>
                 )}
@@ -1018,10 +1018,10 @@ export function FloatingMessagingDock() {
                           className="w-full px-3 py-2.5 flex items-center gap-2.5 text-left hover:bg-surface-subtle transition-colors cursor-pointer">
                           <DockAvatar name={u.username} avatar={u.avatar} size={34} />
                           <div className="min-w-0 flex-1">
-                            <div className="text-xs font-bold text-foreground truncate">
+                            <div className="text-[13.5px] font-semibold text-foreground truncate">
                               {u.username}
                             </div>
-                            <div className="text-[11px] text-muted truncate">
+                            <div className="text-xs text-muted truncate">
                               {u.designation || u.email || 'Team member'}
                             </div>
                           </div>
@@ -1031,11 +1031,11 @@ export function FloatingMessagingDock() {
                   ) : filteredConversations.length === 0 ? (
                     <div className="p-8 text-center flex flex-col items-center gap-2">
                       <MessageSquare size={26} className="text-muted/40" />
-                      <p className="text-xs font-semibold text-foreground m-0">No messages yet</p>
+                      <p className="text-[13px] font-medium text-foreground m-0">No messages yet</p>
                       <button
                         type="button"
                         onClick={() => setIsNewChatMode(true)}
-                        className="mt-1 px-3 py-1.5 rounded-xl bg-primary text-white text-xs font-bold hover:bg-primary-hover transition-colors cursor-pointer">
+                        className="mt-1 px-3 py-1.5 rounded-[10px] bg-primary text-primary-foreground text-[13px] font-semibold hover:bg-primary-hover transition-colors duration-150 cursor-pointer">
                         Start a Chat
                       </button>
                     </div>
@@ -1062,22 +1062,22 @@ export function FloatingMessagingDock() {
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center justify-between gap-1">
                               <span
-                                className={`text-xs truncate ${
+                                className={`text-[13.5px] truncate ${
                                   conv.unreadCount > 0
-                                    ? 'font-extrabold text-foreground'
-                                    : 'font-semibold text-foreground'
+                                    ? 'font-semibold text-foreground'
+                                    : 'font-medium text-foreground'
                                 }`}>
                                 {displayName}
                               </span>
-                              <span className="text-[10px] text-muted shrink-0">
+                              <span className="text-xs text-muted shrink-0">
                                 {formatShortTime(conv.lastMessage?.createdAt || conv.updatedAt)}
                               </span>
                             </div>
                             <div className="flex items-center justify-between gap-1.5 mt-0.5">
                               <span
-                                className={`text-[11px] truncate ${
+                                className={`text-xs truncate ${
                                   conv.unreadCount > 0
-                                    ? 'font-semibold text-foreground'
+                                    ? 'font-medium text-foreground'
                                     : 'text-muted'
                                 }`}>
                                 {(conv.lastMessage?.content
@@ -1087,7 +1087,7 @@ export function FloatingMessagingDock() {
                                   'Start a conversation'}
                               </span>
                               {conv.unreadCount > 0 && (
-                                <span className="px-1.5 py-0.5 min-w-[18px] text-center rounded-full bg-primary text-white text-[10px] font-black leading-none shrink-0">
+                                <span className="px-1.5 py-0.5 min-w-[20px] text-center rounded-full bg-primary text-primary-foreground text-xs font-semibold leading-none shrink-0">
                                   {conv.unreadCount}
                                 </span>
                               )}

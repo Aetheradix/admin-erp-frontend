@@ -21,22 +21,21 @@ export function KpiCard({ kpi }: { kpi: DashboardKpiItem }) {
       tabIndex={0}
       onClick={open}
       onKeyDown={handleKeyDown}
-      className="bg-white rounded-[12px] p-3 border border-border-subtle hover:border-border transition-all duration-200 cursor-pointer shadow-2xs hover:shadow-xs flex flex-col justify-between group">
-      <div className="flex items-center justify-between gap-1 mb-1">
-        <span className="text-[9px] font-black uppercase tracking-wider text-muted truncate">
-          {kpi.label}
-        </span>
-        <Icon
-          size={12}
-          className={cn(kpi.iconColor, 'shrink-0 group-hover:scale-110 transition-transform')}
-        />
+      className="erp-card-interactive p-4 flex flex-col justify-between gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[13px] font-medium text-muted truncate">{kpi.label}</span>
+        <Icon size={15} className="text-muted shrink-0" />
       </div>
 
-      <div className="flex items-baseline justify-between gap-1 mt-0.5">
-        <span className="text-sm sm:text-base font-black text-foreground tracking-tight truncate">
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="text-lg sm:text-xl font-semibold text-foreground tracking-tight truncate tabular-nums">
           {kpi.value}
         </span>
-        <span className={cn('text-[8.5px] font-bold px-1.5 rounded shrink-0', kpi.badgeColor)}>
+        <span
+          className={cn(
+            'text-xs font-medium px-2 py-0.5 rounded-[6px] shrink-0',
+            kpi.badgeColor
+          )}>
           {kpi.subtext}
         </span>
       </div>

@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
+import { Tooltip } from 'antd';
 import {
   Bell,
   Calendar,
@@ -96,39 +97,41 @@ export function EventNotificationDropdown() {
 
   return (
     <div className="relative" ref={dropdownRef}>
-      <button
-        type="button"
-        onClick={() => setIsOpen(!isOpen)}
-        aria-label="Notifications"
-        className="relative w-13! h-13! rounded-pill! bg-surface-subtle! border border-border-subtle! hover:bg-surface-elevated! transition-all duration-150 flex items-center justify-center group cursor-pointer">
-        <Bell size={18} className="text-muted group-hover:rotate-12 transition-transform" />
-        {totalUnreadMessages > 0 ? (
-          <span className="absolute -top-1 -right-1 min-w-[20px] h-5 px-1.5 rounded-full bg-primary text-white text-[10px] font-black flex items-center justify-center ring-2 ring-background shadow-md">
-            {totalUnreadMessages > 99 ? '99+' : totalUnreadMessages}
-          </span>
-        ) : (
-          hasAnyNotification && (
-            <span
-              className={`absolute top-2.5 right-2.5 w-2.5 h-2.5 rounded-full ring-2 ring-white animate-pulse ${
-                hasMandatory ? 'bg-amber-500 ring-amber-200' : 'bg-primary ring-white'
-              }`}
-            />
-          )
-        )}
-      </button>
+      <Tooltip title="Notifications" mouseEnterDelay={0.3}>
+        <button
+          type="button"
+          onClick={() => setIsOpen(!isOpen)}
+          aria-label="Notifications"
+          className="erp-icon-btn relative">
+          <Bell size={17} />
+          {totalUnreadMessages > 0 ? (
+            <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-primary text-primary-foreground text-[10px] font-semibold flex items-center justify-center ring-2 ring-background">
+              {totalUnreadMessages > 99 ? '99+' : totalUnreadMessages}
+            </span>
+          ) : (
+            hasAnyNotification && (
+              <span
+                className={`absolute top-2 right-2 w-2 h-2 rounded-full ring-2 ring-background ${
+                  hasMandatory ? 'bg-warning' : 'bg-primary'
+                }`}
+              />
+            )
+          )}
+        </button>
+      </Tooltip>
 
       {isOpen && (
-        <div className="absolute right-0 mt-3 w-80 sm:w-96 bg-white rounded-3xl shadow-2xl border border-border-subtle overflow-hidden z-50 animate-in fade-in zoom-in-95 duration-150">
+        <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-surface-elevated rounded-[12px] border border-border-subtle overflow-hidden z-50">
           {/* Header */}
           <div className="p-4 bg-surface-subtle border-b border-border-subtle">
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2">
-                <Bell size={16} className="text-primary" />
-                <h4 className="text-xs font-black uppercase tracking-wider text-foreground">
+                <Bell size={15} className="text-primary" />
+                <h4 className="text-[13px] font-medium text-foreground m-0">
                   Notifications
                 </h4>
                 {totalUnreadMessages > 0 && (
-                  <span className="px-2 py-0.5 rounded-full bg-primary/15 text-primary text-[10px] font-black">
+                  <span className="px-2 py-0.5 rounded-[8px] bg-primary-soft text-primary text-[11px] font-medium">
                     {totalUnreadMessages} new {totalUnreadMessages === 1 ? 'msg' : 'msgs'}
                   </span>
                 )}
