@@ -29,15 +29,17 @@ export function SectionCard({
           : 'bg-white border-border-subtle shadow-xs'
       }`}>
       {/* Section Header Accordion */}
-      <div className="p-5 flex items-center justify-between gap-4">
-        <div
-          className="flex items-center gap-3 flex-1 cursor-pointer select-none"
-          onClick={handlers.onToggleExpanded}>
+      <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:p-5">
+        <button
+          type="button"
+          aria-expanded={expanded}
+          onClick={handlers.onToggleExpanded}
+          className="flex min-w-0 flex-1 cursor-pointer select-none items-start gap-3 text-left sm:items-center">
           <div className="w-10 h-10 rounded-2xl bg-surface-subtle border border-border-subtle flex items-center justify-center text-primary">
             <Icon size={18} />
           </div>
-          <div>
-            <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
               <h4 className="text-sm font-black text-foreground">{section.title}</h4>
               {section.required && (
                 <span className="text-[10px] font-bold uppercase tracking-wider text-error bg-error/10 px-2 py-0.5 rounded-md">
@@ -50,17 +52,17 @@ export function SectionCard({
                 </span>
               )}
             </div>
-            <p className="text-xs text-muted mt-0.5">{section.description}</p>
+            <p className="mt-0.5 text-xs leading-5 text-muted">{section.description}</p>
           </div>
-        </div>
+        </button>
 
         {/* Section Quick Controls */}
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 sm:justify-end">
           {/* Responsible Team Dropdown */}
           <select
             value={section.assignedToTeam || 'Employee'}
             onChange={(e) => handlers.onChangeTeam(e.target.value)}
-            className="px-2.5 py-1.5 rounded-xl border border-border-subtle bg-surface-subtle text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+            className="min-h-10 min-w-0 flex-1 rounded-xl border border-border-subtle bg-surface-subtle px-2.5 py-1.5 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 sm:flex-initial"
             title="Assigned handling team">
             {TEAM_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
@@ -73,7 +75,7 @@ export function SectionCard({
           <button
             type="button"
             onClick={handlers.onToggleRequired}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+            className={`min-h-10 rounded-xl px-3 py-1.5 text-xs font-bold transition-colors ${
               section.required
                 ? 'bg-error/10 text-error border border-error/20'
                 : 'bg-surface-subtle text-muted hover:text-foreground'
@@ -85,7 +87,8 @@ export function SectionCard({
           <button
             type="button"
             onClick={handlers.onToggleHidden}
-            className={`p-2 rounded-xl transition-all ${
+            aria-label={section.hidden ? 'Show section' : 'Hide section'}
+            className={`min-h-10 min-w-10 rounded-xl p-2 transition-colors ${
               section.hidden
                 ? 'bg-warning/10 text-warning'
                 : 'bg-surface-subtle text-muted hover:text-foreground'
@@ -100,7 +103,8 @@ export function SectionCard({
               type="button"
               disabled={index === 0}
               onClick={() => handlers.onMove('up')}
-              className="p-1.5 rounded-lg text-muted hover:text-foreground hover:bg-surface-subtle disabled:opacity-30"
+              aria-label="Move section up"
+              className="min-h-10 min-w-10 rounded-lg p-1.5 text-muted hover:bg-surface-subtle hover:text-foreground disabled:opacity-30"
               title="Move Up">
               <ArrowUp size={14} />
             </button>
@@ -108,7 +112,8 @@ export function SectionCard({
               type="button"
               disabled={index === totalSections - 1}
               onClick={() => handlers.onMove('down')}
-              className="p-1.5 rounded-lg text-muted hover:text-foreground hover:bg-surface-subtle disabled:opacity-30"
+              aria-label="Move section down"
+              className="min-h-10 min-w-10 rounded-lg p-1.5 text-muted hover:bg-surface-subtle hover:text-foreground disabled:opacity-30"
               title="Move Down">
               <ArrowDown size={14} />
             </button>
@@ -117,7 +122,8 @@ export function SectionCard({
           <button
             type="button"
             onClick={handlers.onToggleExpanded}
-            className="p-2 text-muted hover:text-foreground">
+            aria-label={expanded ? 'Collapse section' : 'Expand section'}
+            className="min-h-10 min-w-10 rounded-lg p-2 text-muted hover:bg-surface-subtle hover:text-foreground">
             {expanded ? <ChevronDown size={18} /> : <ChevronRight size={18} />}
           </button>
         </div>

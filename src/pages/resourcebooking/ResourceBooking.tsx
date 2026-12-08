@@ -53,23 +53,23 @@ const ResourceBooking = () => {
   };
 
   return (
-    <div className="space-y-6 p-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold">Resource Booking</h1>
+    <div className="min-w-0 space-y-5 p-3 sm:space-y-6 sm:p-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <h1 className="text-xl font-semibold text-foreground sm:text-2xl">Resource Booking</h1>
 
           <p className="mt-1 text-sm text-muted-foreground">
             Book conference rooms, equipment, vehicles and other company resources.
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center sm:gap-3">
           {/* ADD RESOURCE */}
 
           <button
             type="button"
             onClick={() => setAddResourceOpen(true)}
-            className="inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium transition-colors hover:bg-muted">
+            className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg border border-border-subtle px-4 py-2 text-sm font-medium transition-colors hover:bg-muted sm:w-auto">
             <Plus className="h-4 w-4" />
             Add Resource
           </button>
@@ -79,7 +79,7 @@ const ResourceBooking = () => {
           <button
             type="button"
             onClick={() => openBooking()}
-            className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90">
+            className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover sm:w-auto">
             <Plus className="h-4 w-4" />
             Book Resource
           </button>
@@ -89,7 +89,7 @@ const ResourceBooking = () => {
       <BookingStats bookings={myBookings} />
 
       <div className="space-y-4">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="text-lg font-semibold">Available Resources</h2>
 
@@ -98,7 +98,7 @@ const ResourceBooking = () => {
 
           {/* SEARCH */}
 
-          <div className="relative w-64">
+          <div className="relative w-full sm:w-64">
             <Search
               className="absolute left-3 top-1/2 h-4 w-4
                          -translate-y-1/2
@@ -160,16 +160,20 @@ const ResourceBooking = () => {
           ) : (
             <div className="divide-y">
               {myBookings.slice(0, 5).map((booking) => (
-                <div key={booking.id} className="flex items-center justify-between p-4">
-                  <div>
-                    <p className="font-medium">{booking.resource_name}</p>
+                <div
+                  key={booking.id}
+                  className="flex flex-col gap-2 p-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0">
+                    <p className="break-words font-medium text-foreground">
+                      {booking.resource_name}
+                    </p>
 
                     <p className="text-sm text-muted-foreground">
                       {booking.purpose || 'Resource booking'}
                     </p>
                   </div>
 
-                  <div className="text-right">
+                  <div className="text-left sm:text-right">
                     <p className="text-sm font-medium">
                       {new Date(booking.start_datetime).toLocaleDateString()}
                     </p>

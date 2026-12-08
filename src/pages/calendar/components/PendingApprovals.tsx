@@ -53,7 +53,7 @@ export function PendingApprovals({
   };
 
   return (
-    <div className="bg-white rounded-[40px] p-8 border border-border-subtle shadow-soft transition-all duration-500 hover:shadow-lg overflow-hidden">
+    <div className="overflow-hidden rounded-3xl border border-border-subtle bg-white p-4 shadow-soft transition-shadow sm:rounded-[40px] sm:p-8 hover:shadow-lg">
       {/* Header with Title and Pending Count Badge */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8 pb-6 border-b border-border-subtle/50">
         <div className="flex items-center gap-3">

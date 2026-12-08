@@ -79,7 +79,7 @@ export function AttendancePlanner({
   const hasAnyActivity = dailyRequests.length > 0 || dailyTotalEvents.length > 0;
 
   return (
-    <div className="flex flex-col gap-6 bg-white p-7 rounded-[40px] border border-border-subtle shadow-soft h-full transition-all duration-500 hover:shadow-lg">
+    <div className="flex h-full flex-col gap-5 rounded-3xl border border-border-subtle bg-white p-4 shadow-soft transition-shadow sm:gap-6 sm:rounded-[40px] sm:p-7 hover:shadow-lg">
       {/* Header */}
       <div className="flex items-center justify-between border-b border-border-subtle/50 pb-5">
         <div className="flex flex-col gap-0.5">

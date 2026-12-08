@@ -196,8 +196,8 @@ export default function ProjectMonitoringDashboard() {
   const isLoading = loadingProjects || loadingMyTasks || loadingScopedTasks;
 
   return (
-    <div style={{ padding: 24, maxWidth: 1200, margin: '0 auto' }}>
-      <div style={{ marginBottom: 24 }}>
+    <div className="mx-auto w-full min-w-0 max-w-[1200px] p-3 sm:p-6">
+      <div className="mb-5 sm:mb-6">
         <Title level={3} style={{ marginBottom: 4 }}>
           <FolderKanban size={22} className="inline text-primary mr-2" />
           Project & Task Monitoring Suite
@@ -211,6 +211,7 @@ export default function ProjectMonitoringDashboard() {
       <Tabs
         activeKey={activeTab}
         onChange={(k) => setActiveTab(k as typeof activeTab)}
+        className="min-w-0"
         items={[
           {
             key: 'my_work',
@@ -316,6 +317,7 @@ export default function ProjectMonitoringDashboard() {
                     rowKey="task_id"
                     pagination={{ pageSize: 8 }}
                     size="small"
+                    scroll={{ x: 820 }}
                   />
                 )}
               </Card>
@@ -325,12 +327,12 @@ export default function ProjectMonitoringDashboard() {
           {/* TAB 2: DEPARTMENT TASKS */}
           {activeTab === 'dept_tasks' && (
             <div className="space-y-6 mt-4">
-              <div className="flex justify-between items-center bg-surface-subtle p-3 rounded-2xl border border-border-subtle">
+              <div className="flex flex-col gap-2 rounded-2xl border border-border-subtle bg-surface-subtle p-3 sm:flex-row sm:items-center sm:justify-between">
                 <span className="text-xs font-semibold text-muted">Filter Department:</span>
                 <Select
                   value={selectedDeptFilter}
                   onChange={setSelectedDeptFilter}
-                  className="w-56"
+                  className="w-full sm:w-56"
                   options={[
                     { value: 'all', label: userDept ? `My Department (${userDept})` : 'All Departments' },
                     ...allDepartments.map((d) => ({
@@ -357,6 +359,7 @@ export default function ProjectMonitoringDashboard() {
                   rowKey="task_id"
                   pagination={{ pageSize: 8 }}
                   size="small"
+                  scroll={{ x: 820 }}
                   locale={{ emptyText: <Empty description="No visible tasks in this department" /> }}
                 />
               </Card>
@@ -501,6 +504,7 @@ export default function ProjectMonitoringDashboard() {
                   rowKey="project_id"
                   pagination={{ pageSize: 8 }}
                   size="small"
+                  scroll={{ x: 900 }}
                   onRow={(record) => ({
                     onClick: () => navigate(`/projects/${record.project_id}`),
                     className: 'cursor-pointer hover:bg-muted/30',

@@ -20,11 +20,11 @@ export function FormBuilderHeader({
       subtitle="Customize sections, fields, validations, and role assignments for employee onboarding."
       back
       actions={
-        <div className="flex items-center gap-3">
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:justify-end sm:gap-2">
           <button
             type="button"
             onClick={onReset}
-            className="px-4 py-2 rounded-xl border border-border-subtle bg-white hover:bg-surface-subtle text-xs font-bold text-muted hover:text-foreground transition-all flex items-center gap-1.5">
+            className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-border-subtle bg-white px-4 py-2 text-xs font-bold text-muted transition-colors hover:bg-surface-subtle hover:text-foreground sm:w-auto">
             <RotateCcw size={13} />
             Reset Defaults
           </button>
@@ -32,7 +32,7 @@ export function FormBuilderHeader({
           <button
             type="button"
             onClick={onPreview}
-            className="px-4 py-2 rounded-xl border border-border-subtle bg-white hover:bg-surface-subtle text-xs font-bold text-foreground transition-all flex items-center gap-1.5">
+            className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-border-subtle bg-white px-4 py-2 text-xs font-bold text-foreground transition-colors hover:bg-surface-subtle sm:w-auto">
             <Eye size={14} className="text-primary" />
             Preview Form
           </button>
@@ -41,7 +41,7 @@ export function FormBuilderHeader({
             type="button"
             onClick={onSave}
             disabled={isSaving}
-            className="px-5 py-2 rounded-xl bg-primary text-white hover:bg-primary/90 text-xs font-bold shadow-xs transition-all flex items-center gap-1.5 disabled:opacity-50">
+            className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-primary px-5 py-2 text-xs font-bold text-primary-foreground shadow-xs transition-colors hover:bg-primary-hover disabled:opacity-50 sm:w-auto">
             <Save size={14} />
             Publish Configuration
           </button>

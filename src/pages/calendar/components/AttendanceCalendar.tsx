@@ -124,18 +124,18 @@ export function AttendanceCalendar({
   };
 
   return (
-    <div className="bg-white rounded-[40px] border border-border-subtle shadow-soft overflow-hidden animate-in fade-in duration-700 relative">
+    <div className="relative overflow-hidden rounded-3xl border border-border-subtle bg-white shadow-soft animate-in fade-in duration-700 sm:rounded-[40px]">
       {/* Calendar Header */}
-      <div className="p-8 flex items-center justify-between border-b border-border-subtle/50">
-        <div className="flex flex-col">
-          <h2 className="text-2xl font-black text-foreground">
+      <div className="flex flex-col gap-3 border-b border-border-subtle/50 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-8">
+        <div className="flex min-w-0 flex-col">
+          <h2 className="text-xl font-black text-foreground sm:text-2xl">
             {monthNames[currentMonth.getMonth()]} {currentMonth.getFullYear()}
           </h2>
-          <div className="flex items-center gap-3 mt-1">
-            <span className="text-xs font-bold text-muted uppercase tracking-widest italic">
+          <div className="mt-1 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+            <span className="text-[10px] font-bold uppercase italic tracking-widest text-muted sm:text-xs">
               Attendance & Approval Journey
             </span>
-            <div className="flex items-center gap-2 text-[10px] font-black pl-3 border-l border-border-subtle">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] font-black sm:border-l sm:border-border-subtle sm:pl-3">
               <span className="flex items-center gap-1 text-amber-600">
                 <span className="w-2 h-2 rounded-full bg-amber-500" /> Pending
               </span>
@@ -149,17 +149,19 @@ export function AttendanceCalendar({
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 self-end sm:self-auto">
           <button
             type="button"
             onClick={handlePrevMonth}
-            className="w-12 h-12 rounded-2xl bg-surface-subtle hover:bg-surface-elevated flex items-center justify-center transition-all cursor-pointer">
+            aria-label="Previous month"
+            className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl bg-surface-subtle transition-colors hover:bg-surface-elevated sm:h-12 sm:w-12 sm:rounded-2xl">
             <ChevronLeft size={20} />
           </button>
           <button
             type="button"
             onClick={handleNextMonth}
-            className="w-12 h-12 rounded-2xl bg-surface-subtle hover:bg-surface-elevated flex items-center justify-center transition-all cursor-pointer">
+            aria-label="Next month"
+            className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl bg-surface-subtle transition-colors hover:bg-surface-elevated sm:h-12 sm:w-12 sm:rounded-2xl">
             <ChevronRight size={20} />
           </button>
         </div>
@@ -170,7 +172,7 @@ export function AttendanceCalendar({
         {weekDays.map((day) => (
           <div
             key={day}
-            className="py-4 text-center text-[10px] font-black text-muted uppercase tracking-widest bg-surface-subtle/30">
+            className="bg-surface-subtle/30 py-3 text-center text-[9px] font-black uppercase tracking-normal text-muted sm:py-4 sm:text-[10px] sm:tracking-widest">
             {day}
           </div>
         ))}
@@ -181,7 +183,7 @@ export function AttendanceCalendar({
         {Array.from({ length: offset }).map((_, i) => (
           <div
             key={`empty-${i}`}
-            className="h-32 border-r border-b border-border-subtle/10 bg-surface-subtle/10"
+            className="h-[72px] border-r border-b border-border-subtle/10 bg-surface-subtle/10 sm:h-32"
           />
         ))}
 
@@ -200,16 +202,26 @@ export function AttendanceCalendar({
 
           return (
             <div
+              role="button"
+              tabIndex={0}
               key={day}
               onClick={() => onDateSelect(cellDate)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  onDateSelect(cellDate);
+                }
+              }}
+              aria-label={`${formatDate(cellDateStr)}${dayRequests.length ? `, ${dayRequests.length} request${dayRequests.length === 1 ? '' : 's'}` : ''}`}
+              aria-pressed={Boolean(isSelected)}
               className={cn(
-                'min-h-[136px] border-r border-b border-border-subtle/20 p-2.5 transition-all duration-300 hover:bg-primary/5 cursor-pointer relative group flex flex-col justify-between',
+                'group relative flex min-h-[72px] w-full cursor-pointer flex-col justify-between border-r border-b border-border-subtle/20 p-1.5 text-left transition-colors hover:bg-primary/5 sm:min-h-[136px] sm:p-2.5',
                 isSelected && 'bg-primary/5 ring-2 ring-primary/40 ring-inset'
               )}>
               <div className="flex items-center justify-between">
                 <span
                   className={cn(
-                    'w-6 h-6 rounded-full flex items-center justify-center text-xs font-black transition-colors',
+                    'flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-black transition-colors sm:text-xs',
                     isSelected
                       ? 'bg-primary text-white shadow-xs'
                       : 'text-foreground group-hover:text-primary'
@@ -218,14 +230,42 @@ export function AttendanceCalendar({
                 </span>
 
                 {dayRequests.length > 0 && (
-                  <span className="text-[9px] font-black px-1.5 py-0.5 rounded-md bg-surface-subtle text-muted">
-                    {dayRequests.length} {dayRequests.length === 1 ? 'req' : 'reqs'}
+                  <span
+                    className="rounded-md bg-surface-subtle px-1 py-0.5 text-[8px] font-black text-muted sm:px-1.5 sm:text-[9px]"
+                    aria-hidden="true">
+                    <span className="sm:hidden">{dayRequests.length}</span>
+                    <span className="hidden sm:inline">
+                      {dayRequests.length} {dayRequests.length === 1 ? 'req' : 'reqs'}
+                    </span>
                   </span>
                 )}
               </div>
 
               {/* Items in Cell */}
-              <div className="flex flex-col gap-1.5 my-1">
+              <div className="my-1 flex flex-col gap-1.5">
+                {dayRequests.length > 0 && (
+                  <div className="flex items-center gap-1 sm:hidden" aria-hidden="true">
+                    {dayRequests.slice(0, 3).map((req) => {
+                      const dayStatus =
+                        req.day_approvals?.find((entry) => entry.date === cellDateStr)?.status ||
+                        req.status;
+                      return (
+                        <span
+                          key={`${req.id}-${day}`}
+                          className={cn(
+                            'h-1.5 w-1.5 rounded-full',
+                            getStatusStyles(dayStatus).dot.replace(' animate-pulse', '')
+                          )}
+                        />
+                      );
+                    })}
+                    {dayRequests.length > 3 && (
+                      <span className="text-[8px] font-bold text-muted">
+                        +{dayRequests.length - 3}
+                      </span>
+                    )}
+                  </div>
+                )}
                 {dayRequests.slice(0, 2).map((req) => {
                   // Resolve day-specific status for this specific calendar date
                   const dayRecordSpecific = req.day_approvals?.find((d) => d.date === cellDateStr);
@@ -255,7 +295,7 @@ export function AttendanceCalendar({
                       }}
                       onMouseLeave={() => setHoveredTooltip(null)}
                       className={cn(
-                        'flex flex-col gap-0.5 px-2 py-1 rounded-xl border text-[9px] font-black transition-all shadow-2xs',
+                        'hidden flex-col gap-0.5 rounded-xl border px-2 py-1 text-[9px] font-black shadow-2xs transition-all sm:flex',
                         statusInfo.card
                       )}>
                       <div className="flex items-center justify-between gap-1">
@@ -276,16 +316,22 @@ export function AttendanceCalendar({
                 })}
 
                 {dayRequests.length > 2 && (
-                  <span className="text-[9px] font-black text-primary text-center">
+                  <span className="hidden text-center text-[9px] font-black text-primary sm:block">
                     +{dayRequests.length - 2} more
                   </span>
                 )}
 
                 {dayRequests.length === 0 && dayRecord && (
-                  <div className="flex items-center gap-1 p-1.5 rounded-xl bg-surface-subtle text-[9px] font-bold text-muted border border-border-subtle/40">
+                  <div className="hidden items-center gap-1 rounded-xl border border-border-subtle/40 bg-surface-subtle p-1.5 text-[9px] font-bold text-muted sm:flex">
                     <Building2 size={10} className="text-primary shrink-0" />
                     <span className="truncate">{dayRecord.type}</span>
                   </div>
+                )}
+                {dayRequests.length === 0 && dayRecord && (
+                  <span
+                    className="mx-auto h-1.5 w-1.5 rounded-full bg-primary sm:hidden"
+                    aria-hidden="true"
+                  />
                 )}
               </div>
 

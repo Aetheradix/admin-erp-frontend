@@ -545,6 +545,7 @@ export function ListTab({
             dataSource={hierarchyTree}
             columns={tableColumns}
             rowKey="id"
+            scroll={{ x: 900 }}
             pagination={false}
             size="middle"
             expandable={{ defaultExpandAllRows: true }}
@@ -603,6 +604,7 @@ export function ListTab({
                 dataSource={group.tasks}
                 columns={tableColumns}
                 rowKey="id"
+                scroll={{ x: 900 }}
                 pagination={false}
                 size="middle"
                 onRow={(record) => ({

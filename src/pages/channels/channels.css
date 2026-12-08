@@ -1,0 +1,210 @@
+.channels-layout {
+  width: 100%;
+  height: calc(100dvh - 112px);
+  min-height: 320px;
+  min-width: 0;
+}
+
+.channels-conversations {
+  width: 300px;
+}
+
+.channels-chat-pane {
+  min-width: 0;
+  min-height: 0;
+}
+
+.channels-back-button {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  color: var(--foreground);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.channels-new-dm-modal {
+  max-height: min(70vh, 640px) !important;
+}
+
+.channels-message-content {
+  overflow-wrap: anywhere;
+}
+
+.channels-edit-message {
+  max-width: 65%;
+}
+
+.channels-message-content img {
+  max-width: min(260px, 70vw) !important;
+  height: auto;
+}
+
+@media (max-width: 1023px) {
+  .channels-layout {
+    height: calc(100dvh - 104px);
+  }
+
+  .channels-conversations {
+    width: 280px !important;
+  }
+}
+
+@media (max-width: 767px) {
+  .channels-layout {
+    height: calc(100dvh - 88px);
+    min-height: 0;
+  }
+
+  .channels-conversations {
+    width: 100% !important;
+    max-width: none;
+    border-right: 0 !important;
+  }
+
+  .channels-conversations input {
+    min-height: 42px;
+    font-size: 16px !important;
+  }
+
+  .channels-layout.has-conversation .channels-conversations {
+    display: none !important;
+  }
+
+  .channels-layout:not(.has-conversation) .channels-chat-pane {
+    display: none !important;
+  }
+
+  .channels-chat-header {
+    min-height: 56px;
+    height: auto !important;
+    gap: 8px;
+    padding: 6px 10px !important;
+  }
+
+  .channels-chat-recipient {
+    gap: 8px !important;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .channels-chat-recipient > div:last-child {
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .channels-chat-recipient > div:last-child > div {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .channels-back-button {
+    display: inline-flex;
+  }
+
+  .channels-chat-tools {
+    gap: 4px !important;
+    flex: 0 1 auto;
+  }
+
+  .channels-chat-tools > button:first-child {
+    max-width: min(42vw, 170px);
+    min-height: 40px;
+    overflow: hidden;
+  }
+
+  .channels-chat-tools > button:last-child {
+    min-width: 40px;
+    min-height: 40px;
+    justify-content: center;
+  }
+
+  .channels-chat-tools > button:first-child span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .channels-encryption-panel {
+    position: fixed !important;
+    top: auto !important;
+    right: 12px !important;
+    bottom: 76px !important;
+    width: min(310px, calc(100vw - 24px)) !important;
+    max-height: calc(100dvh - 112px);
+    overflow-y: auto;
+  }
+
+  .channels-message-row {
+    padding-right: 8px !important;
+    padding-left: 8px !important;
+    gap: 4px !important;
+  }
+
+  .channels-message-content {
+    max-width: 88% !important;
+  }
+
+  .channels-edit-message {
+    max-width: 88% !important;
+    margin-left: 0 !important;
+  }
+
+  .channels-date-divider {
+    gap: 8px !important;
+    padding-inline: 8px !important;
+  }
+
+  .channels-composer {
+    padding: 8px 10px max(8px, env(safe-area-inset-bottom)) !important;
+  }
+
+  .channels-composer-controls {
+    gap: 4px !important;
+    padding-left: 8px !important;
+    border-radius: 12px !important;
+  }
+
+  .channels-composer-controls input {
+    min-width: 0;
+    font-size: 16px !important;
+  }
+
+  .channels-composer-controls > button {
+    min-width: 38px;
+    min-height: 40px;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .channels-new-dm-backdrop {
+    align-items: flex-end !important;
+    padding: 8px !important;
+  }
+
+  .channels-new-dm-modal {
+    width: 100% !important;
+    max-width: none !important;
+    max-height: calc(88dvh - env(safe-area-inset-bottom)) !important;
+    padding: 18px !important;
+    border-radius: 18px !important;
+  }
+}
+
+@media (max-width: 380px) {
+  .channels-layout {
+    height: calc(100dvh - 80px);
+  }
+
+  .channels-chat-tools > button:first-child {
+    max-width: 38vw;
+    padding-inline: 7px !important;
+  }
+}

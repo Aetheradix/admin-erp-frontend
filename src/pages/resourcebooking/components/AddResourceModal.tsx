@@ -62,18 +62,18 @@ const AddResourceModal = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-4"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) {
           handleClose();
         }
       }}>
       <div
-        className="w-full max-w-lg rounded-xl border bg-background shadow-xl"
+        className="flex max-h-[calc(100dvh-1.5rem)] w-full max-w-lg flex-col overflow-hidden rounded-xl border border-border-subtle bg-background shadow-xl sm:max-h-[calc(100dvh-2rem)]"
         onMouseDown={(e) => e.stopPropagation()}>
         {/* HEADER */}
 
-        <div className="flex items-center justify-between border-b px-6 py-4">
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-border-subtle px-4 py-4 sm:items-center sm:px-6">
           <div>
             <h2 className="text-lg font-semibold">Add Resource</h2>
 
@@ -93,7 +93,7 @@ const AddResourceModal = ({
 
         {/* FORM */}
 
-        <form onSubmit={handleSubmit} className="space-y-5 p-6">
+        <form onSubmit={handleSubmit} className="min-h-0 space-y-5 overflow-y-auto p-4 sm:p-6">
           {/* NAME */}
 
           <div className="space-y-2">
@@ -173,19 +173,19 @@ const AddResourceModal = ({
 
           {/* FOOTER */}
 
-          <div className="flex justify-end gap-3 border-t pt-5">
+          <div className="flex flex-col-reverse gap-2 border-t border-border-subtle pt-4 sm:flex-row sm:justify-end sm:gap-3 sm:pt-5">
             <button
               type="button"
               onClick={handleClose}
               disabled={isSubmitting}
-              className="rounded-lg border px-4 py-2 text-sm font-medium hover:bg-muted disabled:opacity-50">
+              className="min-h-10 w-full rounded-lg border border-border-subtle px-4 py-2 text-sm font-medium hover:bg-muted disabled:opacity-50 sm:w-auto">
               Cancel
             </button>
 
             <button
               type="submit"
               disabled={isSubmitting || !name.trim()}
-              className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50">
+              className="min-h-10 w-full rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">
               {isSubmitting ? 'Adding...' : 'Add Resource'}
             </button>
           </div>

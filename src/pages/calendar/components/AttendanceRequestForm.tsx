@@ -80,9 +80,9 @@ export const AttendanceRequestForm = ({
   const displayedError = errorMsg || submissionError;
 
   return (
-    <div className="flex flex-col gap-8">
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-        <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-5 sm:gap-8">
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-2 sm:gap-8">
+        <div className="flex flex-col gap-5 sm:gap-6">
           <FormField label="Request Type" required>
             <Select
               options={REQUEST_TYPES}
@@ -101,7 +101,7 @@ export const AttendanceRequestForm = ({
           </FormField>
         </div>
 
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-5 sm:gap-6">
           <FormField label="Start Date" required>
             <Calendar
               value={formData.startDate}
@@ -143,19 +143,19 @@ export const AttendanceRequestForm = ({
         </div>
       )}
 
-      <div className="flex items-center justify-end gap-3 pt-6 border-t border-border-subtle">
+      <div className="flex flex-col-reverse items-stretch justify-end gap-2 border-t border-border-subtle pt-4 sm:flex-row sm:items-center sm:gap-3 sm:pt-6">
         <Button
           variant="ghost"
           onClick={onCancel}
           disabled={isSubmitting}
-          className="px-8! rounded-2xl! font-bold text-muted!">
+          className="min-h-10 w-full rounded-2xl! px-8! font-bold text-muted! sm:w-auto">
           Discard
         </Button>
         <Button
           variant="primary"
           onClick={handleApply}
           disabled={isSubmitting}
-          className="px-10! h-12 rounded-2xl! font-black tracking-wide shadow-lg shadow-primary/20 flex items-center gap-2">
+          className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl! px-10! font-black tracking-wide shadow-lg shadow-primary/20 sm:w-auto">
           {isSubmitting && <i className="pi pi-spin pi-spinner text-sm" />}
           <span>{isSubmitting ? 'Submitting...' : 'Submit Request'}</span>
         </Button>

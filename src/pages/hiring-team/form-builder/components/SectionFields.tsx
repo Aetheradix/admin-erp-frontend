@@ -18,15 +18,15 @@ export function SectionFields({
   onRemoveField,
 }: SectionFieldsProps) {
   return (
-    <div className="border-t border-border-subtle p-5 bg-surface-subtle/30 space-y-4">
-      <div className="flex items-center justify-between">
+    <div className="space-y-4 border-t border-border-subtle bg-surface-subtle/30 p-4 sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <span className="text-xs font-bold text-foreground uppercase tracking-wider">
           Fields in this section ({section.fields.length})
         </span>
         <button
           type="button"
           onClick={onOpenAddField}
-          className="px-3 py-1.5 rounded-xl bg-primary/10 text-primary hover:bg-primary/20 text-xs font-bold transition-all flex items-center gap-1 border border-primary/20">
+          className="inline-flex min-h-10 items-center justify-center gap-1 rounded-xl border border-primary/20 bg-primary/10 px-3 py-1.5 text-xs font-bold text-primary transition-colors hover:bg-primary/20">
           <Plus size={13} />
           Add Field
         </button>

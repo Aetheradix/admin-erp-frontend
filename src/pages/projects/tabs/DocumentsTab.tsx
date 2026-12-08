@@ -89,7 +89,7 @@ export function DocumentsTab({ project }: Props) {
   if (isError) return <Card><div className="text-center py-8"><p>Could not load project documents.</p><Button onClick={() => refetch()}>Try again</Button></div></Card>;
 
   return <div className="space-y-5">
-    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+    <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 lg:grid-cols-4">
       {[['Done', done], ['Overdue', overdue.length], ['Unassigned', openDocs.filter((d) => !d.assigned_user_id).length], ['Waiting on Me', openDocs.filter((d) => Number(d.assigned_user_id) === Number(user?.id)).length]].map(([label, count]) => <Card key={label} size="small" className="rounded-xl"><div className="text-xs text-muted">{label}</div><div className={`text-2xl font-bold ${label === 'Overdue' && count ? 'text-rose-600' : ''}`}>{count}</div></Card>)}
     </div>
     {documents.some((doc) => doc.latest_source_type === 'file' && doc.latest_scan_status === 'not_configured') && <Alert type="warning" showIcon message="Antivirus scanning is not configured" description="Uploaded files are stored privately and validated for type and signature, but have not been antivirus-scanned." />}

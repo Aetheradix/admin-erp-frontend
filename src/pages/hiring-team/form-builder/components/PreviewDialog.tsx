@@ -21,7 +21,7 @@ export function PreviewDialog({ visible, sections, onClose }: PreviewDialogProps
           <h3 className="text-base font-black text-foreground">Employee Form Preview</h3>
         </div>
       }>
-      <div className="space-y-6 pt-2 max-h-[70vh] overflow-y-auto pr-2">
+      <div className="max-h-[70vh] space-y-4 overflow-y-auto pt-2 pr-1 sm:space-y-6 sm:pr-2">
         <p className="text-xs text-muted">
           This is how the onboarding form will look to employees during profile completion based on
           your current configuration:
@@ -34,12 +34,12 @@ export function PreviewDialog({ visible, sections, onClose }: PreviewDialogProps
             return (
               <div
                 key={sec.id}
-                className="p-5 rounded-2xl bg-surface-subtle border border-border-subtle space-y-4">
+                className="space-y-4 rounded-2xl border border-border-subtle bg-surface-subtle p-4 sm:p-5">
                 <div className="flex items-center gap-3">
                   <div className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center text-primary">
                     <Icon size={16} />
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <h4 className="text-sm font-bold text-foreground">
                       {sec.title} {sec.required && <span className="text-error">*</span>}
                     </h4>
@@ -53,7 +53,7 @@ export function PreviewDialog({ visible, sections, onClose }: PreviewDialogProps
                     .map((field) => (
                       <div
                         key={field.key}
-                        className={field.type === 'textarea' ? 'col-span-2' : ''}>
+                        className={field.type === 'textarea' ? 'col-span-1 md:col-span-2' : ''}>
                         <label className="block text-[11px] font-bold text-foreground mb-1 uppercase tracking-wider">
                           {field.label} {field.required && <span className="text-error">*</span>}
                         </label>

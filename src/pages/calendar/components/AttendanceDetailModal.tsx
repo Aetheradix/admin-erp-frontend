@@ -127,8 +127,8 @@ export function AttendanceDetailModal({
         onHide();
       }}
       header={
-        <div className="flex items-center justify-between w-full pr-6">
-          <div className="flex items-center gap-3">
+        <div className="flex w-full flex-col items-start justify-between gap-3 pr-2 sm:flex-row sm:items-center sm:pr-6">
+          <div className="flex min-w-0 items-center gap-3">
             <div className="w-10 h-10 rounded-2xl bg-primary/10 text-primary flex items-center justify-center">
               {request.type.toLowerCase().includes('home') ? (
                 <Home size={20} />
@@ -136,8 +136,10 @@ export function AttendanceDetailModal({
                 <Calendar size={20} />
               )}
             </div>
-            <div>
-              <h3 className="text-lg font-black text-foreground">Attendance Request Details</h3>
+            <div className="min-w-0">
+              <h3 className="text-sm font-black text-foreground sm:text-lg">
+                Attendance Request Details
+              </h3>
               <p className="text-xs text-muted font-medium">Reference #{request.id}</p>
             </div>
           </div>
@@ -148,8 +150,8 @@ export function AttendanceDetailModal({
       width="min(1100px, 94vw)"
       style={{ maxWidth: '94vw' }}
       className="w-full max-w-5xl mx-4"
-      contentClassName="p-8"
-      headerClassName="px-8 pt-8 pb-4 border-b border-border-subtle/40"
+      contentClassName="p-4 sm:p-8"
+      headerClassName="border-b border-border-subtle/40 px-4 pt-4 pb-3 sm:px-8 sm:pt-8 sm:pb-4"
       pt={{
         root: {
           className:
@@ -159,17 +161,17 @@ export function AttendanceDetailModal({
       }}>
       <div className="flex flex-col gap-6">
         {/* Employee Info Card */}
-        <div className="flex items-center justify-between p-4 rounded-2xl bg-surface-subtle border border-border-subtle">
+        <div className="flex flex-col gap-3 rounded-2xl border border-border-subtle bg-surface-subtle p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
             <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-primary to-primary-light text-white font-black text-lg flex items-center justify-center shadow-xs">
               {(request.username || 'E').charAt(0).toUpperCase()}
             </div>
-            <div>
+            <div className="min-w-0">
               <h4 className="text-sm font-black text-foreground">
                 {request.username || 'Employee'}
               </h4>
               <p className="text-xs text-muted font-medium">
-                {request.email || 'Internal Team Member'}
+                <span className="break-all">{request.email || 'Internal Team Member'}</span>
               </p>
             </div>
           </div>
@@ -182,7 +184,7 @@ export function AttendanceDetailModal({
         </div>
 
         {/* Request Metadata Grid */}
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
           <div className="p-4 rounded-2xl bg-surface-subtle/50 border border-border-subtle flex flex-col gap-1">
             <span className="text-[10px] font-black text-muted uppercase tracking-wider">
               Request Type
@@ -281,7 +283,7 @@ export function AttendanceDetailModal({
 
         {/* Admin Quick Action Footer — only for single-day requests (multi-day uses DayWiseApprovalTable) */}
         {isAdmin && isPending && !isMultiDay && !showRejectInput && (
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-border-subtle">
+          <div className="flex flex-col-reverse items-stretch justify-end gap-2 border-t border-border-subtle pt-4 sm:flex-row sm:items-center sm:gap-3">
             <button
               type="button"
               disabled={actionLoading}

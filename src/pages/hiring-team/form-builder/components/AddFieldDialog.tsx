@@ -38,7 +38,7 @@ export function AddFieldDialog({
           />
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <label className="block text-xs font-bold text-foreground mb-1 uppercase tracking-wider">
               Field Key (Variable Name)
@@ -88,7 +88,7 @@ export function AddFieldDialog({
             id="fieldRequired"
             checked={draft.required}
             onChange={(e) => onChange({ required: e.target.checked })}
-            className="rounded text-primary focus:ring-primary"
+            className="h-4 w-4 rounded text-primary focus:ring-primary"
           />
           <label
             htmlFor="fieldRequired"
@@ -97,17 +97,17 @@ export function AddFieldDialog({
           </label>
         </div>
 
-        <div className="flex justify-end gap-2 pt-3">
+        <div className="flex flex-col-reverse gap-2 pt-3 sm:flex-row sm:justify-end">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-xl border border-border-subtle bg-white text-foreground text-xs font-bold">
+            className="min-h-10 w-full rounded-xl border border-border-subtle bg-white px-4 py-2 text-xs font-bold text-foreground sm:w-auto">
             Cancel
           </button>
           <button
             type="button"
             onClick={onCreate}
-            className="px-5 py-2 rounded-xl bg-primary text-white hover:bg-primary/90 text-xs font-bold shadow-xs flex items-center gap-1.5">
+            className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-primary px-5 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:bg-primary-hover sm:w-auto">
             <Plus size={14} />
             Add Field
           </button>

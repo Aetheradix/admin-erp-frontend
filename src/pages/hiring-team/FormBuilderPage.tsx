@@ -11,7 +11,7 @@ export default function FormBuilderPage() {
   const ui = useFormBuilderUi({ addField: builder.addField });
 
   return (
-    <div className="space-y-6 max-w-5xl">
+    <div className="w-full min-w-0 max-w-5xl space-y-4 sm:space-y-6">
       <FormBuilderHeader
         isSaving={builder.isSavingApi}
         onReset={builder.resetDefaults}

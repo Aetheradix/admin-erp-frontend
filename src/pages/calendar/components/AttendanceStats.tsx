@@ -37,11 +37,11 @@ export function AttendanceStats() {
 
   if (isLoading) {
     return (
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 animate-pulse">
+      <div className="grid grid-cols-2 gap-3 animate-pulse sm:gap-4 lg:grid-cols-4 lg:gap-6">
         {[1, 2, 3, 4].map((i) => (
           <div
             key={i}
-            className="bg-white h-32 rounded-4xl border border-border-subtle shadow-soft"
+            className="h-24 rounded-3xl border border-border-subtle bg-white shadow-soft sm:h-32 sm:rounded-[2rem]"
           />
         ))}
       </div>
@@ -49,18 +49,18 @@ export function AttendanceStats() {
   }
 
   return (
-    <div className="grid grid-cols-2 lg:grid-cols-4 gap-6">
+    <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 lg:gap-6">
       {stats.map((stat) => (
         <div
           key={stat.label}
-          className="bg-white p-6 rounded-4xl border border-border-subtle shadow-soft flex flex-col gap-4">
+          className="flex flex-col gap-3 rounded-3xl border border-border-subtle bg-white p-4 shadow-soft sm:gap-4 sm:rounded-[2rem] sm:p-6">
           <div
-            className={`w-12 h-12 rounded-3xl ${stat.bg} ${stat.color} flex items-center justify-center`}>
-            <stat.icon size={24} />
+            className={`flex h-9 w-9 items-center justify-center rounded-2xl sm:h-12 sm:w-12 sm:rounded-3xl ${stat.bg} ${stat.color}`}>
+            <stat.icon size={20} className="sm:h-6 sm:w-6" />
           </div>
           <div className="flex flex-col">
-            <span className="text-2xl font-black text-foreground">{stat.value}</span>
-            <span className="text-xs font-bold text-muted uppercase tracking-wider">
+            <span className="text-xl font-black text-foreground sm:text-2xl">{stat.value}</span>
+            <span className="text-[10px] font-bold uppercase tracking-wide text-muted sm:text-xs sm:tracking-wider">
               {stat.label}
             </span>
           </div>

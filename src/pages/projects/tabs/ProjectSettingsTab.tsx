@@ -342,6 +342,7 @@ export const ProjectSettingsTab: React.FC<ProjectSettingsTabProps> = ({
         }
         className="rounded-2xl border-border-subtle bg-card shadow-xs">
         <Table
+          scroll={{ x: 760 }}
           columns={memberColumns}
           dataSource={members}
           rowKey="id"

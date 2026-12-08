@@ -186,7 +186,7 @@ export function BoardTab({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="min-w-0 space-y-4">
       {/* Top Filter and Configuration Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <Space wrap size="middle">
@@ -248,7 +248,7 @@ export function BoardTab({
       ) : null}
 
       {/* Dynamic Kanban Board Columns */}
-      <div className="flex gap-4 overflow-x-auto pb-4 custom-scrollbar">
+      <div className="flex max-w-full touch-pan-x gap-4 overflow-x-auto pb-4 custom-scrollbar">
         {statuses.map((statusObj) => {
           const colTasks = filteredTasks.filter((t) => t.status === statusObj.name);
 

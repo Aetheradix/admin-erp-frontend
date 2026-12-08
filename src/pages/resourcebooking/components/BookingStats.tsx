@@ -49,12 +49,14 @@ const BookingStats = ({ bookings }: BookingStatsProps) => {
   ];
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
       {stats.map((stat) => {
         const Icon = stat.icon;
 
         return (
-          <div key={stat.label} className="rounded-xl border bg-card p-5">
+          <div
+            key={stat.label}
+            className="rounded-xl border border-border-subtle bg-card p-3 sm:p-5">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm text-muted-foreground">{stat.label}</p>

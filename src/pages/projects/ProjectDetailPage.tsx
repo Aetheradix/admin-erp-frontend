@@ -704,7 +704,7 @@ export function ProjectDetailPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-5 sm:space-y-6">
       {/* Top Breadcrumb & Action Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-border-subtle">
         <div className="flex items-start gap-3">
@@ -712,7 +712,7 @@ export function ProjectDetailPage() {
             type="text"
             icon={<ArrowLeft size={16} />}
             onClick={() => navigate('/projects')}
-            className="rounded-xl mt-0.5"
+            className="mt-0.5 min-h-10 min-w-10 shrink-0 rounded-xl"
             title="Back to Projects"
           />
           <div>
@@ -797,7 +797,7 @@ export function ProjectDetailPage() {
         </div>
 
         {/* Header Action Buttons */}
-        <Space wrap>
+        <Space wrap className="w-full sm:w-auto">
           <Button
             onClick={() => setActiveTab('documents')}
             className={`rounded-xl font-semibold text-xs shadow-xs ${overdueDocsCount ? 'border-rose-300 text-rose-600' : ''}`}>
@@ -848,7 +848,7 @@ export function ProjectDetailPage() {
         onChange={setActiveTab}
         items={tabItems}
         size="large"
-        className="projects-detail-tabs"
+        className="projects-detail-tabs min-w-0"
       />
 
       {/* Smart Task Assignment Wizard */}

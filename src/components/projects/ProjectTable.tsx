@@ -250,6 +250,7 @@ export const ProjectTable: React.FC<ProjectTableProps> = ({
         columns={columns}
         dataSource={projects}
         rowKey="project_id"
+        scroll={{ x: 1100 }}
         loading={loading}
         className={`rounded-2xl border border-border-subtle overflow-hidden bg-card ${className}`}
         rowClassName="hover:bg-muted/30 transition-colors"

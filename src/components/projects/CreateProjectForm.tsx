@@ -112,7 +112,7 @@ function TeamSelectorRow({ team, onRemove, assignment, onMemberToggle, onSelectA
               <span className="text-[11px] font-semibold">Select All ({members.length})</span>
             </Checkbox>
           </div>
-          <div className="grid grid-cols-2 gap-1">
+          <div className="grid grid-cols-1 gap-1 min-[420px]:grid-cols-2">
             {members.map((member) => (
               <Checkbox
                 key={member.id}

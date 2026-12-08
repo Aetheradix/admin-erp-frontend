@@ -165,16 +165,16 @@ const AllBookingsPage = () => {
   ];
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="min-w-0 space-y-5 p-3 sm:space-y-6 sm:p-6">
       <div>
-        <h1 className="text-2xl font-semibold">All Resource Bookings</h1>
+        <h1 className="text-xl font-semibold text-foreground sm:text-2xl">All Resource Bookings</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Manage and monitor company-wide resource reservations.
         </p>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="relative w-72">
+        <div className="relative w-full sm:w-72">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <input
             value={search}
@@ -184,7 +184,7 @@ const AllBookingsPage = () => {
           />
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex max-w-full items-center gap-2 overflow-x-auto pb-1">
           {['All', 'Confirmed', 'Pending', 'Cancelled', 'Completed'].map((st) => (
             <button
               key={st}

@@ -110,11 +110,11 @@ export const navItems: NavItem[] = [
         path: '/staff',
         roles: ['SuperAdmin', 'Admin', 'HrAdmin', 'FinanceAdmin', 'Employee'],
       },
-      {
-        label: 'Dept. Dashboards',
-        path: '/departments',
-        roles: ['SuperAdmin', 'Admin', 'HrAdmin', 'FinanceAdmin', 'Employee'],
-      },
+      // {
+      //   label: 'Dept. Dashboards',
+      //   path: '/departments',
+      //   roles: ['SuperAdmin', 'Admin', 'HrAdmin', 'FinanceAdmin', 'Employee'],
+      // },
     ],
   },
   {

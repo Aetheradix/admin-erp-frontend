@@ -174,7 +174,7 @@ export const RecentRequests = ({
   };
 
   return (
-    <div className="bg-white rounded-[40px] p-8 border border-border-subtle shadow-soft transition-all duration-500 hover:shadow-lg overflow-hidden flex flex-col gap-6">
+    <div className="flex flex-col gap-5 overflow-hidden rounded-3xl border border-border-subtle bg-white p-4 shadow-soft transition-shadow sm:gap-6 sm:rounded-[40px] sm:p-8 hover:shadow-lg">
       {/* Header with Title and View Switcher */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-border-subtle/50">
         <div className="flex flex-col gap-1">
@@ -278,8 +278,12 @@ export const RecentRequests = ({
       {/* Main Content: Tabular or Cards */}
       {viewMode === 'table' ? (
         <div className="rounded-3xl border border-border-subtle overflow-hidden bg-white shadow-2xs">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+          <div
+            className="overflow-x-auto"
+            role="region"
+            aria-label="Attendance request history table"
+            tabIndex={0}>
+            <table className="w-full min-w-[1100px] border-collapse text-left">
               <thead>
                 <tr className="border-b border-border-subtle bg-surface-subtle/50 text-[10px] font-black uppercase text-muted tracking-widest">
                   <th className="py-4 px-4 w-10 text-center"></th>

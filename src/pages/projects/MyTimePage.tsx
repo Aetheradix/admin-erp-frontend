@@ -178,11 +178,11 @@ export function MyTimePage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
           <Button
             icon={<Plus size={14} />}
             onClick={() => setShowLogModal(true)}
-            className="rounded-xl font-bold text-xs">
+            className="min-h-10 w-full rounded-xl font-bold text-xs sm:w-auto">
             Log Time
           </Button>
           <Button
@@ -190,14 +190,14 @@ export function MyTimePage() {
             icon={<Send size={14} />}
             loading={submitting}
             onClick={handleSubmitWeek}
-            className="rounded-xl font-bold text-xs">
+            className="min-h-10 w-full rounded-xl font-bold text-xs sm:w-auto">
             Submit This Week
           </Button>
         </div>
       </div>
 
       <Row gutter={[12, 12]}>
-        <Col xs={8}>
+        <Col xs={12} sm={8}>
           <Card
             className="rounded-xl border-border-subtle bg-card"
             styles={{ body: { padding: '16px' } }}>
@@ -205,7 +205,7 @@ export function MyTimePage() {
             <span className="text-2xl font-black">{summary.thisWeekHours.toFixed(2)} hrs</span>
           </Card>
         </Col>
-        <Col xs={8}>
+        <Col xs={12} sm={8}>
           <Card
             className="rounded-xl border-border-subtle bg-card"
             styles={{ body: { padding: '16px' } }}>
@@ -215,7 +215,7 @@ export function MyTimePage() {
             </span>
           </Card>
         </Col>
-        <Col xs={8}>
+        <Col xs={12} sm={8}>
           <Card
             className="rounded-xl border-border-subtle bg-card"
             styles={{ body: { padding: '16px' } }}>
@@ -233,6 +233,7 @@ export function MyTimePage() {
           columns={columns}
           loading={isLoading}
           rowKey="id"
+          scroll={{ x: 850 }}
           pagination={{ pageSize: 10 }}
           size="middle"
         />

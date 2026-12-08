@@ -203,7 +203,7 @@ export function ApprovalsPage() {
       </div>
 
       <Row gutter={[12, 12]}>
-        <Col xs={8}>
+        <Col xs={12} sm={8}>
           <Card
             className="rounded-xl border-border-subtle bg-card"
             styles={{ body: { padding: '16px' } }}>
@@ -214,7 +214,7 @@ export function ApprovalsPage() {
             <span className="text-2xl font-black">{counts.pending}</span>
           </Card>
         </Col>
-        <Col xs={8}>
+        <Col xs={12} sm={8}>
           <Card
             className="rounded-xl border-border-subtle bg-card"
             styles={{ body: { padding: '16px' } }}>
@@ -225,7 +225,7 @@ export function ApprovalsPage() {
             <span className="text-2xl font-black">{counts.approved}</span>
           </Card>
         </Col>
-        <Col xs={8}>
+        <Col xs={12} sm={8}>
           <Card
             className="rounded-xl border-border-subtle bg-card"
             styles={{ body: { padding: '16px' } }}>
@@ -254,6 +254,7 @@ export function ApprovalsPage() {
           columns={columns}
           loading={isLoading}
           rowKey="id"
+          scroll={{ x: 900 }}
           pagination={{ pageSize: 12 }}
           size="middle"
         />

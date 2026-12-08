@@ -135,27 +135,27 @@ function ApprovalPage() {
       transition={{ duration: 0.5 }}
       className="space-y-6">
       {/* SECTION 1: INVITATION EMAIL DISPATCH */}
-      <div className="bg-white rounded-2xl border border-border-subtle shadow-soft p-6">
+      <div className="bg-white rounded-2xl border border-border-subtle shadow-soft p-4 sm:p-6">
         <h2 className="text-lg font-black text-foreground">Invite New User</h2>
         <p className="text-xs text-muted-foreground mb-4">
           Send an automated email with temporary credentials and first-time login instructions
           directly to the recipient.
         </p>
 
-        <form onSubmit={handleSubmitInvite} className="flex flex-col md:flex-row gap-3">
+        <form onSubmit={handleSubmitInvite} className="flex flex-col sm:flex-row gap-3">
           <input
             type="email"
             placeholder="Recipient Email"
             value={inviteEmail}
             onChange={(e) => setInviteEmail(e.target.value)}
             required
-            className="flex-1 text-xs border border-border-subtle rounded-lg px-3 py-2 outline-none focus:border-foreground"
+            className="w-full min-w-0 flex-1 text-sm sm:text-xs border border-border-subtle rounded-lg px-3 py-2.5 sm:py-2 outline-none focus:border-primary focus:ring-2 focus:ring-primary/10"
           />
 
           <select
             value={inviteRole}
             onChange={(e) => setInviteRole(e.target.value as UserRole)}
-            className="text-xs border border-border-subtle rounded-lg px-3 py-2 outline-none">
+            className="w-full sm:w-auto text-sm sm:text-xs border border-border-subtle rounded-lg px-3 py-2.5 sm:py-2 outline-none">
             {userroles.map((role) => (
               <option key={role} value={role}>
                 {role}
@@ -166,7 +166,7 @@ function ApprovalPage() {
           <button
             type="submit"
             disabled={isSendingInvite}
-            className="px-4 py-2 rounded-lg text-xs font-bold bg-foreground text-background hover:opacity-90 transition-all disabled:opacity-50">
+            className="w-full sm:w-auto px-4 py-2.5 sm:py-2 rounded-lg text-sm sm:text-xs font-bold bg-primary text-primary-foreground hover:bg-primary-hover transition-colors disabled:opacity-50">
             {isSendingInvite ? 'Sending Email...' : 'Send Invitation'}
           </button>
         </form>
@@ -185,39 +185,40 @@ function ApprovalPage() {
 
       {/* SECTION 2: PENDING USERS APPROVAL SECTION */}
       <div className="bg-white rounded-2xl border border-border-subtle shadow-soft overflow-hidden">
-        <div className="p-6 border-b border-border-subtle">
+        <div className="p-4 sm:p-6 border-b border-border-subtle">
           <h2 className="text-lg font-black text-foreground">Pending Users</h2>
           <p className="text-xs text-muted-foreground">Approve or reject new user registrations.</p>
         </div>
 
-        <div className="p-6 flex flex-col gap-4">
+        <div className="p-4 sm:p-6 flex flex-col gap-3 sm:gap-4">
           {pendingUsers.length === 0 ? (
             <div className="text-center text-sm text-muted py-6">No pending users found</div>
           ) : (
             pendingUsers.map((user: User) => (
               <div
                 key={user.id}
-                className="flex items-center justify-between p-4 rounded-xl border border-border-subtle hover:bg-surface-subtle/50 transition-all">
-                <div className="flex items-center gap-4">
+                className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-4 rounded-xl border border-border-subtle hover:bg-surface-subtle/50 transition-colors">
+                <div className="flex items-center gap-3 sm:gap-4 min-w-0">
                   <img
                     src={user.image_url || '/avatar.png'}
-                    className="w-12 h-12 rounded-full object-cover border"
+                    alt={`${user.username} profile`}
+                    className="w-11 h-11 sm:w-12 sm:h-12 shrink-0 rounded-full object-cover border border-border-subtle"
                   />
 
-                  <div>
-                    <h3 className="font-bold text-foreground">{user.username}</h3>
-                    <p className="text-xs text-muted">{user.email}</p>
-                    <p className="text-xs text-muted">
+                  <div className="min-w-0">
+                    <h3 className="font-bold text-foreground truncate">{user.username}</h3>
+                    <p className="text-xs text-muted break-all">{user.email}</p>
+                    <p className="text-xs text-muted truncate">
                       {user.department} • {user.role}
                     </p>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-3">
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
                   <select
                     value={selectedRoles[user.id] ?? ''}
                     onChange={(e) => handleRoleChange(user.id, e.target.value as UserRole)}
-                    className="text-xs border rounded-lg px-3 py-2">
+                    className="w-full sm:w-auto text-sm sm:text-xs border border-border-subtle rounded-lg px-3 py-2.5 sm:py-2 bg-white">
                     <option value="">Select Role</option>
                     {userroles.map((role) => (
                       <option key={role} value={role}>
@@ -226,7 +227,7 @@ function ApprovalPage() {
                     ))}
                   </select>
 
-                  <div className="flex gap-2">
+                  <div className="grid grid-cols-2 gap-2">
                     <button
                       disabled={isApproving}
                       onClick={() => {
@@ -237,14 +238,14 @@ function ApprovalPage() {
                         }
                         handleApproveUser(user.id, role);
                       }}
-                      className="px-4 py-2 rounded-lg text-xs font-bold bg-green-500/10 text-green-600 border border-green-500/20 hover:bg-green-500 hover:text-white transition-all disabled:opacity-50">
+                      className="px-3 sm:px-4 py-2.5 sm:py-2 rounded-lg text-xs font-bold bg-green-500/10 text-green-700 border border-green-500/20 hover:bg-green-600 hover:text-white transition-colors disabled:opacity-50">
                       Approve
                     </button>
 
                     <button
                       disabled={isRejecting}
                       onClick={() => handleRejectUser(user.id)}
-                      className="px-4 py-2 rounded-lg text-xs font-bold bg-red-500/10 text-red-600 border border-red-500/20 hover:bg-red-500 hover:text-white transition-all disabled:opacity-50">
+                      className="px-3 sm:px-4 py-2.5 sm:py-2 rounded-lg text-xs font-bold bg-red-500/10 text-red-700 border border-red-500/20 hover:bg-red-600 hover:text-white transition-colors disabled:opacity-50">
                       Reject
                     </button>
                   </div>
@@ -257,7 +258,7 @@ function ApprovalPage() {
 
       {/* SECTION 3: APPROVAL/REJECTION AUDIT LOG TABLE */}
       <div className="bg-white rounded-2xl border border-border-subtle shadow-soft overflow-hidden">
-        <div className="p-6 border-b border-border-subtle flex items-center justify-between">
+        <div className="p-4 sm:p-6 border-b border-border-subtle flex items-center justify-between">
           <div>
             <div className="flex items-center gap-2.5">
               <h2 className="text-lg font-black text-foreground">Approval Logs</h2>
@@ -269,8 +270,44 @@ function ApprovalPage() {
           </div>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
+        <div className="md:hidden p-3 sm:p-4 space-y-3">
+          {!Array.isArray(logs) || logs.length === 0 ? (
+            <div className="py-8 text-center text-sm text-muted-foreground">No approval logs available.</div>
+          ) : logs.map((log) => {
+            const rawLog = log as AuditLogWithRawFields;
+            const targetName = log.targetUser?.name || rawLog.target_user_name || log.targetUser?.email || rawLog.target_user_email || 'N/A';
+            const targetEmail = log.targetUser?.email || rawLog.target_user_email || '';
+            const role = log.assignedRole || rawLog.assigned_role || '—';
+            const actionRaw = (log.action || 'INVITATION_SENT').toUpperCase();
+            const actorName = log.actionBy?.name || rawLog.action_by_name || 'System';
+            const rawDate = log.timestamp || rawLog.created_at;
+            const parsedDate = rawDate ? new Date(rawDate) : null;
+            const formattedDate = parsedDate && !isNaN(parsedDate.getTime())
+              ? parsedDate.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true })
+              : '—';
+            const actionColor = actionRaw === 'APPROVED' ? 'text-green-700 bg-green-500/10 border-green-500/20' : actionRaw === 'REJECTED' ? 'text-red-700 bg-red-500/10 border-red-500/20' : actionRaw === 'PENDING' ? 'text-amber-700 bg-amber-500/10 border-amber-500/20' : 'text-primary bg-primary/10 border-primary/20';
+            const actionLabel = actionRaw === 'INVITATION_SENT' || actionRaw === 'INVITATION' || actionRaw === 'INVITED' ? 'Invitation' : actionRaw.replace(/_/g, ' ');
+            return (
+              <article key={log.id} className="min-w-0 rounded-xl border border-border-subtle bg-white p-3.5">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="font-semibold text-foreground break-words">{targetName}</p>
+                    {targetEmail && <p className="text-xs text-muted-foreground break-all mt-0.5">{targetEmail}</p>}
+                  </div>
+                  <span className={`shrink-0 px-2 py-1 rounded-md border text-[10px] font-bold uppercase tracking-wide ${actionColor}`}>{actionLabel}</span>
+                </div>
+                <div className="mt-3 pt-3 border-t border-border-subtle grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
+                  <div><span className="block text-muted-foreground">Assigned role</span><span className="font-medium text-foreground">{role}</span></div>
+                  <div><span className="block text-muted-foreground">Action by</span><span className="font-medium text-foreground break-words">{actorName}</span></div>
+                  <div className="col-span-2"><span className="block text-muted-foreground">Date &amp; time</span><span className="font-medium text-foreground">{formattedDate}</span></div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+
+        <div className="hidden md:block overflow-x-auto">
+          <table className="w-full min-w-[760px] text-left border-collapse">
             <thead>
               <tr className="border-b border-border-subtle bg-surface-subtle/30 text-xs text-muted-foreground font-semibold">
                 <th className="p-4">Target User</th>

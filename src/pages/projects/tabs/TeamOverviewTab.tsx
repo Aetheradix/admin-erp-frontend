@@ -63,7 +63,7 @@ export function TeamOverviewTab({ projectId }: TeamOverviewTabProps) {
         <RangePicker aria-label="Filter by date range" onChange={(values) => setDateRange(values?.[0] && values[1] ? [dayjs(values[0]).format('YYYY-MM-DD'), dayjs(values[1]).format('YYYY-MM-DD')] : undefined)} />
       </div>
       {view === 'All Tasks' ? (
-        <Table rowKey="task_id" dataSource={tasks} columns={columns} pagination={{ pageSize: 10 }} locale={{ emptyText: <Empty description="No team tasks match these filters" /> }} />
+        <Table rowKey="task_id" dataSource={tasks} columns={columns} pagination={{ pageSize: 10 }} scroll={{ x: 820 }} locale={{ emptyText: <Empty description="No team tasks match these filters" /> }} />
       ) : view === 'Workload' ? (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
           {[...new Set(tasks.map((task) => task.allocated_to_name || 'Unassigned'))].map((name) => {

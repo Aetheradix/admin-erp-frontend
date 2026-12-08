@@ -92,7 +92,22 @@ const ResourceCalendarPage = () => {
     if (dayBookings.length === 0) return null;
 
     return (
-      <ul className="m-0 p-0 list-none space-y-1 overflow-hidden">
+      <ul className="m-0 list-none space-y-1 overflow-hidden p-0">
+        <li className="flex items-center gap-1 sm:hidden" aria-hidden="true">
+          {dayBookings.slice(0, 3).map((booking) => {
+            const bookingStatus = booking.status?.toLowerCase();
+            const dotClass =
+              bookingStatus === 'cancelled' || bookingStatus === 'rejected'
+                ? 'bg-red-500'
+                : bookingStatus === 'pending'
+                  ? 'bg-amber-500'
+                  : 'bg-emerald-500';
+            return <span key={booking.id} className={`h-1.5 w-1.5 rounded-full ${dotClass}`} />;
+          })}
+          {dayBookings.length > 3 && (
+            <span className="text-[9px] text-muted-foreground">+{dayBookings.length - 3}</span>
+          )}
+        </li>
         {dayBookings.slice(0, 3).map((b) => {
           const isCancelled = b.status?.toLowerCase() === 'cancelled';
           const isPending = b.status?.toLowerCase() === 'pending';
@@ -111,7 +126,7 @@ const ResourceCalendarPage = () => {
                 e.stopPropagation();
                 setSelectedBooking(b);
               }}
-              className="group flex items-center gap-1.5 truncate rounded px-1.5 py-0.5 text-[11px] font-medium leading-tight bg-muted/60 hover:bg-primary/10 hover:text-primary cursor-pointer transition-colors"
+              className="hidden items-center gap-1.5 truncate rounded bg-muted/60 px-1.5 py-0.5 text-[11px] font-medium leading-tight transition-colors hover:bg-primary/10 hover:text-primary sm:flex"
               title={`${timeStr} - ${b.resource_name || 'Resource'} (${b.status})`}>
               <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dotClass}`} />
               <span className="shrink-0 text-muted-foreground">{timeStr}</span>
@@ -120,7 +135,7 @@ const ResourceCalendarPage = () => {
           );
         })}
         {dayBookings.length > 3 && (
-          <li className="text-[10px] text-muted-foreground font-medium pl-1">
+          <li className="hidden pl-1 text-[10px] font-medium text-muted-foreground sm:block">
             +{dayBookings.length - 3} more
           </li>
         )}
@@ -129,11 +144,11 @@ const ResourceCalendarPage = () => {
   };
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="min-w-0 space-y-5 p-3 sm:space-y-6 sm:p-6">
       {/* Page Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold flex items-center gap-2">
+          <h1 className="flex items-center gap-2 text-xl font-semibold text-foreground sm:text-2xl">
             <CalendarDays className="h-6 w-6 text-primary" />
             Resource Booking Calendar
           </h1>
@@ -145,21 +160,21 @@ const ResourceCalendarPage = () => {
         <button
           type="button"
           onClick={() => setIsBookingModalOpen(true)}
-          className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow transition-colors hover:bg-primary/90">
+          className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow transition-colors hover:bg-primary-hover sm:w-auto">
           <Plus className="h-4 w-4" />
           Book Resource
         </button>
       </div>
 
       {/* Filter and Legend Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border bg-card p-4">
-        <div className="flex flex-wrap items-center gap-3">
+      <div className="flex min-w-0 flex-col gap-4 rounded-xl border border-border-subtle bg-card p-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:p-4">
+        <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
           <div>
             <label className="block text-xs font-medium text-muted-foreground mb-1">Resource</label>
             <select
               value={selectedResourceFilter}
               onChange={(e) => setSelectedResourceFilter(e.target.value)}
-              className="rounded-lg border bg-background px-3 py-1.5 text-xs outline-none focus:ring-2 focus:ring-primary/20">
+              className="min-h-10 w-full rounded-lg border border-border-subtle bg-background px-3 py-1.5 text-xs outline-none focus:ring-2 focus:ring-primary/20">
               <option value="All">All Resources</option>
               {resources.map((r) => (
                 <option key={r.id} value={String(r.id)}>
@@ -174,7 +189,7 @@ const ResourceCalendarPage = () => {
             <select
               value={selectedStatusFilter}
               onChange={(e) => setSelectedStatusFilter(e.target.value)}
-              className="rounded-lg border bg-background px-3 py-1.5 text-xs outline-none focus:ring-2 focus:ring-primary/20">
+              className="min-h-10 w-full rounded-lg border border-border-subtle bg-background px-3 py-1.5 text-xs outline-none focus:ring-2 focus:ring-primary/20">
               <option value="All">All Statuses</option>
               <option value="Confirmed">Confirmed</option>
               <option value="Pending">Pending</option>
@@ -185,7 +200,7 @@ const ResourceCalendarPage = () => {
         </div>
 
         {/* Legend */}
-        <div className="flex items-center gap-4 text-xs text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
           <div className="flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
             <span>Confirmed</span>
@@ -204,7 +219,7 @@ const ResourceCalendarPage = () => {
       {/* Calendar & Selected Date Schedule layout */}
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
         {/* Main Calendar View (3 cols on large screens) */}
-        <div className="lg:col-span-3 rounded-xl border bg-card p-4 shadow-sm">
+        <div className="min-w-0 rounded-xl border border-border-subtle bg-card p-2 shadow-sm sm:p-4 lg:col-span-3">
           <Spin spinning={bookingsLoading}>
             <Calendar
               value={selectedDate}
@@ -218,7 +233,7 @@ const ResourceCalendarPage = () => {
         </div>
 
         {/* Day Schedule Sidebar (1 col on large screens) */}
-        <div className="lg:col-span-1 rounded-xl border bg-card p-5 shadow-sm space-y-4">
+        <div className="min-w-0 space-y-4 rounded-xl border border-border-subtle bg-card p-4 shadow-sm sm:p-5 lg:col-span-1">
           <div>
             <h3 className="font-semibold text-base">{selectedDate.format('dddd, MMMM D, YYYY')}</h3>
             <p className="text-xs text-muted-foreground mt-0.5">
@@ -326,7 +341,7 @@ const ResourceCalendarPage = () => {
               {getStatusBadge(selectedBooking.status)}
             </div>
 
-            <div className="grid grid-cols-2 gap-4 text-xs">
+            <div className="grid grid-cols-1 gap-4 text-xs sm:grid-cols-2">
               <div>
                 <p className="font-medium text-muted-foreground">Booked By</p>
                 <p className="mt-0.5 text-foreground font-semibold">

@@ -111,7 +111,7 @@ export function AttendancePage() {
   }
 
   return (
-    <div className="flex flex-col gap-8 pb-20 animate-in fade-in slide-in-from-bottom-4 duration-700">
+    <div className="flex min-w-0 flex-col gap-5 pb-20 animate-in fade-in slide-in-from-bottom-4 duration-700 sm:gap-8">
       {targetUser && (
         <div className="flex items-center justify-between p-4 rounded-2xl bg-primary/10 border border-primary/20">
           <div className="flex items-center gap-3">
@@ -252,8 +252,8 @@ export function AttendancePage() {
           {!targetUser && <AttendanceStats />}
 
           {/* Main Calendar & Daily Planner Layout */}
-          <div className="flex flex-col xl:flex-row gap-8">
-            <div className="flex-1">
+          <div className="flex min-w-0 flex-col gap-5 xl:flex-row xl:gap-8">
+            <div className="min-w-0 flex-1">
               <AttendanceCalendar
                 records={records}
                 requests={displayedRequests}
@@ -262,7 +262,7 @@ export function AttendancePage() {
                 selectedDate={selectedDate}
               />
             </div>
-            <div className="w-full xl:w-96">
+            <div className="w-full min-w-0 xl:w-96 xl:shrink-0">
               <AttendancePlanner
                 selectedDate={selectedDate}
                 requests={displayedRequests}
@@ -321,8 +321,8 @@ export function AttendancePage() {
             header="Apply for WFH / Leave"
             modal
             className="w-full max-w-4xl mx-4"
-            contentClassName="p-10"
-            headerClassName="px-10 pt-10 pb-4 text-2xl font-black tracking-tight border-none"
+            contentClassName="p-4 sm:p-10"
+            headerClassName="border-none px-5 pt-5 pb-3 text-xl font-black tracking-tight sm:px-10 sm:pt-10 sm:pb-4 sm:text-2xl"
             pt={{
               root: { className: 'rounded-[48px] overflow-hidden border-none shadow-2xl bg-white' },
               mask: { className: 'backdrop-blur-md bg-black/40' },

@@ -587,7 +587,8 @@ export function ProjectsListPage() {
         footer={null}
         destroyOnClose
         centered
-        width={680}>
+        width={680}
+        styles={{ body: { maxHeight: 'calc(100dvh - 180px)', overflowY: 'auto' } }}>
         <Form form={form} layout="vertical" onFinish={handleFormFinish} className="pt-2">
           {modalMode === 'create' ? (
             <>
