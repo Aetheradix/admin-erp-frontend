@@ -39,30 +39,30 @@ export const MovementsPage: React.FC = () => {
   ];
 
   return (
-    <div className="flex flex-col gap-8 pb-16">
+    <div className="flex min-w-0 flex-col gap-6 pb-16 sm:gap-8">
       <PageHeader
         title="Asset Movements & Audit Trail"
         description="Chronological log of asset allocations, handovers, resource reservations, and maintenance adjustments"
       />
 
       {/* Navigation Sub-Tabs */}
-      <div className="flex items-center gap-2 border-b border-border-subtle pb-1 -mt-2">
+      <div className="-mx-4 -mt-2 flex min-w-0 items-center gap-2 overflow-x-auto border-b border-border-subtle px-4 pb-1 sm:mx-0 sm:px-0">
         <button
           type="button"
           onClick={() => navigate('/inventory')}
-          className="px-5 py-2.5 rounded-2xl text-xs font-black text-muted hover:text-foreground hover:bg-surface-subtle transition-all cursor-pointer flex items-center gap-2">
+          className="min-w-max shrink-0 whitespace-nowrap px-4 py-2.5 rounded-2xl text-xs font-black text-muted hover:text-foreground hover:bg-surface-subtle transition-all cursor-pointer flex items-center gap-2 sm:px-5">
           <Package size={15} /> Assets & Resources Dashboard
         </button>
         <button
           type="button"
           onClick={() => navigate('/inventory/stock-levels')}
-          className="px-5 py-2.5 rounded-2xl text-xs font-black text-muted hover:text-foreground hover:bg-surface-subtle transition-all cursor-pointer flex items-center gap-2">
+          className="min-w-max shrink-0 whitespace-nowrap px-4 py-2.5 rounded-2xl text-xs font-black text-muted hover:text-foreground hover:bg-surface-subtle transition-all cursor-pointer flex items-center gap-2 sm:px-5">
           <Layers size={15} /> Stock Health & Categories
         </button>
         <button
           type="button"
           onClick={() => navigate('/inventory/movements')}
-          className="px-5 py-2.5 rounded-2xl text-xs font-black bg-primary text-white shadow-xs cursor-pointer flex items-center gap-2">
+          className="min-w-max shrink-0 whitespace-nowrap px-4 py-2.5 rounded-2xl text-xs font-black bg-primary text-white shadow-xs cursor-pointer flex items-center gap-2 sm:px-5">
           <Clock size={15} /> Asset Movements & Audits
         </button>
       </div>

@@ -136,15 +136,18 @@ export const BookResourceModal: React.FC<BookResourceModalProps> = ({
           />
         </FormField>
 
-        <div className="flex items-center justify-end gap-3 pt-4 border-t border-border-subtle">
-          <Button variant="ghost" onClick={onClose} className="px-5 rounded-2xl font-bold">
+        <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 sm:gap-3 pt-4 border-t border-border-subtle">
+          <Button
+            variant="ghost"
+            onClick={onClose}
+            className="w-full sm:w-auto px-5 rounded-2xl font-bold">
             Cancel
           </Button>
           <Button
             variant="primary"
             onClick={handleConfirm}
             disabled={isLoading}
-            className="px-6 rounded-2xl font-black shadow-md shadow-primary/20">
+            className="w-full sm:w-auto px-6 rounded-2xl font-black shadow-md shadow-primary/20">
             {isLoading ? 'Verifying & Booking...' : 'Confirm Reservation'}
           </Button>
         </div>

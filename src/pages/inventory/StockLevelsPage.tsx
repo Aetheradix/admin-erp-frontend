@@ -27,83 +27,83 @@ export const StockLevelsPage: React.FC = () => {
   );
 
   return (
-    <div className="flex flex-col gap-8 pb-16">
+    <div className="flex min-w-0 flex-col gap-6 pb-16 sm:gap-8">
       <PageHeader
         title="Stock Levels & Health Overview"
         description="Category allocation, asset condition distributions, and critical inventory maintenance warnings"
       />
 
       {/* Navigation Sub-Tabs */}
-      <div className="flex items-center gap-2 border-b border-border-subtle pb-1 -mt-2">
+      <div className="-mx-4 -mt-2 flex min-w-0 items-center gap-2 overflow-x-auto border-b border-border-subtle px-4 pb-1 sm:mx-0 sm:px-0">
         <button
           type="button"
           onClick={() => navigate('/inventory')}
-          className="px-5 py-2.5 rounded-2xl text-xs font-black text-muted hover:text-foreground hover:bg-surface-subtle transition-all cursor-pointer flex items-center gap-2">
+          className="min-w-max shrink-0 whitespace-nowrap px-4 py-2.5 rounded-2xl text-xs font-black text-muted hover:text-foreground hover:bg-surface-subtle transition-all cursor-pointer flex items-center gap-2 sm:px-5">
           <Package size={15} /> Assets & Resources Dashboard
         </button>
         <button
           type="button"
           onClick={() => navigate('/inventory/stock-levels')}
-          className="px-5 py-2.5 rounded-2xl text-xs font-black bg-primary text-white shadow-xs cursor-pointer flex items-center gap-2">
+          className="min-w-max shrink-0 whitespace-nowrap px-4 py-2.5 rounded-2xl text-xs font-black bg-primary text-white shadow-xs cursor-pointer flex items-center gap-2 sm:px-5">
           <Layers size={15} /> Stock Health & Categories
         </button>
         <button
           type="button"
           onClick={() => navigate('/inventory/movements')}
-          className="px-5 py-2.5 rounded-2xl text-xs font-black text-muted hover:text-foreground hover:bg-surface-subtle transition-all cursor-pointer flex items-center gap-2">
+          className="min-w-max shrink-0 whitespace-nowrap px-4 py-2.5 rounded-2xl text-xs font-black text-muted hover:text-foreground hover:bg-surface-subtle transition-all cursor-pointer flex items-center gap-2 sm:px-5">
           <Clock size={15} /> Asset Movements & Audits
         </button>
       </div>
 
       {/* Valuation & Topline Metrics */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="p-6 rounded-4xl bg-gradient-to-br from-indigo-500/10 via-indigo-500/5 to-transparent border border-indigo-500/20 shadow-xs flex items-center justify-between">
+        <div className="min-w-0 p-4 sm:p-6 rounded-4xl bg-gradient-to-br from-indigo-500/10 via-indigo-500/5 to-transparent border border-indigo-500/20 shadow-xs flex items-center justify-between gap-3">
           <div>
             <span className="text-xs font-black uppercase tracking-wider text-indigo-700 block mb-1">
               Total Capital Valuation
             </span>
-            <span className="text-3xl font-black text-foreground">
+            <span className="break-words text-xl sm:text-3xl font-black text-foreground">
               ₹{Number(stats?.totalValuation || 0).toLocaleString('en-IN')}
             </span>
             <span className="text-xs font-bold text-muted block mt-1">
               Across {stats?.totalItems || 0} registered assets
             </span>
           </div>
-          <div className="w-14 h-14 rounded-3xl bg-indigo-500/20 text-indigo-600 flex items-center justify-center">
+          <div className="hidden sm:flex w-14 h-14 rounded-3xl bg-indigo-500/20 text-indigo-600 items-center justify-center shrink-0">
             <IndianRupee size={28} />
           </div>
         </div>
 
-        <div className="p-6 rounded-4xl bg-gradient-to-br from-emerald-500/10 via-emerald-500/5 to-transparent border border-emerald-500/20 shadow-xs flex items-center justify-between">
+        <div className="min-w-0 p-4 sm:p-6 rounded-4xl bg-gradient-to-br from-emerald-500/10 via-emerald-500/5 to-transparent border border-emerald-500/20 shadow-xs flex items-center justify-between gap-3">
           <div>
             <span className="text-xs font-black uppercase tracking-wider text-emerald-700 block mb-1">
               Operational Pool
             </span>
-            <span className="text-3xl font-black text-foreground">
+            <span className="break-words text-xl sm:text-3xl font-black text-foreground">
               {stats?.availableItems || 0} Available
             </span>
             <span className="text-xs font-bold text-muted block mt-1">
               {stats?.bookableItems || 0} bookable resources online
             </span>
           </div>
-          <div className="w-14 h-14 rounded-3xl bg-emerald-500/20 text-emerald-600 flex items-center justify-center">
+          <div className="hidden sm:flex w-14 h-14 rounded-3xl bg-emerald-500/20 text-emerald-600 items-center justify-center shrink-0">
             <CheckCircle2 size={28} />
           </div>
         </div>
 
-        <div className="p-6 rounded-4xl bg-gradient-to-br from-rose-500/10 via-rose-500/5 to-transparent border border-rose-500/20 shadow-xs flex items-center justify-between">
+        <div className="min-w-0 p-4 sm:p-6 rounded-4xl bg-gradient-to-br from-rose-500/10 via-rose-500/5 to-transparent border border-rose-500/20 shadow-xs flex items-center justify-between gap-3">
           <div>
             <span className="text-xs font-black uppercase tracking-wider text-rose-700 block mb-1">
               Items Requiring Attention
             </span>
-            <span className="text-3xl font-black text-foreground">
+            <span className="break-words text-xl sm:text-3xl font-black text-foreground">
               {(stats?.maintenanceItems || 0) + degradedItems.length}
             </span>
             <span className="text-xs font-bold text-muted block mt-1">
               {stats?.maintenanceItems || 0} in repair &bull; {degradedItems.length} worn condition
             </span>
           </div>
-          <div className="w-14 h-14 rounded-3xl bg-rose-500/20 text-rose-600 flex items-center justify-center">
+          <div className="hidden sm:flex w-14 h-14 rounded-3xl bg-rose-500/20 text-rose-600 items-center justify-center shrink-0">
             <AlertTriangle size={28} />
           </div>
         </div>
@@ -165,7 +165,7 @@ export const StockLevelsPage: React.FC = () => {
         {/* Condition Distribution */}
         <div className="p-6 rounded-3xl bg-white border border-border-subtle shadow-xs">
           <h3 className="text-sm font-black text-foreground mb-4">Physical Condition Health</h3>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3 sm:gap-4">
             {stats?.conditionBreakdown?.map((c) => (
               <div
                 key={c.condition_status}

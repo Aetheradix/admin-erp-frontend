@@ -31,14 +31,7 @@ import { BookResourceModal } from './components/BookResourceModal';
 import { MaintenanceModal } from './components/MaintenanceModal';
 import { InventoryItemsTable } from './components/InventoryItemsTable';
 
-import {
-  Plus,
-  Download,
-  Search,
-  Upload,
-  MoreHorizontal,
-  FileDown,
-} from 'lucide-react';
+import { Plus, Download, Search, Upload, MoreHorizontal, FileDown } from 'lucide-react';
 import { useDebouncedValue } from '@/shared/hooks/useDebounce';
 
 import type { InventoryItem, InventoryCondition } from '@/types/inventory';
@@ -472,19 +465,50 @@ export const ItemsPage: React.FC = () => {
         description="Track company assets, assignments, and shared resources in one register."
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <input type="file" ref={fileInputRef} onChange={handleFileChange} accept=".xlsx, .xls, .csv" className="hidden" />
-            <Dropdown trigger={['click']} menu={{ items: [
-              { key: 'import', label: isImporting ? 'Importing stock…' : 'Import stock', icon: <Upload size={14} />, disabled: isImporting, onClick: () => fileInputRef.current?.click() },
-              { key: 'template', label: 'Download import template', icon: <Download size={14} />, onClick: handleDownloadImportTemplate },
-              { type: 'divider' },
-              { key: 'export', label: 'Export inventory report', icon: <FileDown size={14} />, onClick: handleExportCsv },
-            ] }}>
+            <input
+              type="file"
+              ref={fileInputRef}
+              onChange={handleFileChange}
+              accept=".xlsx, .xls, .csv"
+              className="hidden"
+            />
+            <Dropdown
+              trigger={['click']}
+              menu={{
+                items: [
+                  {
+                    key: 'import',
+                    label: isImporting ? 'Importing stock…' : 'Import stock',
+                    icon: <Upload size={14} />,
+                    disabled: isImporting,
+                    onClick: () => fileInputRef.current?.click(),
+                  },
+                  {
+                    key: 'template',
+                    label: 'Download import template',
+                    icon: <Download size={14} />,
+                    onClick: handleDownloadImportTemplate,
+                  },
+                  { type: 'divider' },
+                  {
+                    key: 'export',
+                    label: 'Export inventory report',
+                    icon: <FileDown size={14} />,
+                    onClick: handleExportCsv,
+                  },
+                ],
+              }}>
               <Button icon={<MoreHorizontal size={16} />}>Import / export</Button>
             </Dropdown>
-            <Button type="primary" icon={<Plus size={16} />} onClick={() => {
-              setEditingItem(null);
-              setFormModalOpen(true);
-            }}>Register asset</Button>
+            <Button
+              type="primary"
+              icon={<Plus size={16} />}
+              onClick={() => {
+                setEditingItem(null);
+                setFormModalOpen(true);
+              }}>
+              Register asset
+            </Button>
           </div>
         }
       />
@@ -502,28 +526,64 @@ export const ItemsPage: React.FC = () => {
       <InventoryStats stats={stats} isLoading={isStatsLoading} />
 
       <div className="flex flex-wrap items-center gap-2 border-y border-border-subtle py-2">
-        <Input value={search} onChange={(event) => {
-          setSearch(event.target.value);
-          setPage(1);
-        }} placeholder="Search asset, ID, serial, or model" prefix={<Search size={14} className="text-muted" />} allowClear aria-label="Search inventory" className="w-full min-w-56 sm:max-w-80" />
-        <Select showSearch optionFilterProp="label" value={selectedCategory} aria-label="Filter by category" className="min-w-36" options={categoryOptions} onChange={(value) => {
-          setSelectedCategory(value);
-          setPage(1);
-        }} />
-        <Select value={selectedStatus} aria-label="Filter by status" className="min-w-32" options={statusOptions} onChange={(value) => {
-          setSelectedStatus(value);
-          setPage(1);
-        }} />
-        <Select value={bookableFilter} aria-label="Filter by booking availability" className="min-w-40" options={bookableOptions} onChange={(value) => {
-          setBookableFilter(value);
-          setPage(1);
-        }} />
-        <Select value={conditionFilter} aria-label="Filter by condition" className="min-w-32" options={conditionOptions} onChange={(value) => {
-          setConditionFilter(value);
-          setPage(1);
-        }} />
+        <Input
+          value={search}
+          onChange={(event) => {
+            setSearch(event.target.value);
+            setPage(1);
+          }}
+          placeholder="Search asset, ID, serial, or model"
+          prefix={<Search size={14} className="text-muted" />}
+          allowClear
+          aria-label="Search inventory"
+          className="w-full min-w-0 sm:max-w-80"
+        />
+        <Select
+          showSearch
+          optionFilterProp="label"
+          value={selectedCategory}
+          aria-label="Filter by category"
+          className="w-full sm:w-auto sm:min-w-36"
+          options={categoryOptions}
+          onChange={(value) => {
+            setSelectedCategory(value);
+            setPage(1);
+          }}
+        />
+        <Select
+          value={selectedStatus}
+          aria-label="Filter by status"
+          className="w-full sm:w-auto sm:min-w-32"
+          options={statusOptions}
+          onChange={(value) => {
+            setSelectedStatus(value);
+            setPage(1);
+          }}
+        />
+        <Select
+          value={bookableFilter}
+          aria-label="Filter by booking availability"
+          className="w-full sm:w-auto sm:min-w-40"
+          options={bookableOptions}
+          onChange={(value) => {
+            setBookableFilter(value);
+            setPage(1);
+          }}
+        />
+        <Select
+          value={conditionFilter}
+          aria-label="Filter by condition"
+          className="w-full sm:w-auto sm:min-w-32"
+          options={conditionOptions}
+          onChange={(value) => {
+            setConditionFilter(value);
+            setPage(1);
+          }}
+        />
         {(search || selectedCategory || selectedStatus || bookableFilter || conditionFilter) && (
-          <Button type="text" size="small" onClick={clearFilters}>Clear filters</Button>
+          <Button type="text" size="small" onClick={clearFilters}>
+            Clear filters
+          </Button>
         )}
         <Typography.Text className="ml-auto text-xs text-muted">
           {totalItems} {totalItems === 1 ? 'asset' : 'assets'}

@@ -423,7 +423,7 @@ export const InventoryFormModal: React.FC<InventoryFormModalProps> = ({
                   Purchase Cost / Valuation (Universal Currency)
                 </label>
                 <div className="flex items-center gap-2">
-                  <div className="w-56 shrink-0">
+                  <div className="w-[38%] min-w-0 shrink-0 sm:w-56">
                     <Select
                       id="inv-currency"
                       options={CURRENCY_SELECT_OPTIONS}
@@ -556,7 +556,7 @@ export const InventoryFormModal: React.FC<InventoryFormModalProps> = ({
         </div>
 
         {/* Sticky Footer with Actions */}
-        <div className="px-6 sm:px-8 py-4 bg-surface-elevated/95 backdrop-blur-md border-t border-border-subtle flex items-center justify-between gap-4 sticky bottom-0 z-10">
+        <div className="px-4 sm:px-8 py-4 bg-surface-elevated/95 backdrop-blur-md border-t border-border-subtle flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sticky bottom-0 z-10">
           <div className="hidden sm:flex items-center gap-2.5 text-xs text-muted font-medium">
             <span
               className={`w-2 h-2 rounded-full ${
@@ -576,7 +576,7 @@ export const InventoryFormModal: React.FC<InventoryFormModalProps> = ({
             )}
           </div>
 
-          <div className="flex items-center gap-3 ml-auto">
+          <div className="flex items-center gap-2 sm:gap-3 sm:ml-auto [&>button]:flex-1 sm:[&>button]:flex-none">
             <Button
               type="button"
               variant="ghost"

@@ -104,15 +104,18 @@ export const MaintenanceModal: React.FC<MaintenanceModalProps> = ({
           />
         </FormField>
 
-        <div className="flex items-center justify-end gap-3 pt-4 border-t border-border-subtle">
-          <Button variant="ghost" onClick={onClose} className="px-5 rounded-2xl font-bold">
+        <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 sm:gap-3 pt-4 border-t border-border-subtle">
+          <Button
+            variant="ghost"
+            onClick={onClose}
+            className="w-full sm:w-auto px-5 rounded-2xl font-bold">
             Cancel
           </Button>
           <Button
             variant="primary"
             onClick={handleConfirm}
             disabled={isLoading}
-            className={`px-6 rounded-2xl font-black ${
+            className={`w-full sm:w-auto px-6 rounded-2xl font-black ${
               mode === 'start'
                 ? 'bg-rose-600 hover:bg-rose-700 shadow-md shadow-rose-500/20'
                 : 'bg-emerald-600 hover:bg-emerald-700 shadow-md shadow-emerald-500/20'

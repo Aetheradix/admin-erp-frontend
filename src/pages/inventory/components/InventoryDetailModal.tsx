@@ -220,7 +220,7 @@ export const InventoryDetailModal: React.FC<InventoryDetailModalProps> = ({
                   <span>Hardware & Technical Specifications</span>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3.5 text-xs">
+                <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3 text-xs sm:gap-3.5">
                   <div className="p-3 rounded-xl bg-surface border border-border-subtle/60 flex flex-col gap-1">
                     <span className="text-muted block text-[10px] font-bold uppercase tracking-wider">
                       Brand / Model
@@ -431,8 +431,8 @@ export const InventoryDetailModal: React.FC<InventoryDetailModalProps> = ({
         </div>
 
         {/* Modal Actions Footer */}
-        <div className="px-6 sm:px-8 py-4 bg-surface-elevated/95 backdrop-blur-md border-t border-border-subtle flex items-center justify-between gap-4 sticky bottom-0 z-10">
-          <div className="flex items-center gap-2">
+        <div className="px-4 sm:px-8 py-4 bg-surface-elevated/95 backdrop-blur-md border-t border-border-subtle flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sticky bottom-0 z-10">
+          <div className="flex flex-wrap items-center gap-2 [&>button]:flex-1 sm:[&>button]:flex-none">
             {item.status === 'Under Maintenance' && onCompleteMaintenance && (
               <Button
                 variant="secondary"
@@ -451,7 +451,7 @@ export const InventoryDetailModal: React.FC<InventoryDetailModalProps> = ({
             )}
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 sm:ml-auto [&>button]:flex-1 sm:[&>button]:flex-none">
             {onEdit && (
               <Button
                 variant="secondary"

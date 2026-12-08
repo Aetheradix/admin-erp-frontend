@@ -1,15 +1,14 @@
-import { PageHeader } from '@/components/ui/composed/PageHeader';
-import { CalloutBanner } from '@/components/ui/composed/CalloutBanner';
+import { Dialog } from '@/components/ui/composed/Dialog';
 import { EmptySlate } from '@/components/ui/composed/EmptySlate';
 import { ExplorerBar } from '@/components/ui/composed/ExplorerBar';
-import { Dialog } from '@/components/ui/composed/Dialog';
-import { FinanceStats } from './components/FinanceStats';
-import { ReimbursementCard } from './components/ReimbursementCard';
-import { FinanceForm } from './components/FinanceForm';
-import { useFinancePage } from './hooks/useFinancePage';
-import { REIMBURSEMENT_CATEGORIES, REIMBURSEMENT_STATUSES } from './reimbursements/constants';
+import { PageHeader } from '@/components/ui/composed/PageHeader';
 import { ProgressSpinner } from '@/components/ui/composed/ProgressSpinner';
 import { Receipt } from 'lucide-react';
+import { FinanceForm } from './components/FinanceForm';
+import { FinanceStats } from './components/FinanceStats';
+import { ReimbursementCard } from './components/ReimbursementCard';
+import { useFinancePage } from './hooks/useFinancePage';
+import { REIMBURSEMENT_CATEGORIES, REIMBURSEMENT_STATUSES } from './reimbursements/constants';
 
 export function FinancePage() {
   const {
@@ -88,7 +87,7 @@ export function FinancePage() {
         </div>
       </div>
 
-      <CalloutBanner
+      {/* <CalloutBanner
         title={
           <>
             Review our <span className="text-primary">Finance Policy</span>
@@ -96,7 +95,7 @@ export function FinancePage() {
         }
         description="Ensure all your acquisition requests and expense filings adhere to the latest company guidelines to expedite the approval process and maintain compliance."
         action={{ label: 'View Rulebook' }}
-      />
+      /> */}
 
       <Dialog
         visible={showForm}

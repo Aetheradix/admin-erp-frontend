@@ -88,15 +88,18 @@ export const AssignItemModal: React.FC<AssignItemModalProps> = ({
           />
         </FormField>
 
-        <div className="flex items-center justify-end gap-3 pt-4 border-t border-border-subtle">
-          <Button variant="ghost" onClick={onClose} className="px-5 rounded-2xl font-bold">
+        <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 sm:gap-3 pt-4 border-t border-border-subtle">
+          <Button
+            variant="ghost"
+            onClick={onClose}
+            className="w-full sm:w-auto px-5 rounded-2xl font-bold">
             Cancel
           </Button>
           <Button
             variant="primary"
             onClick={handleConfirm}
             disabled={isLoading || !selectedUserId}
-            className="px-6 rounded-2xl font-black bg-purple-600 hover:bg-purple-700 shadow-md shadow-purple-500/20">
+            className="w-full sm:w-auto px-6 rounded-2xl font-black bg-purple-600 hover:bg-purple-700 shadow-md shadow-purple-500/20">
             {isLoading ? 'Assigning...' : 'Confirm Handover'}
           </Button>
         </div>
