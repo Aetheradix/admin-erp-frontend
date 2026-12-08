@@ -1,15 +1,29 @@
 import { useState } from 'react';
-import { CalendarDays, Package, Search, Trash2, Ban, User } from 'lucide-react';
+import {
+  BadgeCheck,
+  Ban,
+  CalendarDays,
+  CheckCircle2,
+  Clock,
+  Clock3,
+  Layers,
+  Search,
+  Trash2,
+  User,
+} from 'lucide-react';
 import { Button, Card, Input, Popconfirm, Segmented, Space, Table, message } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 
+import { PageHeader } from '@/components/ui/composed/PageHeader';
 import {
   useGetAllResourceBookingsQuery,
   useCancelResourceBookingMutation,
   useDeleteResourceBookingMutation,
   type ResourceBooking,
 } from '../../store/api/resourceBookingSlice';
-import { getStatusBadge } from './MyBookingsPage';
+import ResourceBookingNav from './components/ResourceBookingNav';
+import { BookingStatusBadge } from './components/BookingStatusBadge';
+import { getResourceTypeMeta } from './components/resourceTypeMeta';
 
 const AllBookingsPage = () => {
   const [search, setSearch] = useState('');
@@ -59,15 +73,15 @@ const AllBookingsPage = () => {
       title: 'Employee',
       key: 'employee',
       render: (_, booking) => (
-        <Space size={8}>
-          <div className="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
-            <User size={14} />
+        <Space size={10}>
+          <div className="w-9 h-9 rounded-full bg-primary/10 text-primary border border-primary/20 flex items-center justify-center shrink-0">
+            <User size={15} />
           </div>
           <div>
-            <p className="font-medium text-slate-900 m-0">
+            <p className="font-semibold text-foreground m-0">
               {booking.username || 'Unknown Employee'}
             </p>
-            <p className="text-xs text-slate-500 m-0">{booking.email || '-'}</p>
+            <p className="text-xs text-muted m-0">{booking.email || '-'}</p>
           </div>
         </Space>
       ),
@@ -75,15 +89,24 @@ const AllBookingsPage = () => {
     {
       title: 'Resource',
       key: 'resource',
-      render: (_, booking) => (
-        <Space size={8}>
-          <Package size={15} className="text-slate-400 shrink-0" />
-          <div>
-            <p className="font-medium text-slate-900 m-0">{booking.resource_name || 'Resource'}</p>
-            <p className="text-xs text-slate-500 m-0">{booking.resource_type || 'Asset'}</p>
-          </div>
-        </Space>
-      ),
+      render: (_, booking) => {
+        const meta = getResourceTypeMeta(booking.resource_type);
+        const TypeIcon = meta.icon;
+        return (
+          <Space size={8}>
+            <div
+              className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${meta.badgeClass}`}>
+              <TypeIcon size={14} />
+            </div>
+            <div>
+              <p className="font-semibold text-foreground m-0">
+                {booking.resource_name || 'Resource'}
+              </p>
+              <p className="text-xs text-muted m-0">{booking.resource_type || 'Asset'}</p>
+            </div>
+          </Space>
+        );
+      },
     },
     {
       title: 'Purpose',
@@ -91,9 +114,9 @@ const AllBookingsPage = () => {
       key: 'purpose',
       render: (value, booking) => (
         <div>
-          <p className="m-0">{value || '-'}</p>
+          <p className="text-foreground m-0">{value || '-'}</p>
           {booking.notes && (
-            <p className="text-xs text-slate-500 italic truncate max-w-xs m-0">{booking.notes}</p>
+            <p className="text-xs text-muted italic truncate max-w-xs m-0">{booking.notes}</p>
           )}
         </div>
       ),
@@ -102,11 +125,13 @@ const AllBookingsPage = () => {
       title: 'Date & Time',
       key: 'date_time',
       render: (_, booking) => (
-        <div>
-          <p className="text-xs font-medium m-0">
+        <div className="space-y-0.5">
+          <p className="text-xs font-medium text-foreground flex items-center gap-1.5 m-0">
+            <CalendarDays size={12} className="text-primary" />
             {new Date(booking.start_datetime).toLocaleDateString()}
           </p>
-          <p className="text-xs text-slate-500 m-0">
+          <p className="text-xs text-muted flex items-center gap-1.5 m-0">
+            <Clock size={12} />
             {new Date(booking.start_datetime).toLocaleTimeString([], {
               hour: '2-digit',
               minute: '2-digit',
@@ -124,7 +149,7 @@ const AllBookingsPage = () => {
       title: 'Status',
       dataIndex: 'status',
       key: 'status',
-      render: (value) => getStatusBadge(value),
+      render: (value) => <BookingStatusBadge status={value} />,
     },
     {
       title: 'Actions',
@@ -145,7 +170,7 @@ const AllBookingsPage = () => {
                 size="small"
                 disabled={cancelling}
                 icon={<Ban className="h-3.5 w-3.5 text-amber-600" />}>
-                <span className="text-amber-700">Cancel</span>
+                <span className="text-amber-600">Cancel</span>
               </Button>
             </Popconfirm>
           )}
@@ -172,21 +197,19 @@ const AllBookingsPage = () => {
   ];
 
   return (
-    <div className="space-y-6 p-4 sm:p-6">
-      <div>
-        <h1 className="text-2xl font-semibold flex items-center gap-2.5 m-0">
-          <CalendarDays className="h-6 w-6 text-slate-900" />
-          <span>All Resource Bookings</span>
-        </h1>
-        <p className="mt-1 text-sm text-slate-500 mb-0">
-          Manage and monitor company-wide resource reservations.
-        </p>
-      </div>
+    <div className="space-y-6 p-4 sm:p-6 lg:p-8 max-w-[1600px] mx-auto">
+      <PageHeader
+        title="All Resource Bookings"
+        description="Manage and monitor company-wide resource reservations across teams."
+        className="mb-2"
+      />
+
+      <ResourceBookingNav />
 
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <Input
           allowClear
-          prefix={<Search className="h-4 w-4 text-slate-400" />}
+          prefix={<Search className="h-4 w-4 text-muted" />}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search employee, resource, purpose..."
@@ -197,12 +220,60 @@ const AllBookingsPage = () => {
           <Segmented
             value={statusFilter}
             onChange={(val) => setStatusFilter(String(val))}
-            options={['All', 'Confirmed', 'Pending', 'Cancelled', 'Completed']}
+            options={[
+              {
+                value: 'All',
+                label: (
+                  <Space size={5}>
+                    <Layers size={13} />
+                    <span>All</span>
+                  </Space>
+                ),
+              },
+              {
+                value: 'Confirmed',
+                label: (
+                  <Space size={5}>
+                    <CheckCircle2 size={13} />
+                    <span>Confirmed</span>
+                  </Space>
+                ),
+              },
+              {
+                value: 'Pending',
+                label: (
+                  <Space size={5}>
+                    <Clock3 size={13} />
+                    <span>Pending</span>
+                  </Space>
+                ),
+              },
+              {
+                value: 'Cancelled',
+                label: (
+                  <Space size={5}>
+                    <Ban size={13} />
+                    <span>Cancelled</span>
+                  </Space>
+                ),
+              },
+              {
+                value: 'Completed',
+                label: (
+                  <Space size={5}>
+                    <BadgeCheck size={13} />
+                    <span>Completed</span>
+                  </Space>
+                ),
+              },
+            ]}
           />
         </div>
       </div>
 
-      <Card style={{ borderRadius: 14 }} styles={{ body: { padding: 0 } }}>
+      <Card
+        className="border-border-subtle rounded-2xl shadow-soft overflow-hidden"
+        styles={{ body: { padding: 0 } }}>
         <Table
           columns={columns}
           dataSource={filteredBookings}

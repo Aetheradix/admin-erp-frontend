@@ -1,5 +1,5 @@
 import { Building2, Car, Monitor, Package } from 'lucide-react';
-import { Button, Col, Form, Input, InputNumber, Modal, Row, Select, Space } from 'antd';
+import { Button, Col, ConfigProvider, Form, Input, InputNumber, Modal, Row, Select, Space } from 'antd';
 
 import type { CreateResourceRequest } from '@/store/api/resourceBookingSlice';
 
@@ -94,12 +94,12 @@ const AddResourceModal = ({
       maskClosable={!isSubmitting}
       title={
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary border border-primary/20 flex items-center justify-center shrink-0">
             <Package size={18} />
           </div>
           <div>
-            <div className="text-base font-semibold text-slate-900">Add Resource</div>
-            <div className="text-xs font-normal text-slate-500">
+            <div className="text-base font-bold text-foreground">Add Resource</div>
+            <div className="text-xs font-normal text-muted">
               Add a company resource that can be booked.
             </div>
           </div>
@@ -115,12 +115,20 @@ const AddResourceModal = ({
           </Button>
         </div>
       }>
-      <Form
-        form={form}
-        layout="vertical"
-        initialValues={{ type: 'Equipment' }}
-        onFinish={handleFinish}
-        className="mt-4">
+      <ConfigProvider
+        theme={{
+          components: {
+            Input: { controlHeight: 38, paddingBlock: 6, paddingInline: 12 },
+            Select: { controlHeight: 38 },
+            InputNumber: { controlHeight: 38 },
+          },
+        }}>
+        <Form
+          form={form}
+          layout="vertical"
+          initialValues={{ type: 'Equipment' }}
+          onFinish={handleFinish}
+          className="mt-4">
         <Form.Item
           name="name"
           label="Resource Name"
@@ -161,6 +169,7 @@ const AddResourceModal = ({
           />
         </Form.Item>
       </Form>
+      </ConfigProvider>
     </Modal>
   );
 };

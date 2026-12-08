@@ -8,7 +8,7 @@ import {
   Package,
   XCircle,
 } from 'lucide-react';
-import { Alert, Button, Col, Form, Input, Modal, Row, Select, Space } from 'antd';
+import { Alert, Button, Col, ConfigProvider, Form, Input, Modal, Row, Select, Space } from 'antd';
 
 import type { ResourceBooking } from '@/store/api/resourceBookingSlice';
 
@@ -133,12 +133,12 @@ const ResourceBookingModal = ({
       maskClosable={!isSubmitting}
       title={
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary border border-primary/20 flex items-center justify-center shrink-0">
             <CalendarClock size={18} />
           </div>
           <div>
-            <div className="text-base font-semibold text-slate-900">Book Resource</div>
-            <div className="text-xs font-normal text-slate-500">
+            <div className="text-base font-bold text-foreground">Book Resource</div>
+            <div className="text-xs font-normal text-muted">
               Create a reservation for a company resource.
             </div>
           </div>
@@ -158,7 +158,14 @@ const ResourceBookingModal = ({
           </Button>
         </div>
       }>
-      <Form form={form} layout="vertical" onFinish={handleFinish} className="mt-4">
+      <ConfigProvider
+        theme={{
+          components: {
+            Input: { controlHeight: 38, paddingBlock: 6, paddingInline: 12 },
+            Select: { controlHeight: 38 },
+          },
+        }}>
+        <Form form={form} layout="vertical" onFinish={handleFinish} className="mt-4">
         <Form.Item
           name="resource_id"
           label="Resource"
@@ -239,6 +246,7 @@ const ResourceBookingModal = ({
           />
         </Form.Item>
       </Form>
+      </ConfigProvider>
     </Modal>
   );
 };

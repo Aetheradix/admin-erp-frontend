@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useEffect } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   FileText,
   Building2,
@@ -17,10 +17,12 @@ import {
 } from 'lucide-react';
 import {
   Alert,
+  AutoComplete,
   Button,
   Card,
   Col,
   Collapse,
+  ConfigProvider,
   Divider,
   Form,
   Input,
@@ -79,9 +81,9 @@ interface SectionTitleProps {
 }
 
 const SectionTitle: React.FC<SectionTitleProps> = ({ icon, title, description, rightElement }) => (
-  <div className="flex items-center justify-between pb-2 border-b border-gray-100 mb-3">
+  <div className="flex items-center justify-between pb-2 border-b border-border-subtle mb-3">
     <div className="flex items-center gap-2.5">
-      <div className="p-2 bg-gray-100 text-gray-800 rounded-xl">{icon}</div>
+      <div className="p-2 bg-primary/10 text-primary rounded-xl">{icon}</div>
       <div>
         <Title level={5} style={{ margin: 0, fontSize: 15 }}>
           {title}
@@ -142,15 +144,12 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   // Vendor autofill & creation states
-  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [isSavingVendor, setIsSavingVendor] = useState(false);
   const [showExtraVendorDetails, setShowExtraVendorDetails] = useState(false);
   const [newVendorCategory, setNewVendorCategory] = useState('Others');
   const [newVendorType, setNewVendorType] = useState('Company');
   const [newVendorEmail, setNewVendorEmail] = useState('');
   const [matchedVendor, setMatchedVendor] = useState<Vendor | null>(null);
-
-  const dropdownRef = useRef<HTMLDivElement>(null);
 
   // RTK Query hooks for vendors & inventory
   const { data: vendorsList = [], refetch: refetchVendors } = useGetVendorsQuery();
@@ -222,16 +221,6 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
     }
   }, [visible, isEditing]);
 
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-        setIsDropdownOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
-
   const filteredVendors = useMemo(() => {
     if (!form.billToName || !form.billToName.trim()) return vendorsList;
     const term = form.billToName.toLowerCase().trim();
@@ -273,7 +262,6 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
       updateField('billToGSTIN', vendor.vendor_gstin || vendor.gstin || '');
     }
     setMatchedVendor(vendor);
-    setIsDropdownOpen(false);
     setShowExtraVendorDetails(false);
     setErrors((prev) => {
       const copy = { ...prev };
@@ -321,7 +309,6 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
 
       const createdVendor = res?.data || res;
       setMatchedVendor(createdVendor);
-      setIsDropdownOpen(false);
       setShowExtraVendorDetails(false);
       await refetchVendors();
       message.success({
@@ -414,12 +401,49 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
   const handleClose = () => {
     if (isSubmitting) return;
     setErrors({});
-    setIsDropdownOpen(false);
     setShowExtraVendorDetails(false);
     setMatchedVendor(null);
     onHide();
     setForm(emptyForm);
   };
+
+  const vendorAutoCompleteOptions = useMemo(
+    () =>
+      filteredVendors.map((v: Vendor) => {
+        const vendorName = v.vendor_name || v.name || '';
+        const phone = v.vendor_phoneNo || v.vendor_phone_no || v.phone;
+        const city = v.vendor_city || v.city;
+        const gstin = v.vendor_gstin || v.gstin;
+        return {
+          value: vendorName,
+          vendor: v,
+          label: (
+            <div className="flex items-start justify-between gap-3 py-1">
+              <div className="min-w-0">
+                <div className="text-sm font-semibold text-foreground flex items-center gap-2">
+                  <span className="truncate">{vendorName}</span>
+                  <Tag>{v.vendor_type || 'Company'}</Tag>
+                </div>
+                <div className="text-xs text-muted flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-0.5">
+                  {phone && (
+                    <span className="flex items-center gap-1">
+                      <Phone size={11} />
+                      {phone}
+                    </span>
+                  )}
+                  {city && <span>{city}</span>}
+                  {gstin && <span className="font-mono text-[11px]">GST: {gstin}</span>}
+                </div>
+              </div>
+              <Tag color="geekblue" className="shrink-0">
+                Autofill
+              </Tag>
+            </div>
+          ),
+        };
+      }),
+    [filteredVendors]
+  );
 
   const inventorySelectOptions = useMemo(
     () => [
@@ -443,22 +467,22 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
       maskClosable={!isSubmitting}
       destroyOnHidden={false}
       styles={{
-        body: { maxHeight: '72vh', overflowY: 'auto', paddingTop: 12, paddingRight: 6 },
+        body: { overflow: 'hidden', padding: '12px 20px 8px' },
       }}
       title={
         <div className="flex items-center gap-3 pr-6">
-          <div className="w-10 h-10 rounded-xl bg-black text-white flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary border border-primary/20 flex items-center justify-center shrink-0">
             <FileText size={18} />
           </div>
           <div>
             <Space size={8} wrap>
-              <span className="text-lg font-bold text-gray-900">
+              <span className="text-lg font-bold text-foreground">
                 {isEditing ? 'Edit Tax Invoice' : 'Create Tax Invoice'}
               </span>
               <Tag className="font-mono font-semibold">{form.invoiceNumber || 'NEW'}</Tag>
               {isEditing && <Tag color="blue">Editing Mode</Tag>}
             </Space>
-            <div className="text-xs font-normal text-gray-500">
+            <div className="text-xs font-normal text-muted">
               {isEditing
                 ? 'Update billing information, items, notes, or payment status.'
                 : 'Enter billing information, items, and tax breakdown.'}
@@ -468,17 +492,16 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
       }
       footer={
         <div className="flex justify-end gap-2 pt-2">
-          <Button size="large" disabled={isSubmitting} onClick={handleClose}>
+          <Button size="middle" disabled={isSubmitting} onClick={handleClose}>
             Cancel
           </Button>
           <Button
             type="primary"
-            size="large"
+            size="middle"
             danger={hasStockError}
             loading={isSubmitting}
             disabled={isSubmitting || hasStockError}
-            onClick={() => handleFormSubmit()}
-            style={!hasStockError ? { backgroundColor: '#111827', borderColor: '#111827' } : undefined}>
+            onClick={() => handleFormSubmit()}>
             {hasStockError
               ? 'Insufficient Stock (Cannot Create)'
               : isSubmitting
@@ -491,8 +514,17 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
           </Button>
         </div>
       }>
-      <Form layout="vertical" component="form" onFinish={() => handleFormSubmit()}>
-        <div className="space-y-6">
+      <ConfigProvider
+        theme={{
+          components: {
+            Input: { controlHeight: 38, paddingBlock: 6, paddingInline: 12 },
+            Select: { controlHeight: 38 },
+            InputNumber: { controlHeight: 38 },
+          },
+        }}>
+        <div className="max-h-[70vh] overflow-y-auto overscroll-contain pr-2">
+          <Form layout="vertical" component="form" onFinish={() => handleFormSubmit()}>
+            <div className="space-y-6 pb-2">
           {Object.keys(errors).length > 0 && (
             <Alert
               type="error"
@@ -631,90 +663,60 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
 
             <Row gutter={[16, 4]}>
               <Col xs={24} md={16}>
-                <div ref={dropdownRef} className="relative">
-                  <Form.Item
-                    label="Vendor / Customer Name"
-                    required
-                    validateStatus={errors.billToName ? 'error' : ''}
-                    help={errors.billToName}>
+                <Form.Item
+                  label="Vendor / Customer Name"
+                  required
+                  validateStatus={errors.billToName ? 'error' : ''}
+                  help={errors.billToName}>
+                  <AutoComplete
+                    value={form.billToName}
+                    options={vendorAutoCompleteOptions}
+                    listHeight={260}
+                    style={{ width: '100%' }}
+                    getPopupContainer={() => document.body}
+                    onChange={(val) => {
+                      updateField('billToName', val);
+                      setMatchedVendor(null);
+                    }}
+                    onSelect={(_val, option) => {
+                      const chosen = (option as { vendor?: Vendor })?.vendor;
+                      if (chosen) handleSelectVendor(chosen);
+                    }}
+                    popupRender={(menu) => (
+                      <div>
+                        <div className="flex items-center justify-between px-3 py-1.5 text-[11px] font-bold text-muted uppercase tracking-wider border-b border-border-subtle">
+                          <span className="flex items-center gap-1.5">
+                            <Search size={12} /> Database Vendors ({filteredVendors.length})
+                          </span>
+                          <span className="text-[10px] font-normal">Click to autofill</span>
+                        </div>
+                        {filteredVendors.length > 0 ? (
+                          menu
+                        ) : (
+                          <div className="px-4 py-3 text-xs text-muted text-center">
+                            No registered vendor matching &quot;{form.billToName}&quot;
+                          </div>
+                        )}
+                        {!exactVendorMatch && form.billToName?.trim() && (
+                          <div className="p-2 border-t border-border-subtle">
+                            <Button
+                              block
+                              type="dashed"
+                              icon={<UserPlus size={14} />}
+                              onMouseDown={(e) => e.preventDefault()}
+                              onClick={() => setShowExtraVendorDetails(true)}>
+                              Create new vendor &quot;{form.billToName}&quot; in database
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+                    )}>
                     <Input
-                      prefix={<Search size={14} className="text-gray-400" />}
-                      value={form.billToName}
-                      onChange={(e) => {
-                        updateField('billToName', e.target.value);
-                        setIsDropdownOpen(true);
-                        setMatchedVendor(null);
-                      }}
-                      onFocus={() => setIsDropdownOpen(true)}
+                      prefix={<Search size={14} className="text-muted" />}
                       placeholder="e.g. Acme Corporation Pvt Ltd (type to search database)"
                     />
-                  </Form.Item>
-
-                  {isDropdownOpen && (
-                    <div className="absolute left-0 right-0 top-[62px] z-[1050] max-h-72 overflow-y-auto bg-white rounded-xl shadow-xl border border-gray-200 p-2 space-y-1">
-                      {filteredVendors.length > 0 ? (
-                        <>
-                          <div className="flex items-center justify-between px-3 py-1 text-[11px] font-bold text-gray-400 uppercase tracking-wider">
-                            <span className="flex items-center gap-1.5">
-                              <Search size={12} /> Database Vendors ({filteredVendors.length})
-                            </span>
-                            <span className="text-[10px] font-normal">Click to autofill</span>
-                          </div>
-                          {filteredVendors.map((v: Vendor) => (
-                            <button
-                              key={v.vendor_id || v.id}
-                              type="button"
-                              onMouseDown={(e) => e.preventDefault()}
-                              onClick={() => handleSelectVendor(v)}
-                              className="w-full text-left px-3 py-2 rounded-lg hover:bg-gray-50 flex items-start justify-between gap-3 transition group">
-                              <div>
-                                <div className="text-sm font-semibold text-gray-900 flex items-center gap-2">
-                                  <span>{v.vendor_name || v.name}</span>
-                                  <Tag>{v.vendor_type || 'Company'}</Tag>
-                                </div>
-                                <div className="text-xs text-gray-500 flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-0.5">
-                                  {(v.vendor_phoneNo || v.vendor_phone_no || v.phone) && (
-                                    <span className="flex items-center gap-1 text-gray-700">
-                                      <Phone size={11} className="text-gray-400" />
-                                      {v.vendor_phoneNo || v.vendor_phone_no || v.phone}
-                                    </span>
-                                  )}
-                                  {(v.vendor_city || v.city) && <span>{v.vendor_city || v.city}</span>}
-                                  {(v.vendor_gstin || v.gstin) && (
-                                    <span className="font-mono text-[11px]">
-                                      GST: {v.vendor_gstin || v.gstin}
-                                    </span>
-                                  )}
-                                </div>
-                              </div>
-                              <Tag color="geekblue">Autofill</Tag>
-                            </button>
-                          ))}
-                        </>
-                      ) : (
-                        <div className="px-4 py-3 text-xs text-gray-500 text-center">
-                          No registered vendor matching &quot;{form.billToName}&quot;
-                        </div>
-                      )}
-
-                      {!exactVendorMatch && form.billToName?.trim() && (
-                        <div className="pt-1 mt-1 border-t border-gray-100">
-                          <Button
-                            block
-                            type="dashed"
-                            icon={<UserPlus size={14} />}
-                            onMouseDown={(e) => e.preventDefault()}
-                            onClick={() => {
-                              setIsDropdownOpen(false);
-                              setShowExtraVendorDetails(true);
-                            }}>
-                            Create new vendor &quot;{form.billToName}&quot; in database
-                          </Button>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
+                  </AutoComplete>
+                </Form.Item>
               </Col>
 
               <Col xs={24} md={8}>
@@ -797,22 +799,17 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
             {form.billToName?.trim() && !exactVendorMatch && (
               <Card
                 size="small"
-                style={{
-                  background: '#EFF6FF',
-                  borderColor: '#BFDBFE',
-                  borderRadius: 12,
-                  marginTop: 4,
-                }}>
+                className="bg-primary/5 border-primary/20 rounded-xl mt-1">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0">
+                    <div className="w-8 h-8 rounded-lg bg-primary text-white flex items-center justify-center shrink-0">
                       <UserPlus size={16} />
                     </div>
                     <div>
-                      <div className="text-xs font-bold text-gray-900">
+                      <div className="text-xs font-bold text-foreground">
                         Save &quot;{form.billToName}&quot; to Vendor Database?
                       </div>
-                      <div className="text-[11px] text-gray-600">
+                      <div className="text-[11px] text-muted">
                         Store this vendor so phone number, GSTIN, and address autofill next time.
                       </div>
                     </div>
@@ -992,9 +989,9 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
 
             <Card
               size="small"
-              style={{ borderRadius: 12, background: '#F9FAFB' }}
+              className="bg-surface-subtle border-border-subtle rounded-xl"
               title={
-                <span className="font-bold text-gray-900 text-sm flex items-center gap-1.5">
+                <span className="font-bold text-foreground text-sm flex items-center gap-1.5">
                   <IndianRupee size={16} className="text-emerald-600" /> Billed Items
                 </span>
               }
@@ -1193,17 +1190,17 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
             <Col xs={24} md={12}>
               <Card
                 size="small"
-                style={{ borderRadius: 12, background: '#F9FAFB', height: '100%' }}>
+                className="bg-surface-subtle border-border-subtle rounded-xl h-full">
                 <div className="space-y-2 text-xs">
-                  <div className="flex justify-between items-center text-gray-600">
+                  <div className="flex justify-between items-center text-muted">
                     <span>Sub Total (Taxable Value)</span>
-                    <span className="font-mono font-semibold text-gray-900">
+                    <span className="font-mono font-semibold text-foreground">
                       ₹{subTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                     </span>
                   </div>
-                  <div className="flex justify-between items-center text-gray-600">
+                  <div className="flex justify-between items-center text-muted">
                     <span>GST ({form.gstRate}%)</span>
-                    <span className="font-mono font-semibold text-gray-900">
+                    <span className="font-mono font-semibold text-foreground">
                       ₹{gstAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                     </span>
                   </div>
@@ -1213,14 +1210,14 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
 
                 <div className="flex justify-between items-baseline">
                   <div>
-                    <span className="text-xs font-bold uppercase tracking-wider text-gray-500 block">
+                    <span className="text-xs font-bold uppercase tracking-wider text-muted block">
                       Total Amount Due
                     </span>
-                    <span className="text-[11px] text-gray-400">
+                    <span className="text-[11px] text-muted">
                       Includes all applicable taxes
                     </span>
                   </div>
-                  <span className="text-2xl font-black font-mono text-gray-900">
+                  <span className="text-2xl font-black font-mono text-foreground">
                     ₹{total.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                   </span>
                 </div>
@@ -1229,16 +1226,18 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
           </Row>
 
           {/* Net Amount Banner */}
-          <div className="p-4 rounded-xl bg-gray-900 text-white flex justify-between items-center">
+          <div className="p-4 rounded-xl bg-primary/10 border border-primary/20 flex justify-between items-center">
             <div>
-              <p className="text-xs text-gray-400 font-medium m-0">Total Invoice Amount</p>
-              <p className="text-xl font-bold font-mono mt-0.5 m-0">
+              <p className="text-xs text-muted font-medium m-0">Total Invoice Amount</p>
+              <p className="text-xl font-bold font-mono text-primary mt-0.5 m-0">
                 ₹{total.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
               </p>
             </div>
           </div>
         </div>
       </Form>
+        </div>
+      </ConfigProvider>
     </Modal>
   );
 };
