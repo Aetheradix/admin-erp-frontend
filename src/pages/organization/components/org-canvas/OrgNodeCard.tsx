@@ -89,7 +89,7 @@ export function OrgNodeCard({
             : ''
       } ${
         isSelected
-          ? 'ring-2 ring-[#e8583a] ring-offset-2 ring-offset-[#faf9f8] shadow-md border-[#e8583a]'
+          ? 'ring-2 ring-primary ring-offset-2 ring-offset-[var(--bg-page)] shadow-md border-primary'
           : ''
       } ${isMatched && !isSelected ? 'ring-2 ring-primary/80 shadow-md' : ''} ${
         node.isDeptHead ? 'border-l-4' : ''

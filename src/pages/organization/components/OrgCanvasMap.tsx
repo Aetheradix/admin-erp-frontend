@@ -94,13 +94,13 @@ export const OrgCanvasMap = ({
       onPointerDown={transform.handlePointerDown}
       onPointerMove={transform.handlePointerMove}
       onPointerUp={transform.handlePointerUp}
-      className="relative w-full h-full min-h-160 flex-1 overflow-hidden select-none bg-[#faf9f8] text-slate-800 cursor-grab active:cursor-grabbing font-sans"
+      className="relative w-full h-full min-h-160 flex-1 overflow-hidden select-none bg-[var(--bg-page)] text-foreground cursor-grab active:cursor-grabbing font-sans"
       style={{ touchAction: 'none' }}>
       <DotGridBackground zoom={transform.zoom} pan={transform.pan} />
 
       {filterEval.hasFilter && filterEval.isEmptyMatch && (
-        <div className="absolute top-8 left-1/2 -translate-x-1/2 z-30 px-5 py-2.5 rounded-full bg-white/95 border border-slate-200 shadow-lg text-xs font-semibold text-slate-700 flex items-center gap-2 backdrop-blur-md animate-in fade-in">
-          <Search size={14} className="text-[#e8583a]" />
+        <div className="absolute top-4 sm:top-8 left-1/2 -translate-x-1/2 z-30 max-w-[calc(100%-2rem)] px-4 sm:px-5 py-2.5 rounded-full bg-[var(--bg-card)] border border-border-subtle shadow-lg text-xs font-semibold text-foreground flex items-center gap-2 backdrop-blur-md animate-in fade-in">
+          <Search size={14} className="text-primary shrink-0" />
           <span>No one matches &ldquo;{searchQuery}&rdquo;</span>
         </div>
       )}
@@ -123,7 +123,7 @@ export const OrgCanvasMap = ({
               key={connector.id}
               d={connector.path}
               fill="none"
-              stroke={connector.isHighlighted ? '#e8583a' : '#cbd5e1'}
+              stroke={connector.isHighlighted ? 'var(--primary)' : 'var(--border-hover)'}
               strokeWidth={connector.isHighlighted ? 2.5 : 2}
               strokeLinecap="round"
               className="transition-[stroke,stroke-width] duration-300"

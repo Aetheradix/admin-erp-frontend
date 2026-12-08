@@ -15,7 +15,7 @@ export function DotGridBackground({ zoom, pan }: DotGridBackgroundProps) {
           height={24 * zoom}
           patternUnits="userSpaceOnUse"
           patternTransform={`translate(${pan.x % (24 * zoom)}, ${pan.y % (24 * zoom)})`}>
-          <circle cx="2" cy="2" r="1.2" fill="#cbd5e1" />
+          <circle cx="2" cy="2" r="1.2" fill="var(--border-hover)" />
         </pattern>
       </defs>
       <rect width="100%" height="100%" fill="url(#light-dot-grid-pattern)" />

@@ -36,10 +36,10 @@ export function HierarchyMapView({
   onHiddenCountChange,
 }: HierarchyMapViewProps) {
   return (
-    <div className="w-full h-[calc(100vh-210px)] min-h-[640px] rounded-2xl overflow-hidden border border-slate-200 shadow-sm relative bg-[#faf9f8]">
+    <div className="relative h-[calc(100vh-210px)] min-h-[420px] w-full overflow-hidden rounded-2xl border border-border-subtle bg-[var(--bg-page)] shadow-sm sm:min-h-[560px]">
       {isLoading ? (
-        <div className="flex flex-col items-center justify-center h-full gap-3 text-slate-500">
-          <RefreshCw size={24} className="animate-spin text-[#e8583a]" />
+        <div className="flex flex-col items-center justify-center h-full gap-3 text-muted-foreground">
+          <RefreshCw size={24} className="animate-spin text-primary" />
           <span className="text-xs font-bold">Loading interactive organizational map...</span>
         </div>
       ) : rootUsers.length === 0 ? (

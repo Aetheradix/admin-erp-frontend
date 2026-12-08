@@ -1,8 +1,6 @@
-import { Divider, Input as AntInput, Select as AntSelect } from 'antd';
+import { useEffect } from 'react';
+import { Button, Divider, Form, Input, Modal, Select } from 'antd';
 import { MapPin, Plus } from 'lucide-react';
-import { Dialog } from '@/components/ui/composed/Dialog';
-import { Input } from '@/components/ui/primitives/Input';
-import { Button } from '@/components/ui/primitives/Button';
 import type { Office } from '@/store/api/attendanceSlice';
 import { InternationalPhoneInput } from '../../components/InternationalPhoneInput';
 import type { CompanyInfoState } from '../types';
@@ -32,119 +30,156 @@ export function EditCompanyProfileModal({
   onSave,
   onAddLocation,
 }: EditCompanyProfileModalProps) {
-  const labelClass = 'text-[10px] font-extrabold text-muted uppercase tracking-[0.2em]';
+  const [form] = Form.useForm<CompanyInfoState>();
+
+  useEffect(() => {
+    if (visible) form.setFieldsValue(editForm);
+  }, [visible, form]);
+
+  const syncForm = (_changed: Partial<CompanyInfoState>, values: CompanyInfoState) => {
+    setEditForm({ ...editForm, ...values });
+  };
 
   return (
-    <Dialog
-      visible={visible}
-      onHide={onHide}
-      header="Edit Company Information"
-      modal
-      className="w-full max-w-4xl mx-4"
-      contentClassName="p-8"
-      headerClassName="px-8 pt-8 pb-4 text-xl font-black tracking-tight border-none"
-      pt={{
-        root: { className: 'rounded-2xl overflow-hidden border-none shadow-2xl bg-white' },
-        mask: { className: 'backdrop-blur-md bg-black/40' },
-      }}>
-      <div className="flex flex-col gap-5">
-        <div className="grid grid-cols-2 gap-4">
-          <div className="flex flex-col gap-2">
-            <label className={labelClass}>Company Legal Name</label>
-            <Input
-              value={editForm.name}
-              onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
-            />
-          </div>
-          <div className="flex flex-col gap-2">
-            <label className={labelClass}>Industry Sector</label>
-            <Input
-              value={editForm.industry}
-              onChange={(e) => setEditForm({ ...editForm, industry: e.target.value })}
-            />
-          </div>
-        </div>
-
-        <div className="flex flex-col gap-2">
-          <label className={labelClass}>Tagline / Headline</label>
-          <Input
-            value={editForm.tagline}
-            onChange={(e) => setEditForm({ ...editForm, tagline: e.target.value })}
-          />
-        </div>
-
-        <div className="flex flex-col gap-2">
-          <label className={labelClass}>Company Overview & Description</label>
-          <AntInput.TextArea
-            rows={3}
-            value={editForm.description}
-            onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
-            placeholder="Enter comprehensive company description..."
-            className="w-full !rounded-md !bg-white !text-foreground !text-sm !font-medium !border-border-subtle hover:!border-primary/50 focus:!border-primary !shadow-xs resize-none"
-          />
-        </div>
-
-        <div className="grid grid-cols-3 gap-4">
-          <div className="flex flex-col gap-2">
-            <label className={labelClass}>Official Website</label>
-            <Input
-              value={editForm.website}
-              onChange={(e) => setEditForm({ ...editForm, website: e.target.value })}
-            />
-          </div>
-          <div className="flex flex-col gap-2">
-            <label className={labelClass}>Contact Email</label>
-            <Input
-              value={editForm.email}
-              onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
-            />
-          </div>
-          <div className="flex flex-col gap-2">
-            <label className={labelClass}>Phone Number</label>
-            <InternationalPhoneInput
-              countryCode={editForm.phone_country_code || '+1'}
-              phoneNumber={editForm.phone_number || ''}
-              error={phoneError}
-              onChange={(code, num) => {
-                setEditForm({
-                  ...editForm,
-                  phone_country_code: code,
-                  phone_number: num,
-                  phone: `${code} ${num}`.trim(),
-                });
-                if (phoneError) setPhoneError('');
-              }}
-            />
-          </div>
-        </div>
-
-        <div className="flex flex-col gap-2">
-          <div className="flex items-center justify-between">
-            <label className={labelClass}>Global Headquarters Address</label>
-            <button
-              type="button"
-              onClick={onAddLocation}
-              className="inline-flex items-center gap-1 text-[11px] font-bold text-primary hover:text-primary/80 transition-colors cursor-pointer">
-              <Plus size={12} />
-              Add New Location
-            </button>
-          </div>
-
-          <AntSelect
-            value={editForm.hq_office_id || undefined}
-            placeholder="Select headquarters location..."
+    <Modal
+      open={visible}
+      onCancel={onHide}
+      title="Edit company information"
+      width="min(900px, calc(100vw - 24px))"
+      centered
+      destroyOnClose
+      mask={{ closable: !isSaving }}
+      closable={!isSaving}
+      styles={{
+        root: { padding: 0, overflow: 'hidden' },
+        header: { padding: '20px 24px', marginBottom: 0, borderBottom: '1px solid var(--border)' },
+        body: { padding: '20px 24px', maxHeight: 'min(70vh, 680px)', overflowY: 'auto' },
+        footer: { padding: '16px 24px', marginTop: 0, borderTop: '1px solid var(--border)' },
+      }}
+      footer={
+        <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+          <Button size="large" onClick={onHide} disabled={isSaving} className="w-full sm:w-auto">
+            Cancel
+          </Button>
+          <Button
+            type="primary"
             size="large"
-            showSearch
-            optionFilterProp="label"
-            className="w-full text-sm [&_.ant-select-selector]:!min-h-[46px] [&_.ant-select-selector]:!py-1 [&_.ant-select-selector]:!rounded-md [&_.ant-select-selector]:!border-border-subtle [&_.ant-select-selector]:!bg-white [&_.ant-select-selection-item]:!font-medium [&_.ant-select-selection-placeholder]:!text-muted/60"
-            onChange={(val) => {
-              const selectedId = Number(val);
-              const selectedOffice = offices.find((office) => office.id === selectedId);
+            htmlType="submit"
+            form="company-profile-form"
+            loading={isSaving}
+            className="w-full sm:w-auto">
+            Save changes
+          </Button>
+        </div>
+      }>
+      <Form<CompanyInfoState>
+        id="company-profile-form"
+        form={form}
+        layout="vertical"
+        requiredMark="optional"
+        onValuesChange={syncForm}
+        onFinish={onSave}
+        initialValues={editForm}
+        className="company-profile-form">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5">
+          <Form.Item
+            label="Company legal name"
+            name="name"
+            rules={[
+              { required: true, whitespace: true, message: 'Enter the company legal name.' },
+            ]}>
+            <Input size="large" placeholder="Company name" autoComplete="organization" />
+          </Form.Item>
+          <Form.Item label="Industry sector" name="industry">
+            <Input size="large" placeholder="e.g. Technology" />
+          </Form.Item>
+        </div>
+
+        <Form.Item label="Tagline / headline" name="tagline">
+          <Input size="large" placeholder="A short description of your company" />
+        </Form.Item>
+
+        <Form.Item label="Company overview & description" name="description">
+          <Input.TextArea
+            rows={4}
+            maxLength={2000}
+            showCount
+            placeholder="Share an overview of your company"
+            className="resize-y"
+          />
+        </Form.Item>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-5">
+          <Form.Item
+            label="Official website"
+            name="website"
+            rules={[{ type: 'url', warningOnly: true, message: 'Enter a valid website URL.' }]}>
+            <Input size="large" placeholder="https://example.com" autoComplete="url" />
+          </Form.Item>
+          <Form.Item
+            label="Contact email"
+            name="email"
+            rules={[{ type: 'email', warningOnly: true, message: 'Enter a valid email address.' }]}>
+            <Input size="large" placeholder="name@company.com" autoComplete="email" />
+          </Form.Item>
+        </div>
+
+        <Form.Item
+          label="Phone number"
+          validateStatus={phoneError ? 'error' : undefined}
+          help={phoneError || undefined}>
+          <InternationalPhoneInput
+            countryCode={editForm.phone_country_code || '+1'}
+            phoneNumber={editForm.phone_number || ''}
+            error={phoneError}
+            onChange={(code, number) => {
               setEditForm({
                 ...editForm,
-                hq_office_id: selectedId || null,
-                address: selectedOffice?.address || editForm.address,
+                phone_country_code: code,
+                phone_number: number,
+                phone: `${code} ${number}`.trim(),
               });
+              form.setFieldsValue({
+                phone_country_code: code,
+                phone_number: number,
+                phone: `${code} ${number}`.trim(),
+              });
+              if (phoneError) setPhoneError('');
+            }}
+          />
+        </Form.Item>
+
+        <Form.Item
+          label={
+            <div className="flex w-full flex-wrap items-center justify-between gap-2">
+              <span>Global headquarters</span>
+              <Button
+                type="link"
+                size="small"
+                icon={<Plus size={14} />}
+                onClick={onAddLocation}
+                className="h-auto px-0">
+                Add new location
+              </Button>
+            </div>
+          }
+          name="hq_office_id">
+          <Select
+            size="large"
+            allowClear
+            showSearch
+            optionFilterProp="label"
+            placeholder="Select headquarters location"
+            onChange={(officeId) => {
+              const selectedOffice = offices.find((office) => office.id === Number(officeId));
+              if (selectedOffice?.address) {
+                form.setFieldsValue({ address: selectedOffice.address });
+                setEditForm({
+                  ...editForm,
+                  hq_office_id: officeId ?? null,
+                  address: selectedOffice.address,
+                });
+              }
             }}
             options={offices.map((office) => ({
               value: office.id,
@@ -157,72 +192,52 @@ export function EditCompanyProfileModal({
               const data = option.data as { name: string; address?: string; isHq?: boolean };
               return (
                 <div className="flex items-start gap-2.5 py-1">
-                  <div className="w-6 h-6 rounded bg-primary/10 flex items-center justify-center text-primary shrink-0 mt-0.5">
+                  <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
                     <MapPin size={13} />
-                  </div>
-                  <div className="flex flex-col min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="font-semibold text-foreground text-xs">{data.name}</span>
+                  </span>
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="flex flex-wrap items-center gap-2 text-xs font-semibold text-foreground">
+                      {data.name}
                       {data.isHq && (
-                        <span className="text-[10px] bg-primary/10 text-primary px-1.5 py-0.2 rounded font-bold">
+                        <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] text-primary">
                           Current HQ
                         </span>
                       )}
-                    </div>
-                    <span className="text-[11px] text-muted truncate max-w-[500px]">
+                    </span>
+                    <span className="truncate text-[11px] text-muted">
                       {data.address || 'No address specified'}
                     </span>
-                  </div>
+                  </span>
                 </div>
               );
             }}
             notFoundContent={
-              <div className="py-4 px-3 text-center">
-                <div className="text-xs text-muted mb-2 font-medium">
-                  No office locations added yet
+              <div className="px-3 py-4 text-center text-xs text-muted">
+                No office locations added yet
+                <div>
+                  <Button type="link" size="small" onClick={onAddLocation}>
+                    Add a location
+                  </Button>
                 </div>
-                <button
-                  type="button"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={onAddLocation}
-                  className="inline-flex items-center gap-1.5 text-xs font-bold text-primary hover:text-primary/80 transition-colors cursor-pointer">
-                  <Plus size={13} />
-                  Add New Location
-                </button>
               </div>
             }
             dropdownRender={(menu) => (
-              <div>
+              <>
                 {menu}
-                <Divider style={{ margin: '4px 0' }} />
-                <div
-                  className="px-3 py-2 flex items-center justify-between hover:bg-primary/5 cursor-pointer rounded-b transition-colors"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={onAddLocation}>
-                  <span className="text-xs font-bold text-primary flex items-center gap-1.5">
-                    <Plus size={14} />
-                    Add New Location
-                  </span>
-                  <span className="text-[10px] text-muted font-medium">
-                    Go to Offices & Branches
-                  </span>
-                </div>
-              </div>
+                <Divider className="my-1" />
+                <Button
+                  type="text"
+                  block
+                  icon={<Plus size={14} />}
+                  onClick={onAddLocation}
+                  className="justify-start text-primary">
+                  Add new location · Offices & branches
+                </Button>
+              </>
             )}
           />
-        </div>
-
-        <div className="flex justify-end gap-3 pt-4 border-t border-border-subtle">
-          <Button variant="ghost" label="Cancel" onClick={onHide} className="rounded-md!" />
-          <Button
-            label={isSaving ? 'Saving...' : 'Save Changes'}
-            disabled={isSaving}
-            onClick={onSave}
-            icon="pi pi-check"
-            className="rounded-md! px-8!"
-          />
-        </div>
-      </div>
-    </Dialog>
+        </Form.Item>
+      </Form>
+    </Modal>
   );
 }
