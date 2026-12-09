@@ -1,4 +1,5 @@
 import { FormField } from '@/components/ui/composed/FormField';
+import { PhoneInput } from '@/components/ui/composed/PhoneInput';
 import { Button } from '@/components/ui/primitives/Button';
 import { Input } from '@/components/ui/primitives/Input';
 import { Select } from '@/components/ui/primitives/Select';
@@ -171,15 +172,14 @@ export const ProfileForm = ({ initialData, onSave, onCancel }: ProfileFormProps)
             id="profile-phone"
             error={errors.contactNo}
             className="mb-0">
-            <Input
+            <PhoneInput
               id="profile-phone"
               value={formData.contactNo}
-              onChange={(e) => {
-                setFormData({ ...formData, contactNo: e.target.value });
+              onChange={(val) => {
+                setFormData({ ...formData, contactNo: val });
                 if (errors.contactNo) setErrors({ ...errors, contactNo: '' });
               }}
-              placeholder="+1 (555) 000-0000"
-              className="h-11 rounded-xl font-mono"
+              className="h-11 rounded-xl"
             />
           </FormField>
         </div>

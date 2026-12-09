@@ -366,6 +366,9 @@ export interface Project {
   category: string;
   participants?: number;
   progress?: number;
+  progressDone?: number;
+  progressTotal?: number;
+  progressUnit?: 'tasks' | 'sprints';
   status?: string;
   leadId?: string;
   startDate?: string;

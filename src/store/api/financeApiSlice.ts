@@ -39,6 +39,22 @@ export interface GetNextPayslipNumberParams {
   employeeCode?: string;
 }
 
+export interface NextInvoiceNumberResponse {
+  nextInvoiceNumber: string;
+  sequence: number;
+  year: number;
+  month: number;
+  yy: string;
+  mm: string;
+  prefix: string;
+}
+
+export interface GetNextInvoiceNumberParams {
+  date?: string;
+  year?: number | string;
+  month?: number | string;
+}
+
 export interface CreateSalarySlipPayload {
   // Target Employee (Recipient receiving slip)
   user_id: number;
@@ -283,7 +299,10 @@ const mapSalarySlipResponse = (payload: any) => {
           ? slip.earnings
           : [
               { name: 'Basic Salary', amount: Number(slip.basic_salary || 0) },
-              { name: 'House Rent Allowance (HRA)', amount: Number(slip.house_rent_allowance || 0) },
+              {
+                name: 'House Rent Allowance (HRA)',
+                amount: Number(slip.house_rent_allowance || 0),
+              },
               { name: 'Special Allowance', amount: Number(slip.special_allowance || 0) },
               { name: 'Conveyance Allowance', amount: Number(slip.conveyance_allowance || 0) },
               { name: 'Bonus', amount: Number(slip.bonus || 0) },
@@ -555,6 +574,21 @@ export const financeApiSlice = apiSlice.injectEndpoints({
       providesTags: ['Invoices'],
     }),
 
+    // Auto-fetch next invoice number from database
+    getNextInvoiceNumber: builder.query<
+      NextInvoiceNumberResponse,
+      GetNextInvoiceNumberParams | void
+    >({
+      query: (params) => ({
+        url: '/finance/invoices/next-number',
+        params: params || {},
+      }),
+      transformResponse: (response: any) => {
+        return response?.data ?? response;
+      },
+      providesTags: ['Invoices'],
+    }),
+
     getInvoiceDetails: builder.query<any, string | number>({
       query: (id) => `/finance/invoices/${id}`,
       transformResponse: (response: any) => response?.data ?? response,
@@ -749,10 +783,7 @@ export const financeApiSlice = apiSlice.injectEndpoints({
     }),
 
     // Get Next Unique Payslip Number (Guaranteed month-wide uniqueness)
-    getNextPayslipNumber: builder.query<
-      NextPayslipNumberResponse,
-      GetNextPayslipNumberParams
-    >({
+    getNextPayslipNumber: builder.query<NextPayslipNumberResponse, GetNextPayslipNumberParams>({
       query: (params) => {
         const search = new URLSearchParams();
         if (params.month !== undefined && params.month !== null) {
@@ -783,6 +814,7 @@ export const {
   useGetSalarySlipByIdQuery,
   useLazyGetSalarySlipByIdQuery,
   useGetSalarySlipsByEmployeeIdQuery,
+  useLazyGetSalarySlipsByEmployeeIdQuery,
   useCreateSalarySlipMutation,
   useUpdateSalarySlipMutation,
   useDeleteSalarySlipMutation,
@@ -801,6 +833,8 @@ export const {
   // Invoice CRUD Hooks
   useGetInvoicesQuery,
   useLazyGetInvoicesQuery,
+  useGetNextInvoiceNumberQuery,
+  useLazyGetNextInvoiceNumberQuery,
   useGetInvoiceDetailsQuery,
   useCreateInvoiceMutation,
   useUpdateInvoiceMutation,

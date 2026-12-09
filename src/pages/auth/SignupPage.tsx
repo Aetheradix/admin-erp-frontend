@@ -1,13 +1,11 @@
 import { AuthLayout } from '@/components/layouts/AuthLayout';
-import { FormField } from '@/components/ui/composed/FormField';
+import { PhoneInput } from '@/components/ui/composed/PhoneInput';
 import { showToast } from '@/components/ui/composed/Toast.utils';
-import { Button } from '@/components/ui/primitives/Button';
-import { Input } from '@/components/ui/primitives/Input';
-import { Select } from '@/components/ui/primitives/Select';
+import { validateCompositePhone } from '@/utils/countryCodes';
+import { Button, Col, Form, Input, Row, Select } from 'antd';
 import { useGetDepartmentsQuery, useRegisterMutation } from '@/store/api/authApiSlice';
-import { useEffect, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Eye, EyeOff } from 'lucide-react';
 
 const SignupPage = () => {
   const [username, setUsername] = useState('');
@@ -15,36 +13,30 @@ const SignupPage = () => {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [contactNumber, setContactNumber] = useState('');
-  const [department, setDepartment] = useState('');
+  const [selectedDepartment, setSelectedDepartment] = useState('');
   const [isSuccess, setIsSuccess] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
   const navigate = useNavigate();
   const [register, { isLoading: isRegistering }] = useRegisterMutation();
   const { data: departmentsData, isLoading: isLoadingDepts } = useGetDepartmentsQuery({});
 
-  const deptOptions = (departmentsData as { data?: { department_name: string }[] })?.data?.map(
-    (dep) => ({ label: dep.department_name, value: dep.department_name })
+  const deptOptions = useMemo(
+    () =>
+      (departmentsData as { data?: { department_name: string }[] })?.data?.map((dep) => ({
+        label: dep.department_name,
+        value: dep.department_name,
+      })) || [],
+    [departmentsData]
   );
 
-  useEffect(() => {
-    if (Array.isArray(deptOptions) && deptOptions.length > 0 && !department) {
-      const firstDept = deptOptions[0];
-      if (firstDept) {
-        queueMicrotask(() => {
-          setDepartment(firstDept.value);
-        });
-      }
-    }
-  }, [deptOptions, department]);
+  const department = selectedDepartment || deptOptions[0]?.value || '';
 
-  const getPasswordScore = (password: string) => {
+  const getPasswordScore = (val: string) => {
     let score = 0;
-    if (password.length >= 8) score++;
-    if (/[A-Z]/.test(password)) score++;
-    if (/[a-z]/.test(password)) score++;
-    if (/[0-9]/.test(password)) score++;
-    if (/[^A-Za-z0-9]/.test(password)) score++;
-
+    if (val.length >= 8) score++;
+    if (/[A-Z]/.test(val)) score++;
+    if (/[a-z]/.test(val)) score++;
+    if (/[0-9]/.test(val)) score++;
+    if (/[^A-Za-z0-9]/.test(val)) score++;
     return score;
   };
   const passwordScore = getPasswordScore(password);
@@ -52,17 +44,15 @@ const SignupPage = () => {
   const passwordStrength = (() => {
     if (!password) return null;
     if (passwordScore <= 2) return { label: 'Weak', color: 'text-red-500' };
-    if (passwordScore === 3 || passwordScore === 4)
+    if (passwordScore === 3 || passwordScore === 4) {
       return { label: 'Medium', color: 'text-yellow-500' };
+    }
     return { label: 'Strong', color: 'text-green-600' };
   })();
 
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  const phoneRegex = /^[4-9]\d{9}$/;
 
-  const handleSignup = async (e: React.FormEvent) => {
-    e.preventDefault();
-
+  const handleSignup = async () => {
     if (!username.trim()) {
       showToast({
         severity: 'error',
@@ -103,11 +93,12 @@ const SignupPage = () => {
       return;
     }
 
-    if (!phoneRegex.test(contactNumber)) {
+    const phoneCheck = validateCompositePhone(contactNumber);
+    if (!phoneCheck.valid) {
       showToast({
         severity: 'error',
         summary: 'Error',
-        detail: 'Enter a valid 10-digit mobile number',
+        detail: phoneCheck.message || 'Enter a valid mobile number',
         life: 3000,
       });
       return;
@@ -185,14 +176,12 @@ const SignupPage = () => {
       setIsSuccess(true);
     } catch (err: unknown) {
       const error = err as { data?: { message?: string } };
-
       showToast({
         severity: 'error',
         summary: 'Error',
         detail: error.data?.message || 'Signup failed',
         life: 3000,
       });
-
       console.error('Signup failed', err);
     }
   };
@@ -214,9 +203,10 @@ const SignupPage = () => {
             </p>
           </div>
           <Button
-            onClick={() => navigate('/auth/login')}
-            variant="primary"
-            className="w-full h-14 rounded-2xl! shadow-lg shadow-emerald-500/20 font-black tracking-widest text-sm">
+            type="primary"
+            block
+            size="large"
+            onClick={() => navigate('/auth/login')}>
             GO TO LOGIN
           </Button>
         </div>
@@ -228,91 +218,91 @@ const SignupPage = () => {
     <AuthLayout
       title="Create Your Account"
       subtitle="ENTER YOUR DETAILS TO REGISTER ON AETHERERP WORKSPACE.">
-      <form onSubmit={handleSignup} className="space-y-5">
-        <FormField label="Full Name" required>
+      <Form layout="vertical" onFinish={() => void handleSignup()} className="space-y-3">
+        <Form.Item label="Full Name" required>
           <Input
-            type="text"
+            size="large"
             placeholder="e.g. Ameer Ismail"
             value={username}
             onChange={(e) => setUsername(e.target.value)}
-            className="h-14 rounded-2xl!"
           />
-        </FormField>
+        </Form.Item>
 
-        <FormField label="Work Email" required>
+        <Form.Item label="Work Email" required>
           <Input
+            size="large"
             type="email"
             placeholder="e.g. agimonopoly@gmail.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="h-14 rounded-2xl!"
           />
-        </FormField>
+        </Form.Item>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <FormField label="Contact Number" required>
-            <Input
-              type="text"
-              placeholder="e.g. 9876543210"
-              value={contactNumber}
-              onChange={(e) => setContactNumber(e.target.value.replace(/\D/g, '').slice(0, 10))}
-              className="h-14 rounded-2xl!"
-            />
-          </FormField>
+        <Row gutter={[12, 0]}>
+          <Col xs={24} md={12}>
+            <Form.Item style={{ marginBottom: 14 }}>
+              <PhoneInput
+                id="signup-phone"
+                label="Contact Number"
+                required
+                value={contactNumber}
+                onChange={setContactNumber}
+                className="rounded-xl!"
+              />
+            </Form.Item>
+          </Col>
 
-          <FormField label="Department">
-            <Select
-              value={department}
-              options={deptOptions}
-              onChange={(e) => setDepartment(e.value)}
-              placeholder={isLoadingDepts ? 'Loading...' : 'Select Department'}
-              className="h-14 rounded-2xl!"
-              loading={isLoadingDepts}
-            />
-          </FormField>
-        </div>
+          <Col xs={24} md={12}>
+            <Form.Item label="Department" style={{ marginBottom: 14 }}>
+              <Select
+                size="large"
+                value={department || undefined}
+                options={deptOptions}
+                onChange={(val) => setSelectedDepartment(val)}
+                placeholder={isLoadingDepts ? 'Loading...' : 'Select Department'}
+                loading={isLoadingDepts}
+              />
+            </Form.Item>
+          </Col>
+        </Row>
 
-        <FormField label="Create Password" required>
-          <div className="relative">
-            <Input
-              type={showPassword ? 'text' : 'password'}
-              placeholder="••••••••"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="h-14 rounded-2xl! pr-12"
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword(!showPassword)}
-              className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700">
-              {showPassword ? <Eye className="h-5 w-5" /> : <EyeOff className="h-5 w-5" />}
-            </button>
-          </div>
-          {password && passwordStrength && (
-            <p className={`text-xs mt-2 font-semibold ${passwordStrength.color}`}>
-              Password strength: {passwordStrength.label}
-            </p>
-          )}
-        </FormField>
+        <Form.Item
+          label="Create Password"
+          required
+          help={
+            password && passwordStrength ? (
+              <span className={`text-xs font-semibold ${passwordStrength.color}`}>
+                Password strength: {passwordStrength.label}
+              </span>
+            ) : undefined
+          }>
+          <Input.Password
+            size="large"
+            placeholder="••••••••"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+        </Form.Item>
 
-        <FormField label="Confirm Password" required>
-          <Input
-            type="password"
+        <Form.Item label="Confirm Password" required>
+          <Input.Password
+            size="large"
             placeholder="••••••••"
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
-            className="h-14 rounded-2xl!"
           />
-        </FormField>
+        </Form.Item>
 
         <Button
-          type="submit"
-          variant="primary"
-          className="w-full h-14 rounded-2xl! shadow-lg shadow-primary/20 font-black tracking-widest text-sm mt-2"
-          loading={isRegistering}>
+          type="primary"
+          htmlType="submit"
+          block
+          size="large"
+          loading={isRegistering}
+          className="mt-2">
           CREATE ACCOUNT
         </Button>
-      </form>
+      </Form>
 
       <div className="mt-8 pt-6 border-t border-border-subtle text-center">
         <p className="text-sm text-muted font-medium">

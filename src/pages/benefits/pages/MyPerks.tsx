@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { AlertTriangle, Award, Sparkles, X } from 'lucide-react';
 
 import { useBenefitsPage } from '../hooks/useBenefits';
 
@@ -75,7 +76,7 @@ export default function MyPerks(): React.JSX.Element {
 
       validUntil: formatDate(userPerk.valid_until),
 
-      icon: userPerk.icon || perk.icon || '🎁',
+      icon: userPerk.icon && userPerk.icon !== '🎁' ? userPerk.icon : perk.icon && perk.icon !== '🎁' ? perk.icon : '',
 
       status: isExpired ? 'Expired' : 'Active',
     };
@@ -84,7 +85,7 @@ export default function MyPerks(): React.JSX.Element {
   if (userPerksLoading) {
     return (
       <div className="min-h-screen bg-gray-50 p-6">
-        <div className="flex min-h-[400px] items-center justify-center">
+        <div className="flex min-h-100 items-center justify-center">
           <div className="text-center">
             <div className="mx-auto mb-3 h-10 w-10 animate-spin rounded-full border-4 border-blue-100 border-t-blue-600" />
 
@@ -98,10 +99,10 @@ export default function MyPerks(): React.JSX.Element {
   if (userPerksError) {
     return (
       <div className="min-h-screen bg-gray-50 p-6">
-        <div className="flex min-h-[400px] items-center justify-center">
+        <div className="flex min-h-100 items-center justify-center">
           <div className="max-w-md rounded-2xl border border-red-100 bg-white p-8 text-center shadow-sm">
-            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-red-50 text-xl">
-              ⚠️
+            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-red-50 text-red-600">
+              <AlertTriangle size={22} />
             </div>
 
             <h2 className="text-lg font-semibold text-gray-900">Unable to load your perks</h2>
@@ -145,27 +146,32 @@ export default function MyPerks(): React.JSX.Element {
       </div>
 
       {/* Banner */}
-      <div className="mb-7 overflow-hidden rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 p-6 text-white">
+      <div className="mb-7 overflow-hidden rounded-2xl bg-linear-to-r from-blue-600 to-indigo-600 p-6 text-white">
         <div className="flex items-center justify-between">
           <div>
             <p className="text-sm text-blue-100">Your Employee Benefits</p>
 
-            <h2 className="mt-1 text-xl font-semibold">Enjoy your perks 🎉</h2>
+            <h2 className="mt-1 text-xl font-semibold flex items-center gap-2">
+              <span>Enjoy your perks</span>
+              <Sparkles size={20} />
+            </h2>
 
             <p className="mt-2 max-w-xl text-sm text-blue-100">
               Explore the recreational benefits provided by your company and make the most of them.
             </p>
           </div>
 
-          <div className="hidden text-6xl md:block">🎁</div>
+          <div className="hidden md:flex h-16 w-16 items-center justify-center rounded-2xl bg-white/15 text-white">
+            <Award size={36} />
+          </div>
         </div>
       </div>
 
       {/* Empty State */}
       {myPerks.length === 0 ? (
         <div className="rounded-2xl border border-gray-200 bg-white p-12 text-center">
-          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-50 text-3xl">
-            🎁
+          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-50 text-blue-600">
+            <Award size={30} />
           </div>
 
           <h3 className="text-lg font-semibold text-gray-900">No perks assigned</h3>
@@ -200,8 +206,8 @@ function PerkCard({ perk, onView }: PerkCardProps): React.JSX.Element {
       <div className="p-5">
         <div className="flex items-start justify-between">
           <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-50 text-2xl">
-              {perk.icon}
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+              {perk.icon ? perk.icon : <Award size={22} />}
             </div>
 
             <div>
@@ -283,8 +289,8 @@ function PerkDetails({ perk, onClose }: { perk: MyPerk; onClose: () => void }): 
         {/* Header */}
         <div className="flex items-center justify-between border-b px-6 py-5">
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-xl">
-              {perk.icon}
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+              {perk.icon ? perk.icon : <Award size={20} />}
             </div>
 
             <div>
@@ -297,8 +303,9 @@ function PerkDetails({ perk, onClose }: { perk: MyPerk; onClose: () => void }): 
           <button
             type="button"
             onClick={onClose}
-            className="text-xl text-gray-400 hover:text-gray-700">
-            ×
+            aria-label="Close modal"
+            className="text-gray-400 hover:text-gray-700 p-1 rounded-lg hover:bg-gray-100">
+            <X size={18} />
           </button>
         </div>
 

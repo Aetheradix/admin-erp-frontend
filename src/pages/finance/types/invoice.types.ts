@@ -2,6 +2,9 @@ export interface InvoiceItem {
   description: string;
   quantity: number;
   rate: number;
+  inventory_item_id?: number;
+  asset_id?: string;
+  available_stock?: number;
 }
 
 export interface InvoiceForm {
@@ -31,6 +34,8 @@ export interface InvoiceForm {
 
   items: InvoiceItem[];
   gstRate: number;
+  cgstRate?: number;
+  sgstRate?: number;
   notes: string;
 }
 
@@ -40,6 +45,8 @@ export interface Invoice {
   amount: number;
   status: 'Paid' | 'Pending' | 'Overdue';
   date: string;
+  createdAt?: string;
+  backendId?: string | number;
   data?: InvoiceForm & {
     invoiceUrl?: string;
   };

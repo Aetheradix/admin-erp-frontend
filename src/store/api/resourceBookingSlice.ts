@@ -30,12 +30,20 @@ export interface CreateResourceRequest {
   is_active?: boolean;
 }
 
+const stripEmojis = (value?: string | null): string => {
+  if (!value) return '';
+  return value
+    .replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+};
+
 const mapResourceType = (type?: string | null): ResourceType => {
   if (!type) return 'Other';
-  const t = type.trim().toLowerCase();
-  if (t === 'room') return 'Room';
-  if (t === 'equipment') return 'Equipment';
-  if (t === 'vehicle') return 'Vehicle';
+  const t = stripEmojis(type).toLowerCase();
+  if (t.includes('room')) return 'Room';
+  if (t.includes('equipment')) return 'Equipment';
+  if (t.includes('vehicle')) return 'Vehicle';
   return 'Other';
 };
 
@@ -66,12 +74,58 @@ const mapBookingStatus = (status?: string): ResourceBookingStatus => {
   }
 };
 
-const transformResource = (raw: any): Resource => ({
+interface RawResourceRecord {
+  id: number;
+  name?: string;
+  type?: string | null;
+  description?: string | null;
+  location?: string | null;
+  capacity?: number | null;
+  status?: string;
+  is_active?: number | boolean;
+  image_url?: string | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+interface RawBookingRecord {
+  id: number;
+  resource_id: number;
+  user_id?: number;
+  booked_by?: number;
+  start_datetime: string;
+  end_datetime: string;
+  purpose?: string | null;
+  notes?: string | null;
+  status?: string;
+  approved_by?: number | null;
+  approved_at?: string | null;
+  created_at?: string;
+  updated_at?: string;
+  resource_name?: string;
+  resource_type?: string | null;
+  resource_location?: string | null;
+  location?: string | null;
+  username?: string;
+  email?: string;
+}
+
+interface RawBookingStats {
+  total?: number;
+  pending?: number;
+  confirmed?: number;
+  rejected?: number;
+  cancelled?: number;
+  completed?: number;
+  byStatus?: Record<string, number | undefined>;
+}
+
+const transformResource = (raw: RawResourceRecord): Resource => ({
   id: raw.id,
-  name: raw.name ?? '',
+  name: stripEmojis(raw.name),
   type: mapResourceType(raw.type),
-  description: raw.description ?? null,
-  location: raw.location ?? null,
+  description: raw.description ? stripEmojis(raw.description) : null,
+  location: raw.location ? stripEmojis(raw.location) : null,
   capacity: raw.capacity ?? null,
   status: mapResourceStatus(raw),
   image_url: raw.image_url ?? null,
@@ -79,23 +133,26 @@ const transformResource = (raw: any): Resource => ({
   updated_at: raw.updated_at,
 });
 
-const transformBooking = (raw: any): ResourceBooking => ({
+const transformBooking = (raw: RawBookingRecord): ResourceBooking => ({
   id: raw.id,
   resource_id: raw.resource_id,
   user_id: raw.user_id ?? raw.booked_by ?? 0,
   start_datetime: raw.start_datetime,
   end_datetime: raw.end_datetime,
-  purpose: raw.purpose ?? null,
-  notes: raw.notes ?? null,
+  purpose: raw.purpose ? stripEmojis(raw.purpose) : null,
+  notes: raw.notes ? stripEmojis(raw.notes) : null,
   status: mapBookingStatus(raw.status),
   approved_by: raw.approved_by ?? null,
   approved_at: raw.approved_at ?? null,
   created_at: raw.created_at,
   updated_at: raw.updated_at,
-  resource_name: raw.resource_name,
+  resource_name: raw.resource_name ? stripEmojis(raw.resource_name) : undefined,
   resource_type: raw.resource_type ? mapResourceType(raw.resource_type) : undefined,
-  resource_location: raw.resource_location ?? raw.location ?? null,
-  username: raw.username,
+  resource_location:
+    raw.resource_location || raw.location
+      ? stripEmojis(raw.resource_location ?? raw.location)
+      : null,
+  username: raw.username ? stripEmojis(raw.username) : undefined,
   email: raw.email,
 });
 
@@ -104,7 +161,7 @@ export const resourceBookingSlice = apiSlice.injectEndpoints({
     // GET ALL RESOURCES
     getResources: builder.query<Resource[], void>({
       query: () => '/schedule/get-all',
-      transformResponse: (response: { success: boolean; data: any[] }) => {
+      transformResponse: (response: { success: boolean; data: RawResourceRecord[] }) => {
         const list = response?.data ?? [];
         return list.map(transformResource);
       },
@@ -127,7 +184,7 @@ export const resourceBookingSlice = apiSlice.injectEndpoints({
     // GET ALL BOOKINGS
     getAllResourceBookings: builder.query<ResourceBooking[], void>({
       query: () => '/schedule',
-      transformResponse: (response: { success: boolean; data: any[] }) => {
+      transformResponse: (response: { success: boolean; data: RawBookingRecord[] }) => {
         const list = response?.data ?? [];
         return list.map(transformBooking);
       },
@@ -137,7 +194,7 @@ export const resourceBookingSlice = apiSlice.injectEndpoints({
     // GET MY BOOKINGS
     getMyResourceBookings: builder.query<ResourceBooking[], void>({
       query: () => '/schedule/my',
-      transformResponse: (response: { success: boolean; data: any[] }) => {
+      transformResponse: (response: { success: boolean; data: RawBookingRecord[] }) => {
         const list = response?.data ?? [];
         return list.map(transformBooking);
       },
@@ -147,7 +204,7 @@ export const resourceBookingSlice = apiSlice.injectEndpoints({
     // GET BOOKING BY ID
     getResourceBookingById: builder.query<ResourceBooking, number>({
       query: (id) => `/schedule/${id}`,
-      transformResponse: (response: { success: boolean; data?: any }) => {
+      transformResponse: (response: { success: boolean; data?: RawBookingRecord }) => {
         if (!response?.data) throw new Error('Resource booking not found');
         return transformBooking(response.data);
       },
@@ -208,7 +265,7 @@ export const resourceBookingSlice = apiSlice.injectEndpoints({
     // BOOKING STATS
     getResourceBookingStats: builder.query<ResourceBookingStats, void>({
       query: () => '/schedule/stats',
-      transformResponse: (response: { success: boolean; data?: any }) => {
+      transformResponse: (response: { success: boolean; data?: RawBookingStats }) => {
         const data = response?.data ?? {};
         const byStatus = data.byStatus ?? {};
         return {

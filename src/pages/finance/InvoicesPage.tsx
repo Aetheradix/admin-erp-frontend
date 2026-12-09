@@ -1,9 +1,9 @@
 import { useState, useEffect, useMemo } from 'react';
 import { PageHeader } from '@/components/ui/composed/PageHeader';
 import { motion } from 'framer-motion';
-import { Table, Modal, message } from 'antd';
+import { Table, Modal, Form, Select, Row, Col, Alert, message } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import { Download, Plus, Filter, Edit3, FileSpreadsheet, Clock, Trash2 } from 'lucide-react';
+import { Download, Plus, Filter, Edit3, FileSpreadsheet, Clock, Trash2, AlertTriangle } from 'lucide-react';
 import {
   exportInvoiceAuditLogs,
   filterLogsByRetention,
@@ -21,9 +21,12 @@ import {
   useCreateInvoiceAuditLogMutation,
   useClearMonthAuditLogsMutation,
   useDeleteInvoiceMutation,
+  useLazyGetNextInvoiceNumberQuery,
 } from '@/store/api/financeApiSlice';
 import { recordAuditLog as recordSystemAuditLog } from '@/services/auditService';
 import { useAuth } from '@/hooks/useAuth';
+import { buildInvoiceCompanyDefaults, useCompanyDefaults } from '@/hooks/useCompanyDefaults';
+import type { CompanyProfileData } from '@/store/api/organizationApiSlice';
 
 import InvoiceTemplate from './components/InvoiceTemplate';
 import { useInvoicePdf } from './hooks/useInvoicePdf';
@@ -31,6 +34,13 @@ import { InvoiceFormModal } from './components/InvoiceFormModal';
 import { getInvoiceColumns } from './components/InvoiceColumns';
 
 import type { Invoice, InvoiceForm, InvoiceItem } from './types/invoice.types';
+import { sortInvoicesChronologically } from './invoices/form';
+import { computeInvoiceTotals } from './invoices/payloads';
+import {
+  generateNextInvoiceNumberFromList,
+  sanitizeInvoiceNumberValue,
+  validateInvoiceNumberFormat,
+} from './invoices/invoiceNumber';
 
 export interface InvoiceAuditLog {
   id: string;
@@ -49,33 +59,33 @@ const initialAuditLogs: InvoiceAuditLog[] = [];
 
 /**
  * Intelligent invoice number generator:
- * Scans all existing invoices, parses the current year and highest sequential suffix,
- * and increments by 1 with 3-digit zero-padding (e.g. INV-2026-005).
+ * Generates invoice numbers in format: INV<YY><MM><LETTERS><001-099>
+ * e.g., INV2612A001 -> A099 -> B001 -> Z099 -> AA001 -> AB001 -> ... -> ZZZ099
+ * Continuous sequence independent of month, strictly capped at ZZZ099.
  */
-export function generateNextInvoiceNumber(existingInvoices: Invoice[]): string {
-  const currentYear = new Date().getFullYear();
-  let maxSeq = 0;
+export function generateNextInvoiceNumber(
+  existingInvoices: Invoice[] = [],
+  targetDate?: string
+): string {
+  return generateNextInvoiceNumberFromList(existingInvoices, targetDate).nextInvoiceNumber;
+}
 
-  existingInvoices.forEach((inv) => {
-    const id = inv.id || '';
-    const match = id.match(/(\d+)$/);
-    if (match) {
-      const num = parseInt(match[1], 10);
-      if (!isNaN(num) && num > maxSeq) {
-        maxSeq = num;
-      }
-    }
-  });
-
-  const nextSeq = Math.max(maxSeq + 1, 1);
-  return `INV-${currentYear}-${String(nextSeq).padStart(3, '0')}`;
+/**
+ * Normalizes INV<YY><MM><A-ZZZ><001-099> invoice numbers.
+ */
+export function sanitizeInvoiceNumber(raw: string, fallbackDate?: string): string {
+  return sanitizeInvoiceNumberValue(raw, fallbackDate);
 }
 
 /**
  * Ensures any invoice has complete, valid InvoiceForm structure
  * so it can be previewed on-screen, edited, and printed without missing-file errors.
  */
-export const getInvoiceFormData = (inv: Invoice): InvoiceForm => {
+export const getInvoiceFormData = (
+  inv: Invoice,
+  companyProfile?: CompanyProfileData | null
+): InvoiceForm => {
+  const companyDefaults = buildInvoiceCompanyDefaults(companyProfile);
   let parsedData: any = {};
 
   if (typeof inv.data === 'string') {
@@ -135,19 +145,20 @@ export const getInvoiceFormData = (inv: Invoice): InvoiceForm => {
     new Date().toISOString().slice(0, 10)
   );
 
-  const dueDate = String(
-    parsedData.dueDate ||
-    parsedData.due_date ||
-    invoiceDate
-  );
+  const dueDate = String(parsedData.dueDate || parsedData.due_date || invoiceDate);
 
   // Resolve Tax Rate and amounts
-  const calculatedTaxRate = Number(
-    parsedData.gstRate ?? raw.gst_rate ?? raw.gstRate ?? 18
-  );
-  const totalAmount = Number(
-    inv.amount || parsedData.amount || parsedData.total || raw.total || 0
-  );
+  const rawGstRate = Number(parsedData.gstRate ?? raw.gst_rate ?? raw.gstRate ?? 18);
+  const rawCgstRate = parsedData.cgstRate ?? parsedData.cgst_rate ?? raw.cgst_rate ?? raw.cgstRate;
+  const rawSgstRate = parsedData.sgstRate ?? parsedData.sgst_rate ?? raw.sgst_rate ?? raw.sgstRate;
+  const cgstRate =
+    rawCgstRate !== undefined && rawCgstRate !== null ? Number(rawCgstRate) : rawGstRate / 2;
+  const sgstRate =
+    rawSgstRate !== undefined && rawSgstRate !== null
+      ? Number(rawSgstRate)
+      : rawGstRate - cgstRate;
+  const calculatedTaxRate = Math.round((cgstRate + sgstRate) * 100) / 100;
+  const totalAmount = Number(inv.amount || parsedData.amount || parsedData.total || raw.total || 0);
   const taxableSubtotal = Math.round(totalAmount / (1 + calculatedTaxRate / 100));
 
   // Resolve items
@@ -163,9 +174,15 @@ export const getInvoiceFormData = (inv: Invoice): InvoiceForm => {
   let finalItems: InvoiceItem[] = [];
   if (Array.isArray(rawItems) && rawItems.length > 0) {
     finalItems = rawItems.map((item: any) => ({
-      description: String(item.description || item.name || 'Software Engineering & Enterprise Services'),
+      description: String(
+        item.description || item.name || 'Software Engineering & Enterprise Services'
+      ),
       quantity: Math.max(1, Number(item.quantity || item.qty || 1)),
       rate: Number(item.rate ?? item.price ?? item.amount ?? 0),
+      inventory_item_id: item.inventory_item_id ? Number(item.inventory_item_id) : undefined,
+      asset_id: item.asset_id ? String(item.asset_id) : undefined,
+      available_stock:
+        item.available_stock !== undefined ? Number(item.available_stock) : undefined,
     }));
   } else {
     finalItems = [
@@ -183,21 +200,41 @@ export const getInvoiceFormData = (inv: Invoice): InvoiceForm => {
     invoiceNumber,
     invoiceDate,
     dueDate,
-    placeOfSupply: String(parsedData.placeOfSupply || parsedData.place_of_supply || 'Madhya Pradesh'),
+    placeOfSupply: String(
+      parsedData.placeOfSupply || parsedData.place_of_supply || 'Madhya Pradesh'
+    ),
     status: (parsedData.status || inv.status || 'Pending') as 'Paid' | 'Pending' | 'Overdue',
 
-    companyName: String(parsedData.companyName || parsedData.company_name || 'Aetheradix Private Limited'),
-    companyContact: String(parsedData.companyContact || parsedData.company_contact || 'Pratyush Shrivastava'),
-    companyAddress: String(parsedData.companyAddress || parsedData.company_address || 'F-N 507, Crystal Tower, IBD Kings Park'),
-    companyCity: String(parsedData.companyCity || parsedData.company_city || 'Bawadia Kalan, Bhopal'),
-    companyState: String(parsedData.companyState || parsedData.company_state || 'Madhya Pradesh'),
-    companyCountry: String(parsedData.companyCountry || parsedData.company_country || 'India'),
-    companyPincode: String(parsedData.companyPincode || parsedData.company_pincode || '462039'),
-    companyGSTIN: String(parsedData.companyGSTIN || parsedData.company_gstin || '23ABDCA8625L1ZJ'),
+    companyName: String(
+      parsedData.companyName || parsedData.company_name || companyDefaults.companyName
+    ),
+    companyContact: String(
+      parsedData.companyContact || parsedData.company_contact || companyDefaults.companyContact
+    ),
+    companyAddress: String(
+      parsedData.companyAddress || parsedData.company_address || companyDefaults.companyAddress
+    ),
+    companyCity: String(
+      parsedData.companyCity || parsedData.company_city || companyDefaults.companyCity
+    ),
+    companyState: String(
+      parsedData.companyState || parsedData.company_state || companyDefaults.companyState
+    ),
+    companyCountry: String(
+      parsedData.companyCountry || parsedData.company_country || companyDefaults.companyCountry
+    ),
+    companyPincode: String(
+      parsedData.companyPincode || parsedData.company_pincode || companyDefaults.companyPincode
+    ),
+    companyGSTIN: String(
+      parsedData.companyGSTIN || parsedData.company_gstin || companyDefaults.companyGSTIN
+    ),
 
     billToName,
     billToPhone,
-    billToAddress: String(parsedData.billToAddress || parsedData.bill_to_address || 'Corporate Office, Sector A'),
+    billToAddress: String(
+      parsedData.billToAddress || parsedData.bill_to_address || 'Corporate Office, Sector A'
+    ),
     billToCity: String(parsedData.billToCity || parsedData.bill_to_city || 'Bhopal'),
     billToState: String(parsedData.billToState || parsedData.bill_to_state || 'Madhya Pradesh'),
     billToCountry: String(parsedData.billToCountry || parsedData.bill_to_country || 'India'),
@@ -206,14 +243,25 @@ export const getInvoiceFormData = (inv: Invoice): InvoiceForm => {
 
     items: finalItems,
     gstRate: calculatedTaxRate,
-    notes: String(parsedData.notes || 'Thank you for your business. Payment is due within 15 days.'),
+    cgstRate,
+    sgstRate,
+    notes: String(
+      parsedData.notes || 'Thank you for your business. Payment is due within 15 days.'
+    ),
   };
 };
 
-const createEmptyForm = (existingInvoices: Invoice[]): InvoiceForm => {
-  const nextNum = generateNextInvoiceNumber(existingInvoices);
-  const today = new Date();
-  const todayStr = today.toISOString().slice(0, 10);
+const createEmptyForm = (
+  existingInvoices: Invoice[],
+  defaultDate?: string,
+  companyProfile?: CompanyProfileData | null
+): InvoiceForm => {
+  const companyDefaults = buildInvoiceCompanyDefaults(companyProfile);
+  const today = defaultDate ? new Date(defaultDate) : new Date();
+  const todayStr = isNaN(today.getTime())
+    ? new Date().toISOString().slice(0, 10)
+    : today.toISOString().slice(0, 10);
+  const nextNum = generateNextInvoiceNumber(existingInvoices, todayStr);
   const due = new Date(today);
   due.setDate(due.getDate() + 15);
   const dueStr = due.toISOString().slice(0, 10);
@@ -222,16 +270,9 @@ const createEmptyForm = (existingInvoices: Invoice[]): InvoiceForm => {
     invoiceNumber: nextNum,
     invoiceDate: todayStr,
     dueDate: dueStr,
-    placeOfSupply: 'Madhya Pradesh',
+    placeOfSupply: companyDefaults.companyState || 'Madhya Pradesh',
 
-    companyName: 'Aetheradix Private Limited',
-    companyContact: 'Pratyush Shrivastava',
-    companyAddress: 'F-N 507, Crystal Tower, IBD Kings Park',
-    companyCity: 'Bawadia Kalan, Bhopal',
-    companyState: 'Madhya Pradesh',
-    companyCountry: 'India',
-    companyPincode: '462039',
-    companyGSTIN: '23ABDCA8625L1ZJ',
+    ...companyDefaults,
 
     billToName: '',
     billToPhone: '',
@@ -251,6 +292,8 @@ const createEmptyForm = (existingInvoices: Invoice[]): InvoiceForm => {
     ],
 
     gstRate: 18,
+    cgstRate: 9,
+    sgstRate: 9,
     notes: 'Thank you for your business. Payment is due within 15 days.',
   };
 };
@@ -258,6 +301,7 @@ const createEmptyForm = (existingInvoices: Invoice[]): InvoiceForm => {
 export function InvoicesPage() {
   const { user } = useAuth();
   const currentUserName = user?.username || 'Admin';
+  const { profile: companyProfile } = useCompanyDefaults();
 
   const {
     data: backendInvoicesData,
@@ -280,6 +324,7 @@ export function InvoicesPage() {
   const [deleteInvoiceApi] = useDeleteInvoiceMutation();
   const [createInvoiceAuditLogApi] = useCreateInvoiceAuditLogMutation();
   const [clearMonthAuditLogsApi, { isLoading: isClearingMonth }] = useClearMonthAuditLogsMutation();
+  const [triggerGetNextInvoiceNumber] = useLazyGetNextInvoiceNumberQuery();
 
   const [showClearMonthModal, setShowClearMonthModal] = useState(false);
   const [selectedClearMonth, setSelectedClearMonth] = useState(() => new Date().getMonth() + 1);
@@ -321,7 +366,9 @@ export function InvoicesPage() {
 
   const [showForm, setShowForm] = useState(false);
   const [editingInvoice, setEditingInvoice] = useState<Invoice | null>(null);
-  const [form, setForm] = useState<InvoiceForm>(() => createEmptyForm(invoices));
+  const [form, setForm] = useState<InvoiceForm>(() =>
+    createEmptyForm(invoices, undefined, companyProfile)
+  );
   const [isSaving, setIsSaving] = useState(false);
 
   // Sync backend invoices if available
@@ -335,8 +382,9 @@ export function InvoicesPage() {
         const invNum = String(item.invoice_number || item.invoiceNumber || item.id || 'INV-000');
         const client = String(item.client || item.bill_to_name || item.billToName || 'Client');
         const amount = Number(item.amount || item.total || 0);
-        const status = (item.status === 'Paid' || item.status === 'Overdue' ? item.status : 'Pending') as
-          'Paid' | 'Pending' | 'Overdue';
+        const status = (
+          item.status === 'Paid' || item.status === 'Overdue' ? item.status : 'Pending'
+        ) as 'Paid' | 'Pending' | 'Overdue';
         const date = String(
           item.date ||
           item.invoice_date ||
@@ -353,7 +401,7 @@ export function InvoicesPage() {
           data: typeof item.data === 'object' ? item.data : undefined,
         };
 
-        const fullFormData = getInvoiceFormData(partialInv);
+        const fullFormData = getInvoiceFormData(partialInv, companyProfile);
 
         return {
           id: invNum,
@@ -361,11 +409,14 @@ export function InvoicesPage() {
           amount,
           status,
           date,
+          ...(item.created_at || item.createdAt
+            ? { createdAt: String(item.created_at || item.createdAt) }
+            : {}),
           data: {
             ...fullFormData,
             invoiceUrl: item.invoice_url || item.invoiceUrl || item.data?.invoiceUrl,
           },
-          ...((item.id !== undefined && String(item.id) !== invNum) ? { backendId: item.id } : {}),
+          ...(item.id !== undefined && String(item.id) !== invNum ? { backendId: item.id } : {}),
         };
       });
 
@@ -384,14 +435,15 @@ export function InvoicesPage() {
             amount: localMatch.amount || bInv.amount,
             status: localMatch.status || bInv.status,
             date: localMatch.date || bInv.date,
+            createdAt: localMatch.createdAt || bInv.createdAt,
           };
         });
 
         const localOnly = prev.filter((inv) => !backendIds.has(inv.id.toLowerCase().trim()));
-        return [...mergedBackend, ...localOnly];
+        return sortInvoicesChronologically([...mergedBackend, ...localOnly]);
       });
     }
-  }, [backendInvoicesData]);
+  }, [backendInvoicesData, companyProfile]);
 
   // View Modal state
   const [showViewModal, setShowViewModal] = useState(false);
@@ -420,7 +472,7 @@ export function InvoicesPage() {
     }
   }, [localAuditLogs]);
 
-  // Combined Audit Logs (local invoice events + backend invoice audit logs, 3-month rolling retention)
+  // Combined Audit Logs (backend invoice audit logs with intelligent deduplication and 3-month rolling retention)
   const combinedAuditLogs = useMemo(() => {
     const rawBackendLogs = Array.isArray(backendInvoiceAuditLogsData?.data)
       ? backendInvoiceAuditLogsData.data
@@ -455,11 +507,33 @@ export function InvoicesPage() {
         createdAt: String(item.created_at || item.createdAt || new Date().toISOString()),
       }));
 
-    // Deduplicate by ID
-    const existingIds = new Set(localAuditLogs.map((l) => l.id));
-    const uniqueBackend = formattedBackendLogs.filter((l) => !existingIds.has(l.id));
+    // Generate unique signature to prevent duplicate entries for the same invoice event within 2 minutes
+    const getLogSignature = (l: { action: string; description: string; createdAt: string }) => {
+      const act = String(l.action || '').toUpperCase();
+      const invMatch = l.description.match(/(INV[-0-9A-Z]+|#\d+)/i);
+      const invRef = invMatch ? invMatch[1].toUpperCase() : l.description.slice(0, 25);
+      const timeWindow = Math.floor(new Date(l.createdAt).getTime() / 120000);
+      return `${act}::${invRef}::${timeWindow}`;
+    };
 
-    const merged = [...localAuditLogs, ...uniqueBackend];
+    const seenSignatures = new Set<string>();
+    const deduplicatedBackend: InvoiceAuditLog[] = [];
+
+    for (const bLog of formattedBackendLogs) {
+      const sig = getLogSignature(bLog);
+      if (!seenSignatures.has(sig)) {
+        seenSignatures.add(sig);
+        deduplicatedBackend.push(bLog);
+      }
+    }
+
+    // Only include local logs (e.g. offline actions or DOWNLOAD_INVOICE) that aren't already in backend logs
+    const localOnly = localAuditLogs.filter((lLog) => {
+      const sig = getLogSignature(lLog);
+      return !seenSignatures.has(sig);
+    });
+
+    const merged = [...deduplicatedBackend, ...localOnly];
     // Sort descending by date
     merged.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
@@ -470,30 +544,9 @@ export function InvoicesPage() {
   const recordAuditLog = (
     action: string,
     description: string,
-    extra?: { invoiceId?: string; client?: string; amount?: number }
+    extra?: { invoiceId?: string; client?: string; amount?: number; skipBackendApi?: boolean }
   ) => {
-    const newLog: InvoiceAuditLog = {
-      id: `log-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-      action,
-      description,
-      username: currentUserName,
-      createdAt: new Date().toISOString(),
-    };
-    setLocalAuditLogs((prev) => filterLogsByRetention([newLog, ...prev]));
-
-    // Send to dedicated backend invoice audit logs endpoint via mutation
-    createInvoiceAuditLogApi({
-      action,
-      description,
-      invoiceId: extra?.invoiceId,
-      client: extra?.client,
-      amount: extra?.amount,
-      username: currentUserName,
-    }).catch(() => {
-      // Backend best-effort
-    });
-
-    // Also record in centralized system audit logs with 'invoice' category
+    // Record in centralized system audit logs with 'invoice' category
     recordSystemAuditLog({
       action,
       category: 'invoice',
@@ -503,6 +556,29 @@ export function InvoicesPage() {
       status: 'Success',
       details: description,
     });
+
+    // If this action was NOT already persisted by backend CRUD mutation, send to audit logs endpoint
+    if (!extra?.skipBackendApi) {
+      createInvoiceAuditLogApi({
+        action,
+        description,
+        invoiceId: extra?.invoiceId,
+        client: extra?.client,
+        amount: extra?.amount,
+        username: currentUserName,
+      }).catch(() => {
+        // Backend best-effort
+      });
+
+      const newLog: InvoiceAuditLog = {
+        id: `log-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        action,
+        description,
+        username: currentUserName,
+        createdAt: new Date().toISOString(),
+      };
+      setLocalAuditLogs((prev) => filterLogsByRetention([newLog, ...prev]));
+    }
   };
 
   // Filtered invoices by search text & status
@@ -524,7 +600,7 @@ export function InvoicesPage() {
       result = result.filter((inv) => inv.status.toLowerCase() === statusFilter.toLowerCase());
     }
 
-    return result;
+    return sortInvoicesChronologically(result);
   }, [invoices, searchText, statusFilter]);
 
   const updateField = <K extends keyof InvoiceForm>(field: K, value: InvoiceForm[K]) => {
@@ -534,17 +610,23 @@ export function InvoicesPage() {
     }));
   };
 
-  const updateItem = (index: number, field: keyof InvoiceItem, value: string | number) => {
+  const updateItem = (
+    index: number,
+    fieldOrUpdates: keyof InvoiceItem | Partial<InvoiceItem>,
+    value?: string | number | undefined
+  ) => {
     setForm((prev) => ({
       ...prev,
-      items: prev.items.map((item, i) =>
-        i === index
-          ? {
-            ...item,
-            [field]: value,
-          }
-          : item
-      ),
+      items: prev.items.map((item, i) => {
+        if (i !== index) return item;
+        if (typeof fieldOrUpdates === 'object') {
+          return { ...item, ...fieldOrUpdates };
+        }
+        return {
+          ...item,
+          [fieldOrUpdates]: value,
+        };
+      }),
     }));
   };
 
@@ -569,14 +651,27 @@ export function InvoicesPage() {
     }));
   };
 
-  const handleCreateNew = () => {
+  const handleCreateNew = async () => {
     setEditingInvoice(null);
-    setForm(createEmptyForm(invoices));
+    const initialForm = createEmptyForm(invoices, undefined, companyProfile);
+    setForm(initialForm);
     setShowForm(true);
+
+    try {
+      const res = await triggerGetNextInvoiceNumber({ date: initialForm.invoiceDate }).unwrap();
+      if (res && res.nextInvoiceNumber) {
+        setForm((prev) => ({
+          ...prev,
+          invoiceNumber: sanitizeInvoiceNumber(res.nextInvoiceNumber, initialForm.invoiceDate),
+        }));
+      }
+    } catch (_) {
+      // Fallback already prefilled by generateNextInvoiceNumber
+    }
   };
 
   const handleEditInvoice = (invoice: Invoice) => {
-    const formData = getInvoiceFormData(invoice);
+    const formData = getInvoiceFormData(invoice, companyProfile);
     setForm(formData);
     setEditingInvoice(invoice);
     setShowForm(true);
@@ -614,7 +709,12 @@ export function InvoicesPage() {
     recordAuditLog(
       'STATUS_UPDATE',
       `Updated status of invoice ${invoice.id} from ${prevStatus} to ${newStatus} for ${invoice.client}`,
-      { invoiceId: invoice.id, client: invoice.client, amount: invoice.amount }
+      {
+        invoiceId: invoice.id,
+        client: invoice.client,
+        amount: invoice.amount,
+        skipBackendApi: true,
+      }
     );
 
     refetchLogs();
@@ -628,12 +728,12 @@ export function InvoicesPage() {
       return;
     }
 
-    if (!form.invoiceNumber.trim()) {
-      message.error('Invoice number is required.');
+    const isUpdating = Boolean(editingInvoice);
+    const numberError = validateInvoiceNumberFormat(form.invoiceNumber, isUpdating);
+    if (numberError) {
+      message.error(numberError);
       return;
     }
-
-    const isUpdating = Boolean(editingInvoice);
 
     // Duplicate check - ignore current invoice if editing
     const isDuplicate = invoices.some(
@@ -660,13 +760,39 @@ export function InvoicesPage() {
       });
 
       const safeItems = Array.isArray(form.items) ? form.items : [];
-      const subTotal = safeItems.reduce(
-        (sum, item) => sum + Number(item.quantity || 0) * Number(item.rate || 0),
-        0
-      );
 
-      const gstAmount = (subTotal * Number(form.gstRate || 0)) / 100;
-      const total = subTotal + gstAmount;
+      // Pre-validation: Verify stock availability for linked inventory items when creating invoice
+      if (!editingInvoice) {
+        for (const item of safeItems) {
+          if (
+            (item.inventory_item_id || item.asset_id) &&
+            item.available_stock !== undefined &&
+            item.available_stock !== null
+          ) {
+            const requestedQty = Number(item.quantity || 1);
+            const availableQty = Number(item.available_stock);
+            if (requestedQty > availableQty) {
+              message.error({
+                content: `Insufficient stock for "${item.description}"! Available: ${availableQty}, Requested: ${requestedQty}. Invoice cannot be created.`,
+                key: actionKey,
+                duration: 6,
+              });
+              setIsSaving(false);
+              return;
+            }
+          }
+        }
+      }
+
+      const {
+        subTotal,
+        cgstRate,
+        sgstRate,
+        cgstAmount,
+        sgstAmount,
+        gstAmount,
+        total,
+      } = computeInvoiceTotals(safeItems, Number(form.gstRate || 0), form.cgstRate, form.sgstRate);
 
       const invoicePayload: Invoice = {
         id: form.invoiceNumber.trim(),
@@ -676,11 +802,17 @@ export function InvoicesPage() {
         date: form.invoiceDate || new Date().toISOString().slice(0, 10),
         data: {
           ...form,
+          cgstRate,
+          sgstRate,
+          gstRate: Math.round((cgstRate + sgstRate) * 100) / 100,
           status: form.status || (editingInvoice ? editingInvoice.status : 'Pending'),
           items: safeItems.map((item) => ({
             description: item.description,
             quantity: Number(item.quantity || 1),
             rate: Number(item.rate || 0),
+            inventory_item_id: item.inventory_item_id,
+            asset_id: item.asset_id,
+            available_stock: item.available_stock,
           })),
           invoiceUrl: editingInvoice?.data?.invoiceUrl,
         },
@@ -688,10 +820,13 @@ export function InvoicesPage() {
 
       const savedInvoice: Invoice = {
         ...invoicePayload,
+        createdAt: editingInvoice?.createdAt || new Date().toISOString(),
         data: {
           ...invoicePayload.data!,
         },
-        ...((editingInvoice as any)?.backendId ? { backendId: (editingInvoice as any).backendId } : {}),
+        ...((editingInvoice as any)?.backendId
+          ? { backendId: (editingInvoice as any).backendId }
+          : {}),
       };
 
       if (isUpdating && editingInvoice) {
@@ -729,8 +864,13 @@ export function InvoicesPage() {
             billToPhone: form.billToPhone,
             amount: savedInvoice.amount,
             total: savedInvoice.amount,
-            subtotal: form.items.reduce((s, it) => s + (Number(it.quantity) || 1) * (Number(it.rate) || 0), 0),
-            gst_rate: form.gstRate,
+            subtotal: subTotal,
+            tax_amount: gstAmount,
+            gst_rate: Math.round((cgstRate + sgstRate) * 100) / 100,
+            cgst_rate: cgstRate,
+            sgst_rate: sgstRate,
+            cgst_amount: cgstAmount,
+            sgst_amount: sgstAmount,
             status: savedInvoice.status,
             date: savedInvoice.date,
             invoice_date: savedInvoice.date,
@@ -765,7 +905,12 @@ export function InvoicesPage() {
         recordAuditLog(
           'UPDATE_INVOICE',
           `Updated invoice ${savedInvoice.id} for ${savedInvoice.client} (₹${savedInvoice.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })})`,
-          { invoiceId: savedInvoice.id, client: savedInvoice.client, amount: savedInvoice.amount }
+          {
+            invoiceId: savedInvoice.id,
+            client: savedInvoice.client,
+            amount: savedInvoice.amount,
+            skipBackendApi: true,
+          }
         );
 
         message.success({
@@ -789,8 +934,13 @@ export function InvoicesPage() {
             billToPhone: form.billToPhone,
             amount: savedInvoice.amount,
             total: savedInvoice.amount,
-            subtotal: form.items.reduce((s, it) => s + (Number(it.quantity) || 1) * (Number(it.rate) || 0), 0),
-            gst_rate: form.gstRate,
+            subtotal: subTotal,
+            tax_amount: gstAmount,
+            gst_rate: Math.round((cgstRate + sgstRate) * 100) / 100,
+            cgst_rate: cgstRate,
+            sgst_rate: sgstRate,
+            cgst_amount: cgstAmount,
+            sgst_amount: sgstAmount,
             status: savedInvoice.status,
             date: savedInvoice.date,
             invoice_date: savedInvoice.date,
@@ -825,15 +975,23 @@ export function InvoicesPage() {
         recordAuditLog(
           'CREATE_INVOICE',
           `Created invoice ${savedInvoice.id} for ${savedInvoice.client} (₹${savedInvoice.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })})`,
-          { invoiceId: savedInvoice.id, client: savedInvoice.client, amount: savedInvoice.amount }
+          {
+            invoiceId: savedInvoice.id,
+            client: savedInvoice.client,
+            amount: savedInvoice.amount,
+            skipBackendApi: true,
+          }
         );
 
         // 4. Deduct inventory items referenced in this invoice if applicable
         try {
           const itemsToDeduct = safeItems
-            .filter((item) => item.description?.trim() && Number(item.quantity) > 0)
+            .filter(
+              (item) => (item.inventory_item_id || item.asset_id) && Number(item.quantity) > 0
+            )
             .map((item) => ({
-              asset_id: item.description.trim(),
+              id: item.inventory_item_id,
+              asset_id: item.asset_id,
               quantity: Number(item.quantity),
             }));
 
@@ -849,8 +1007,15 @@ export function InvoicesPage() {
               );
             }
           }
-        } catch (deductErr) {
+        } catch (deductErr: any) {
           console.info('Inventory deduction note:', deductErr);
+          const deductMsg = deductErr?.data?.message || deductErr?.message;
+          if (deductMsg) {
+            message.warning({
+              content: `Invoice saved, but inventory notice: ${deductMsg}`,
+              key: 'inventory-deduct-notice',
+            });
+          }
         }
 
         message.success({
@@ -863,7 +1028,7 @@ export function InvoicesPage() {
       refetchLogs();
 
       setEditingInvoice(null);
-      setForm(createEmptyForm(invoices));
+      setForm(createEmptyForm(invoices, undefined, companyProfile));
       setShowForm(false);
     } catch (error) {
       console.error('Invoice operation failed:', error);
@@ -926,7 +1091,12 @@ export function InvoicesPage() {
         recordAuditLog(
           'DELETE_INVOICE',
           `Deleted invoice ${invoice.id} for ${invoice.client} (₹${Number(invoice.amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })})`,
-          { invoiceId: invoice.id, client: invoice.client, amount: invoice.amount }
+          {
+            invoiceId: invoice.id,
+            client: invoice.client,
+            amount: invoice.amount,
+            skipBackendApi: true,
+          }
         );
 
         refetchLogs();
@@ -949,7 +1119,7 @@ export function InvoicesPage() {
       // 1. Fetch latest invoice record from database
       try {
         const token = localStorage.getItem('token') || '';
-        const response = await fetch(`/api/finance/invoices/${apiId}`, {
+        const response = await fetch(`/api/finance/invoices/${encodeURIComponent(String(apiId))}`, {
           headers: token ? { Authorization: `Bearer ${token}` } : {},
         });
         if (response.ok) {
@@ -963,15 +1133,19 @@ export function InvoicesPage() {
       }
 
       // 2. Generate PDF directly from database values using high-fidelity vector / canvas generator
-      const formData = getInvoiceFormData(invoiceToDownload);
+      const formData = getInvoiceFormData(invoiceToDownload, companyProfile);
       const downloadFileName = `${(invoiceToDownload as any).invoice_number || (invoiceToDownload as any).invoiceNumber || invoiceToDownload.id}.pdf`;
       await downloadInvoicePDF(formData, downloadFileName);
 
-      recordAuditLog('DOWNLOAD_INVOICE', `Generated & downloaded invoice PDF for ${(invoiceToDownload as any).invoice_number || invoiceToDownload.id}`, {
-        invoiceId: invoiceToDownload.id,
-        client: invoiceToDownload.client,
-        amount: invoiceToDownload.amount,
-      });
+      recordAuditLog(
+        'DOWNLOAD_INVOICE',
+        `Generated & downloaded invoice PDF for ${(invoiceToDownload as any).invoice_number || invoiceToDownload.id}`,
+        {
+          invoiceId: invoiceToDownload.id,
+          client: invoiceToDownload.client,
+          amount: invoiceToDownload.amount,
+        }
+      );
 
       message.success({
         content: `Invoice ${(invoiceToDownload as any).invoice_number || invoiceToDownload.id} downloaded successfully.`,
@@ -1165,7 +1339,7 @@ export function InvoicesPage() {
         addItem={addItem}
         removeItem={removeItem}
         onSubmit={handleSubmit}
-        emptyForm={createEmptyForm(invoices)}
+        emptyForm={createEmptyForm(invoices, undefined, companyProfile)}
         setForm={setForm}
         isSubmitting={isSaving || isUploadingPdf}
       />
@@ -1187,10 +1361,10 @@ export function InvoicesPage() {
               <span className="text-sm font-bold text-slate-800">{viewingInvoice?.client}</span>
               <span
                 className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${viewingInvoice?.status === 'Paid'
-                    ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                    : viewingInvoice?.status === 'Overdue'
-                      ? 'bg-rose-100 text-rose-800 border border-rose-200'
-                      : 'bg-amber-100 text-amber-800 border border-amber-200'
+                  ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                  : viewingInvoice?.status === 'Overdue'
+                    ? 'bg-rose-100 text-rose-800 border border-rose-200'
+                    : 'bg-amber-100 text-amber-800 border border-amber-200'
                   }`}>
                 {viewingInvoice?.status}
               </span>
@@ -1222,7 +1396,7 @@ export function InvoicesPage() {
         <div className="flex flex-col gap-4 max-h-[80vh] overflow-y-auto p-4">
           {viewingInvoice && (
             <div className="flex justify-center bg-slate-100 p-4 rounded-xl border border-slate-200 shadow-inner">
-              <InvoiceTemplate invoice={getInvoiceFormData(viewingInvoice)} />
+              <InvoiceTemplate invoice={getInvoiceFormData(viewingInvoice, companyProfile)} />
             </div>
           )}
         </div>
@@ -1250,7 +1424,9 @@ export function InvoicesPage() {
               prev.filter((log) => {
                 const d = new Date(log.createdAt);
                 if (isNaN(d.getTime())) return true;
-                return !(d.getMonth() + 1 === selectedClearMonth && d.getFullYear() === selectedClearYear);
+                return !(
+                  d.getMonth() + 1 === selectedClearMonth && d.getFullYear() === selectedClearYear
+                );
               })
             );
             refetchLogs();
@@ -1267,39 +1443,62 @@ export function InvoicesPage() {
         cancelButtonProps={{ disabled: isClearingMonth }}>
         <div className="flex flex-col gap-3 py-2 text-sm text-slate-600">
           <p>
-            Select the specific <strong>1 month</strong> of invoice audit logs you wish to permanently clear.
-            All other months remain untouched, ensuring you never lose all 3 months of logs and keeping the other 2 months safely in the system.
+            Select the specific <strong>1 month</strong> of invoice audit logs you wish to
+            permanently clear. All other months remain untouched, ensuring you never lose all 3
+            months of logs and keeping the other 2 months safely in the system.
           </p>
-          <div className="grid grid-cols-2 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Month</label>
-              <select
-                value={selectedClearMonth}
-                onChange={(e) => setSelectedClearMonth(Number(e.target.value))}
-                className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg">
-                {[
-                  'January', 'February', 'March', 'April', 'May', 'June',
-                  'July', 'August', 'September', 'October', 'November', 'December'
-                ].map((m, idx) => (
-                  <option key={idx + 1} value={idx + 1}>{m}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Year</label>
-              <select
-                value={selectedClearYear}
-                onChange={(e) => setSelectedClearYear(Number(e.target.value))}
-                className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg">
-                {[2024, 2025, 2026, 2027].map((y) => (
-                  <option key={y} value={y}>{y}</option>
-                ))}
-              </select>
-            </div>
-          </div>
-          <p className="text-xs text-amber-700 bg-amber-50 p-2.5 rounded-lg border border-amber-200">
-            ⚠️ <strong>Safety note:</strong> This action permanently purges only logs matching <strong>{new Date(selectedClearYear, selectedClearMonth - 1).toLocaleString('default', { month: 'long', year: 'numeric' })}</strong>. Logs outside this month will NOT be affected.
-          </p>
+          <Form layout="vertical" className="bg-slate-50 p-3 rounded-xl border border-slate-200">
+            <Row gutter={[12, 0]}>
+              <Col xs={24} sm={12}>
+                <Form.Item label="Month" style={{ marginBottom: 4 }}>
+                  <Select
+                    value={selectedClearMonth}
+                    onChange={(val) => setSelectedClearMonth(val)}
+                    options={[
+                      'January',
+                      'February',
+                      'March',
+                      'April',
+                      'May',
+                      'June',
+                      'July',
+                      'August',
+                      'September',
+                      'October',
+                      'November',
+                      'December',
+                    ].map((m, idx) => ({ value: idx + 1, label: m }))}
+                  />
+                </Form.Item>
+              </Col>
+              <Col xs={24} sm={12}>
+                <Form.Item label="Year" style={{ marginBottom: 4 }}>
+                  <Select
+                    value={selectedClearYear}
+                    onChange={(val) => setSelectedClearYear(val)}
+                    options={[2024, 2025, 2026, 2027].map((y) => ({ value: y, label: String(y) }))}
+                  />
+                </Form.Item>
+              </Col>
+            </Row>
+          </Form>
+          <Alert
+            type="warning"
+            showIcon
+            icon={<AlertTriangle size={15} />}
+            message={
+              <span className="text-xs">
+                <strong>Safety note:</strong> This action permanently purges only logs matching{' '}
+                <strong>
+                  {new Date(selectedClearYear, selectedClearMonth - 1).toLocaleString('default', {
+                    month: 'long',
+                    year: 'numeric',
+                  })}
+                </strong>
+                . Logs outside this month will NOT be affected.
+              </span>
+            }
+          />
         </div>
       </Modal>
 

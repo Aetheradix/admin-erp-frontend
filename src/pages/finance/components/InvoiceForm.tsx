@@ -1,5 +1,17 @@
 import { useState } from 'react';
 import { X, Plus, Trash2, FileText, Building2, User, IndianRupee, AlertCircle } from 'lucide-react';
+import {
+  buildInvoiceCompanyDefaults,
+  FALLBACK_COMPANY_CITY,
+  FALLBACK_COMPANY_CONTACT,
+  FALLBACK_COMPANY_COUNTRY,
+  FALLBACK_COMPANY_GSTIN,
+  FALLBACK_COMPANY_NAME,
+  FALLBACK_COMPANY_PINCODE,
+  FALLBACK_COMPANY_STATE,
+  FALLBACK_COMPANY_STREET,
+  useCompanyDefaults,
+} from '@/hooks/useCompanyDefaults';
 
 interface InvoiceItem {
   description: string;
@@ -34,6 +46,8 @@ export interface InvoiceFormData {
   items: InvoiceItem[];
 
   gstRate: number;
+  cgstRate?: number;
+  sgstRate?: number;
   notes: string;
 }
 
@@ -44,20 +58,20 @@ interface InvoiceFormModalProps {
 }
 
 const initialForm: InvoiceFormData = {
-  invoiceNumber: 'INV-2604A011',
+  invoiceNumber: 'INV2610-004',
 
   invoiceDate: '2026-04-07',
   dueDate: '2026-04-15',
   placeOfSupply: 'Madhya Pradesh',
 
-  companyName: 'Aetheradix Private Limited',
-  companyContact: 'Pratyush Shrivastava',
-  companyAddress: 'F-N 507, Crystal Tower, IBD Kings Park',
-  companyCity: 'Bawadia Kalan, Bhopal',
-  companyState: 'Madhya Pradesh',
-  companyCountry: 'India',
-  companyPincode: '462039',
-  companyGSTIN: '23ABDCA8625L1ZJ',
+  companyName: FALLBACK_COMPANY_NAME,
+  companyContact: FALLBACK_COMPANY_CONTACT,
+  companyAddress: FALLBACK_COMPANY_STREET,
+  companyCity: FALLBACK_COMPANY_CITY,
+  companyState: FALLBACK_COMPANY_STATE,
+  companyCountry: FALLBACK_COMPANY_COUNTRY,
+  companyPincode: FALLBACK_COMPANY_PINCODE,
+  companyGSTIN: FALLBACK_COMPANY_GSTIN,
 
   billToName: 'SFA Technologies Private Limited',
   billToAddress: 'SFA Tower, Sector-A, Kasturba Nagar',
@@ -76,6 +90,8 @@ const initialForm: InvoiceFormData = {
   ],
 
   gstRate: 18,
+  cgstRate: 9,
+  sgstRate: 9,
 
   notes: 'Thank you for your business',
 };
@@ -85,9 +101,27 @@ const GSTIN_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/i
 const PINCODE_REGEX = /^[1-9][0-9]{5}$/;
 
 export default function InvoiceFormModal({ open, onClose, onSubmit }: InvoiceFormModalProps) {
-  const [form, setForm] = useState<InvoiceFormData>(initialForm);
+  const { profile: companyProfile } = useCompanyDefaults();
+  const [form, setForm] = useState<InvoiceFormData>(() => ({
+    ...initialForm,
+    ...buildInvoiceCompanyDefaults(companyProfile),
+  }));
+  const [syncedProfile, setSyncedProfile] = useState(companyProfile);
+  const [touchedCompany, setTouchedCompany] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [, setTouched] = useState<Record<string, boolean>>({});
+
+  if (companyProfile !== syncedProfile) {
+    setSyncedProfile(companyProfile);
+    if (!touchedCompany && companyProfile) {
+      const defaults = buildInvoiceCompanyDefaults(companyProfile);
+      setForm((prev) => ({
+        ...prev,
+        ...defaults,
+        placeOfSupply: defaults.companyState || prev.placeOfSupply,
+      }));
+    }
+  }
 
   if (!open) return null;
 
@@ -157,6 +191,9 @@ export default function InvoiceFormModal({ open, onClose, onSubmit }: InvoiceFor
   };
 
   const updateField = <K extends keyof InvoiceFormData>(field: K, value: InvoiceFormData[K]) => {
+    if (String(field).startsWith('company')) {
+      setTouchedCompany(true);
+    }
     setForm((prev) => ({
       ...prev,
       [field]: value,
@@ -234,13 +271,16 @@ export default function InvoiceFormModal({ open, onClose, onSubmit }: InvoiceFor
     setTouched((prev) => ({ ...prev, [field]: true }));
   };
 
-  const subTotal = form.items.reduce(
-    (sum, item) => sum + Number(item.quantity || 0) * Number(item.rate || 0),
-    0
+  const roundCurrency = (val: number) => Math.round((Number(val) || 0) * 100) / 100;
+  const subTotal = roundCurrency(
+    form.items.reduce((sum, item) => sum + Number(item.quantity || 0) * Number(item.rate || 0), 0)
   );
-
-  const gstAmount = (subTotal * Number(form.gstRate || 0)) / 100;
-  const total = subTotal + gstAmount;
+  const cgstRate = form.cgstRate ?? form.gstRate / 2;
+  const sgstRate = form.sgstRate ?? form.gstRate - cgstRate;
+  const cgstAmount = roundCurrency((subTotal * cgstRate) / 100);
+  const sgstAmount = roundCurrency((subTotal * sgstRate) / 100);
+  const gstAmount = roundCurrency(cgstAmount + sgstAmount);
+  const total = roundCurrency(subTotal + gstAmount);
 
   const formatCurrency = (value: number) =>
     `₹${value.toLocaleString('en-IN', {
@@ -323,7 +363,7 @@ export default function InvoiceFormModal({ open, onClose, onSubmit }: InvoiceFor
                   value={form.invoiceNumber}
                   onChange={(e) => updateField('invoiceNumber', e.target.value)}
                   onBlur={() => markBlur('invoiceNumber')}
-                  placeholder="INV-2604A011"
+                  placeholder="INV2610-004"
                   error={errors.invoiceNumber}
                   required
                 />
@@ -648,8 +688,13 @@ export default function InvoiceFormModal({ open, onClose, onSubmit }: InvoiceFor
                 </div>
 
                 <div className="flex justify-between text-sm">
-                  <span className="text-gray-600">GST ({form.gstRate}%)</span>
-                  <span className="font-semibold text-gray-900">{formatCurrency(gstAmount)}</span>
+                  <span className="text-gray-600">CGST ({cgstRate}%)</span>
+                  <span className="font-semibold text-gray-900">{formatCurrency(cgstAmount)}</span>
+                </div>
+
+                <div className="flex justify-between text-sm">
+                  <span className="text-gray-600">SGST ({sgstRate}%)</span>
+                  <span className="font-semibold text-gray-900">{formatCurrency(sgstAmount)}</span>
                 </div>
 
                 <div className="border-t border-gray-300 pt-3.5 flex justify-between items-baseline">

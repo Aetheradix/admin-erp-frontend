@@ -1,8 +1,7 @@
-import React from 'react';
-import { motion } from 'framer-motion';
+import { useState } from 'react';
 import { useProfile } from '../profile/hooks/useProfile';
 import { useDashboardData } from './hooks/useDashboardData';
-
+import { DashboardSection } from './components/DashboardSection';
 import { DashboardWelcomeBar } from './components/DashboardWelcomeBar';
 import { CompactKpiRow } from './components/CompactKpiRow';
 import { CompactAttendanceHeatmap } from './components/CompactAttendanceHeatmap';
@@ -11,59 +10,47 @@ import { CompactHolidayCalendarCard } from './components/CompactHolidayCalendarC
 import { CompactPayrollCard } from './components/CompactPayrollCard';
 import { CompactPendingActionsCard } from './components/CompactPendingActionsCard';
 import { CompactQuickActions } from './components/CompactQuickActions';
+import { useHasPermission } from '@/hooks/useHasPermission';
+import { PROJECT_PERMISSION_KEYS } from '@/config/projectModule';
 
-const Dashboard: React.FC = () => {
-  const { summary, projects, isLoading, stats, tasks } = useDashboardData();
+export default function Dashboard() {
+  const [allTasks, setAllTasks] = useState(false);
+  const canViewAllTasks = useHasPermission(PROJECT_PERMISSION_KEYS.dashboardTasksAll);
+  const { summary, projects, isLoading, tasks } = useDashboardData(allTasks && canViewAllTasks);
   const { user } = useProfile();
 
   const userRole = user.roles?.[0]?.name || user.designation || 'Staff Member';
   const isCheckedIn = summary?.attendance?.todayStatus === 'checked-in';
-
-  const totalTasks = stats?.totalTasks || summary?.projects?.totalTasks || 0;
-  const completedTasks = stats?.completedTasks || summary?.projects?.completedTasks || 0;
-  const taskCompletionRate = stats?.tasksVsLy ? parseInt(stats.tasksVsLy) || 0 : summary?.projects?.taskCompletionRate || 0;
+  const taskMetrics = tasks.length > 0
+    ? { totalTasks: tasks.length, completedTasks: tasks.filter((task) => ['completed', 'done'].includes(task.task_status.toLowerCase())).length }
+    : { totalTasks: 0, completedTasks: 0 };
+  const { totalTasks, completedTasks } = taskMetrics;
+  const taskCompletionRate = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
 
   return (
     <div className="space-y-3.5 pb-8 antialiased">
       <h1 className="sr-only">StartupOS Enterprise Dashboard</h1>
 
-      {/* Section A: Linear-style Compact Welcome Bar */}
-      <motion.div
-        initial={{ opacity: 0, y: -8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3 }}>
+      <DashboardSection y={-8} duration={0.3}>
         <DashboardWelcomeBar
           userName={user.name}
           userRole={userRole}
           attendance={summary?.attendance || null}
           isLoading={isLoading}
         />
-      </motion.div>
+      </DashboardSection>
 
-      {/* Section B: Compact 7-Item Employee KPI Row */}
-      <motion.div
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.35, delay: 0.05 }}>
+      <DashboardSection y={8} delay={0.05}>
         <CompactKpiRow data={summary || null} isLoading={isLoading} />
-      </motion.div>
+      </DashboardSection>
 
-      {/* Section C: Balanced Main Content Grid (62% Left / 38% Right) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch">
-        {/* Left Column (60-65%): Attendance Heatmap & Work Delivery Hub */}
         <div className="lg:col-span-7 xl:col-span-8 flex flex-col gap-3.5">
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.35, delay: 0.1 }}>
+          <DashboardSection delay={0.1}>
             <CompactAttendanceHeatmap />
-          </motion.div>
+          </DashboardSection>
 
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.35, delay: 0.15 }}
-            className="flex-1 flex flex-col">
+          <DashboardSection delay={0.15} className="flex-1 flex flex-col">
             <CompactWorkDeliveryCard
               projects={projects}
               totalTasks={totalTasks}
@@ -73,52 +60,35 @@ const Dashboard: React.FC = () => {
               inventory={summary?.inventory || null}
               attendance={summary?.attendance || null}
               tasks={tasks}
+              canViewAllTasks={canViewAllTasks}
+              taskScope={allTasks ? 'company' : 'my'}
+              onTaskScopeChange={(scope) => setAllTasks(scope === 'company')}
             />
-          </motion.div>
+          </DashboardSection>
         </div>
 
-        {/* Right Column (35-40%): Holidays, Payroll & Pending Attention */}
         <div className="lg:col-span-5 xl:col-span-4 flex flex-col gap-3.5 justify-between">
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.35, delay: 0.12 }}>
+          <DashboardSection delay={0.12}>
             <CompactHolidayCalendarCard />
-          </motion.div>
+          </DashboardSection>
 
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.35, delay: 0.18 }}>
-            <CompactPayrollCard
-              payroll={summary?.payroll || null}
-              isLoading={isLoading}
-            />
-          </motion.div>
+          <DashboardSection delay={0.18}>
+            <CompactPayrollCard payroll={summary?.payroll || null} isLoading={isLoading} />
+          </DashboardSection>
 
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.35, delay: 0.22 }}
-            className="flex-1 flex flex-col">
+          <DashboardSection delay={0.22} className="flex-1 flex flex-col">
             <CompactPendingActionsCard
               calendarAndLeave={summary?.calendarAndLeave || null}
               totalTasks={totalTasks}
               completedTasks={completedTasks}
             />
-          </motion.div>
+          </DashboardSection>
         </div>
       </div>
 
-      {/* Section D: Compact 1-Click Workflow Actions Bar */}
-      <motion.div
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.35, delay: 0.25 }}>
+      <DashboardSection delay={0.25}>
         <CompactQuickActions isCheckedIn={isCheckedIn} />
-      </motion.div>
+      </DashboardSection>
     </div>
   );
-};
-
-export default Dashboard;
+}

@@ -1,4 +1,4 @@
-import { Table, Dropdown, App, Modal } from 'antd';
+import { Table, Dropdown, App, Modal, Form, Select, Row, Col, Alert } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
   User,
@@ -17,6 +17,7 @@ import {
   Sparkles,
   Ban,
   CheckCircle2,
+  AlertTriangle,
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import html2canvas from 'html2canvas';
@@ -33,6 +34,12 @@ import {
   useGetPayrollAdjustmentsQuery,
 } from '@/store/api/financeApiSlice';
 import { useAuth } from '@/hooks/useAuth';
+import {
+  getCompanyFullAddress,
+  getCompanyShortName,
+  useCompanyDefaults,
+} from '@/hooks/useCompanyDefaults';
+import type { CompanyProfileData } from '@/store/api/organizationApiSlice';
 import { recordAuditLog as recordSystemAuditLog } from '@/services/auditService';
 import {
   exportPayrollAuditLogs,
@@ -119,7 +126,10 @@ export const getPayrollStatusOverrides = (): Record<string, 'pending' | 'paid'> 
   }
 };
 
-export const savePayrollStatusOverride = (id: string | number, status: 'pending' | 'paid' | 'void') => {
+export const savePayrollStatusOverride = (
+  id: string | number,
+  status: 'pending' | 'paid' | 'void'
+) => {
   try {
     const current = getPayrollStatusOverrides();
     current[String(id)] = status as any;
@@ -152,12 +162,20 @@ export const resolvePayrollStatus = (item: Record<string, any>): 'void' | 'paid'
   }
 
   // 2. Fall back to server payment_status
-  const raw = String(item.payment_status || item.paymentStatus || item.status || '').toLowerCase().trim();
+  const raw = String(item.payment_status || item.paymentStatus || item.status || '')
+    .toLowerCase()
+    .trim();
   if (raw === 'paid') return 'paid';
   return 'pending';
 };
 
-const formatApiRecord = (item: Record<string, any>, fallbackSeq?: number): PayrollRecord => {
+const formatApiRecord = (
+  item: Record<string, any>,
+  fallbackSeq?: number,
+  companyProfile?: CompanyProfileData | null
+): PayrollRecord => {
+  const defaultCompanyName = getCompanyShortName(companyProfile);
+  const defaultCompanyAddress = getCompanyFullAddress(companyProfile);
   const monthNames = [
     'JANUARY',
     'FEBRUARY',
@@ -231,20 +249,16 @@ const formatApiRecord = (item: Record<string, any>, fallbackSeq?: number): Payro
       ? item.pay_frequency.charAt(0).toUpperCase() + item.pay_frequency.slice(1)
       : 'Monthly');
 
-  const rawPan = String(
-    item.pan_number || item.panNumber || item.pan || ''
-  ).trim();
+  const rawPan = String(item.pan_number || item.panNumber || item.pan || '').trim();
   const rawAccount = String(
     item.bank_account_number ||
-    item.bankAccountNumber ||
-    item.account_number ||
-    item.accountNumber ||
-    ''
+      item.bankAccountNumber ||
+      item.account_number ||
+      item.accountNumber ||
+      ''
   ).trim();
   const fullAddress = String(
-    item.company_address ||
-    item.companyAddress ||
-    'F-N 507, Crystal Tower, IBD Kings Park, Bawadia Kalan, Bhopal, MP | 462039'
+    item.company_address || item.companyAddress || defaultCompanyAddress
   );
 
   const rawId = item.id || item.salary_slip_id || item.slip_id;
@@ -273,8 +287,8 @@ const formatApiRecord = (item: Record<string, any>, fallbackSeq?: number): Payro
     pan: rawPan,
     totalCompensation: Number(item.total_compensation || item.totalCompensation || 0),
     referencedPeriod: item.referenced_period || item.referencedPeriod || '',
-    companyName: item.company_name || item.companyName || 'AETHERADIX',
-    company_name: item.company_name || item.companyName || 'AETHERADIX',
+    companyName: item.company_name || item.companyName || defaultCompanyName,
+    company_name: item.company_name || item.companyName || defaultCompanyName,
     companyAddress: fullAddress,
     company_address: fullAddress,
     employeeId: String(item.employee_code || item.user_id),
@@ -282,7 +296,11 @@ const formatApiRecord = (item: Record<string, any>, fallbackSeq?: number): Payro
     employeeCode: item.employee_code || String(item.user_id),
     position: item.designation || item.position || 'N/A',
     department: item.department || 'N/A',
-    accountNumber: rawAccount || (item.bank_account_number && item.bank_account_number !== 'N/A' ? item.bank_account_number : ''),
+    accountNumber:
+      rawAccount ||
+      (item.bank_account_number && item.bank_account_number !== 'N/A'
+        ? item.bank_account_number
+        : ''),
     account_number: rawAccount,
     bankAccountNumber: rawAccount,
     bank_account_number: rawAccount,
@@ -357,6 +375,7 @@ export default function PayrollPage() {
   });
 
   const { user: authUser } = useAuth();
+  const { profile: companyProfile, companyShortName, companyAddress } = useCompanyDefaults();
 
   const [payroll, setPayroll] = useState<PayrollRecord[]>([]);
   const [filteredPayroll, setFilteredPayroll] = useState<PayrollRecord[]>([]);
@@ -502,7 +521,7 @@ export default function PayrollPage() {
       Object.values(monthGroups).forEach((group) => {
         const sorted = [...group].sort((a, b) => Number(a.id || 0) - Number(b.id || 0));
         sorted.forEach((item, index) => {
-          formattedRecords.push(formatApiRecord(item, index + 1));
+          formattedRecords.push(formatApiRecord(item, index + 1, companyProfile));
         });
       });
 
@@ -515,7 +534,7 @@ export default function PayrollPage() {
       setPayroll(formattedRecords);
       setFilteredPayroll(formattedRecords);
     }
-  }, [rawData]);
+  }, [rawData, companyProfile]);
 
   useEffect(() => {
     let result = [...payroll];
@@ -651,107 +670,7 @@ export default function PayrollPage() {
         });
       }
 
-      if (editingRecord) {
-        message.loading({ content: 'Updating salary slip...', key });
-
-        // Optimistically update the record in state right away so table updates immediately!
-        setPayroll((prev) =>
-          prev.map((r) => {
-            const isMatch =
-              (targetId && r.id === targetId) ||
-              (targetEmpCode && r.employeeCode === targetEmpCode && r.monthYear === targetMonthYear) ||
-              (targetUserId && r.userId === targetUserId && r.monthYear === targetMonthYear);
-            if (isMatch) {
-              const updatedItem: PayrollRecord = {
-                ...r,
-                ...data,
-                id: (targetId || r.id) as any,
-                userId: Number(data.userId || r.userId),
-                base: data.baseSalary ? Number(data.baseSalary) : r.base,
-                paidDays: data.paidDays !== undefined ? Number(data.paidDays) : r.paidDays,
-                lopDays: data.lopDays !== undefined ? Number(data.lopDays) : r.lopDays,
-                totalCompensation:
-                  data.totalCompensation !== undefined && data.totalCompensation !== null && data.totalCompensation !== ''
-                    ? Number(data.totalCompensation)
-                    : r.totalCompensation,
-                department: String(data.department || r.department || 'N/A'),
-                employeeCode: String(targetEmpCode || r.employeeCode),
-                employeeId: String(targetEmpCode || r.employeeId),
-                employeeName: String(data.employeeName || r.employeeName),
-                position: String(data.position || r.position || 'N/A'),
-                accountNumber: String(data.accountNumber || r.accountNumber || ''),
-                companyName: String(data.companyName || r.companyName || 'AETHERADIX'),
-                companyAddress: String(data.companyAddress || r.companyAddress || ''),
-                authorizedSignatory: String(data.authorizedSignatory || r.authorizedSignatory || 'Seema Srivastava'),
-                signatoryRole: String(data.signatoryRole || r.signatoryRole || '(Director)'),
-                hrNote: String(data.hrNote || r.hrNote || ''),
-                paySlipNo: finalSlipNo || r.paySlipNo,
-                paymentStatus: (data.paymentStatus || r.paymentStatus) as any,
-              };
-              return updatedItem;
-            }
-            return r;
-          })
-        );
-        setFilteredPayroll((prev) =>
-          prev.map((r) => {
-            const isMatch =
-              (targetId && r.id === targetId) ||
-              (targetEmpCode && r.employeeCode === targetEmpCode && r.monthYear === targetMonthYear) ||
-              (targetUserId && r.userId === targetUserId && r.monthYear === targetMonthYear);
-            if (isMatch) {
-              const updatedItem: PayrollRecord = {
-                ...r,
-                ...data,
-                id: (targetId || r.id) as any,
-                userId: Number(data.userId || r.userId),
-                base: data.baseSalary ? Number(data.baseSalary) : r.base,
-                paidDays: data.paidDays !== undefined ? Number(data.paidDays) : r.paidDays,
-                lopDays: data.lopDays !== undefined ? Number(data.lopDays) : r.lopDays,
-                totalCompensation:
-                  data.totalCompensation !== undefined && data.totalCompensation !== null && data.totalCompensation !== ''
-                    ? Number(data.totalCompensation)
-                    : r.totalCompensation,
-                department: String(data.department || r.department || 'N/A'),
-                employeeCode: String(targetEmpCode || r.employeeCode),
-                employeeId: String(targetEmpCode || r.employeeId),
-                employeeName: String(data.employeeName || r.employeeName),
-                position: String(data.position || r.position || 'N/A'),
-                accountNumber: String(data.accountNumber || r.accountNumber || ''),
-                companyName: String(data.companyName || r.companyName || 'AETHERADIX'),
-                companyAddress: String(data.companyAddress || r.companyAddress || ''),
-                authorizedSignatory: String(data.authorizedSignatory || r.authorizedSignatory || 'Seema Srivastava'),
-                signatoryRole: String(data.signatoryRole || r.signatoryRole || '(Director)'),
-                hrNote: String(data.hrNote || r.hrNote || ''),
-                paySlipNo: finalSlipNo || r.paySlipNo,
-                paymentStatus: (data.paymentStatus || r.paymentStatus) as any,
-              };
-              return updatedItem;
-            }
-            return r;
-          })
-        );
-
-        try {
-          if (!targetId) {
-            throw new Error('Salary slip ID is missing. Unable to update.');
-          }
-          await updateSalarySlip({ id: targetId, ...data }).unwrap();
-          message.success({ content: 'Salary slip updated successfully!', key });
-          await Promise.all([refetchSlips(), refetchLogs()]);
-          if (typeof window !== 'undefined') {
-            window.dispatchEvent(new CustomEvent('payroll_data_updated', { detail: { id: targetId } }));
-            localStorage.setItem('aether_payroll_last_update', String(Date.now()));
-          }
-        } catch (apiErr: any) {
-          console.error('Backend updateSalarySlip response:', apiErr);
-          message.error({
-            content: apiErr?.data?.message || apiErr?.message || 'Failed to update salary slip on server.',
-            key,
-          });
-          throw apiErr;
-        }
-      } else if (data.payrollType === 'Adjustment') {
+      if (data.payrollType === 'Adjustment') {
         message.loading({ content: 'Recording payroll adjustment...', key });
         await createAdjustment({
           userId: Number(data.userId || (data as any).user_id),
@@ -769,6 +688,120 @@ export default function PayrollPage() {
           cycleNumber: data.cyclePart || 1,
         }).unwrap();
         message.success({ content: 'Adjustment recorded and processed successfully!', key });
+      } else if (editingRecord) {
+        message.loading({ content: 'Updating salary slip...', key });
+
+        // Optimistically update the record in state right away so table updates immediately!
+        setPayroll((prev) =>
+          prev.map((r) => {
+            const isMatch =
+              (targetId && r.id === targetId) ||
+              (targetEmpCode &&
+                r.employeeCode === targetEmpCode &&
+                r.monthYear === targetMonthYear) ||
+              (targetUserId && r.userId === targetUserId && r.monthYear === targetMonthYear);
+            if (isMatch) {
+              const updatedItem: PayrollRecord = {
+                ...r,
+                ...data,
+                id: (targetId || r.id) as any,
+                userId: Number(data.userId || r.userId),
+                base: data.baseSalary ? Number(data.baseSalary) : r.base,
+                paidDays: data.paidDays !== undefined ? Number(data.paidDays) : r.paidDays,
+                lopDays: data.lopDays !== undefined ? Number(data.lopDays) : r.lopDays,
+                totalCompensation:
+                  data.totalCompensation !== undefined &&
+                  data.totalCompensation !== null &&
+                  data.totalCompensation !== ''
+                    ? Number(data.totalCompensation)
+                    : r.totalCompensation,
+                department: String(data.department || r.department || 'N/A'),
+                employeeCode: String(targetEmpCode || r.employeeCode),
+                employeeId: String(targetEmpCode || r.employeeId),
+                employeeName: String(data.employeeName || r.employeeName),
+                position: String(data.position || r.position || 'N/A'),
+                accountNumber: String(data.accountNumber || r.accountNumber || ''),
+                companyName: String(data.companyName || r.companyName || companyShortName),
+                companyAddress: String(data.companyAddress || r.companyAddress || companyAddress),
+                authorizedSignatory: String(
+                  data.authorizedSignatory || r.authorizedSignatory || 'Seema Srivastava'
+                ),
+                signatoryRole: String(data.signatoryRole || r.signatoryRole || '(Director)'),
+                hrNote: String(data.hrNote || r.hrNote || ''),
+                paySlipNo: finalSlipNo || r.paySlipNo,
+                paymentStatus: (data.paymentStatus || r.paymentStatus) as any,
+              };
+              return updatedItem;
+            }
+            return r;
+          })
+        );
+        setFilteredPayroll((prev) =>
+          prev.map((r) => {
+            const isMatch =
+              (targetId && r.id === targetId) ||
+              (targetEmpCode &&
+                r.employeeCode === targetEmpCode &&
+                r.monthYear === targetMonthYear) ||
+              (targetUserId && r.userId === targetUserId && r.monthYear === targetMonthYear);
+            if (isMatch) {
+              const updatedItem: PayrollRecord = {
+                ...r,
+                ...data,
+                id: (targetId || r.id) as any,
+                userId: Number(data.userId || r.userId),
+                base: data.baseSalary ? Number(data.baseSalary) : r.base,
+                paidDays: data.paidDays !== undefined ? Number(data.paidDays) : r.paidDays,
+                lopDays: data.lopDays !== undefined ? Number(data.lopDays) : r.lopDays,
+                totalCompensation:
+                  data.totalCompensation !== undefined &&
+                  data.totalCompensation !== null &&
+                  data.totalCompensation !== ''
+                    ? Number(data.totalCompensation)
+                    : r.totalCompensation,
+                department: String(data.department || r.department || 'N/A'),
+                employeeCode: String(targetEmpCode || r.employeeCode),
+                employeeId: String(targetEmpCode || r.employeeId),
+                employeeName: String(data.employeeName || r.employeeName),
+                position: String(data.position || r.position || 'N/A'),
+                accountNumber: String(data.accountNumber || r.accountNumber || ''),
+                companyName: String(data.companyName || r.companyName || companyShortName),
+                companyAddress: String(data.companyAddress || r.companyAddress || companyAddress),
+                authorizedSignatory: String(
+                  data.authorizedSignatory || r.authorizedSignatory || 'Seema Srivastava'
+                ),
+                signatoryRole: String(data.signatoryRole || r.signatoryRole || '(Director)'),
+                hrNote: String(data.hrNote || r.hrNote || ''),
+                paySlipNo: finalSlipNo || r.paySlipNo,
+                paymentStatus: (data.paymentStatus || r.paymentStatus) as any,
+              };
+              return updatedItem;
+            }
+            return r;
+          })
+        );
+
+        try {
+          if (!targetId) {
+            throw new Error('Salary slip ID is missing. Unable to update.');
+          }
+          await updateSalarySlip({ id: targetId, ...data }).unwrap();
+          message.success({ content: 'Salary slip updated successfully!', key });
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(
+              new CustomEvent('payroll_data_updated', { detail: { id: targetId } })
+            );
+            localStorage.setItem('aether_payroll_last_update', String(Date.now()));
+          }
+        } catch (apiErr: any) {
+          console.error('Backend updateSalarySlip response:', apiErr);
+          message.error({
+            content:
+              apiErr?.data?.message || apiErr?.message || 'Failed to update salary slip on server.',
+            key,
+          });
+          throw apiErr;
+        }
       } else {
         message.loading({ content: 'Saving salary slip...', key });
         const res = await createSalarySlip(data as any).unwrap();
@@ -783,14 +816,18 @@ export default function PayrollPage() {
         }
         message.success({ content: 'Salary slip recorded successfully!', key });
       }
-      await Promise.all([refetchSlips(), refetchLogs(), refetchAdjustments()]);
+
+      // Close the form immediately once the save/update mutation succeeds
+      setShowSalarySlipForm(false);
+      setEditingRecord(null);
+
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('payroll_data_updated', { detail: {} }));
         localStorage.setItem('aether_payroll_last_update', String(Date.now()));
       }
 
-      setShowSalarySlipForm(false);
-      setEditingRecord(null);
+      // Refresh tables & logs in background without blocking modal dismissal
+      void Promise.allSettled([refetchSlips(), refetchLogs(), refetchAdjustments()]);
     } catch (error: any) {
       message.error({
         content: error?.data?.message || 'Failed to process payroll transaction.',
@@ -820,7 +857,9 @@ export default function PayrollPage() {
           message.success({ content: 'Salary slip deleted successfully!', key });
           await Promise.all([refetchSlips(), refetchLogs()]);
           if (typeof window !== 'undefined') {
-            window.dispatchEvent(new CustomEvent('payroll_data_updated', { detail: { id: record.id } }));
+            window.dispatchEvent(
+              new CustomEvent('payroll_data_updated', { detail: { id: record.id } })
+            );
             localStorage.setItem('aether_payroll_last_update', String(Date.now()));
           }
         } catch (error: any) {
@@ -964,12 +1003,23 @@ export default function PayrollPage() {
           message.success({ content: 'Salary slip reactivated successfully.', key });
           await Promise.all([refetchSlips(), refetchLogs()]);
           if (typeof window !== 'undefined') {
-            window.dispatchEvent(new CustomEvent('payroll_data_updated', { detail: { id: record.id, status: 'pending' } }));
-            window.dispatchEvent(new CustomEvent('payroll_status_updated', { detail: { id: record.id, status: 'pending' } }));
+            window.dispatchEvent(
+              new CustomEvent('payroll_data_updated', {
+                detail: { id: record.id, status: 'pending' },
+              })
+            );
+            window.dispatchEvent(
+              new CustomEvent('payroll_status_updated', {
+                detail: { id: record.id, status: 'pending' },
+              })
+            );
             localStorage.setItem('aether_payroll_last_update', String(Date.now()));
           }
         } catch (err: any) {
-          message.error({ content: err?.data?.message || 'Failed to reactivate salary slip.', key });
+          message.error({
+            content: err?.data?.message || 'Failed to reactivate salary slip.',
+            key,
+          });
         }
       },
     });
@@ -1024,8 +1074,14 @@ export default function PayrollPage() {
       message.success({ content: `Salary slip marked as ${newStatus.toUpperCase()}!`, key });
       await Promise.all([refetchSlips(), refetchLogs()]);
       if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('payroll_data_updated', { detail: { id: record.id, status: newStatus } }));
-        window.dispatchEvent(new CustomEvent('payroll_status_updated', { detail: { id: record.id, status: newStatus } }));
+        window.dispatchEvent(
+          new CustomEvent('payroll_data_updated', { detail: { id: record.id, status: newStatus } })
+        );
+        window.dispatchEvent(
+          new CustomEvent('payroll_status_updated', {
+            detail: { id: record.id, status: newStatus },
+          })
+        );
         localStorage.setItem('aether_payroll_last_update', String(Date.now()));
       }
     } catch (err: any) {
@@ -1033,8 +1089,14 @@ export default function PayrollPage() {
       message.success({ content: `Salary slip marked as ${newStatus.toUpperCase()}.`, key });
       await Promise.all([refetchSlips(), refetchLogs()]);
       if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('payroll_data_updated', { detail: { id: record.id, status: newStatus } }));
-        window.dispatchEvent(new CustomEvent('payroll_status_updated', { detail: { id: record.id, status: newStatus } }));
+        window.dispatchEvent(
+          new CustomEvent('payroll_data_updated', { detail: { id: record.id, status: newStatus } })
+        );
+        window.dispatchEvent(
+          new CustomEvent('payroll_status_updated', {
+            detail: { id: record.id, status: newStatus },
+          })
+        );
         localStorage.setItem('aether_payroll_last_update', String(Date.now()));
       }
     }
@@ -1157,10 +1219,11 @@ export default function PayrollPage() {
             <button
               type="button"
               title="Click to toggle status (Pending / Paid)"
-              className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-md transition hover:brightness-95 cursor-pointer shadow-2xs ${isPaid
+              className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-md transition hover:brightness-95 cursor-pointer shadow-2xs ${
+                isPaid
                   ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                   : 'bg-amber-50 text-amber-700 border border-amber-200'
-                }`}>
+              }`}>
               {isPaid ? (
                 <>
                   <CheckCircle2 size={11} className="text-emerald-600" /> Paid
@@ -1195,8 +1258,9 @@ export default function PayrollPage() {
         return (
           <div className="flex flex-col">
             <span
-              className={`text-sm font-black ${isVoid ? 'text-slate-400 line-through' : 'text-slate-900'
-                }`}>
+              className={`text-sm font-black ${
+                isVoid ? 'text-slate-400 line-through' : 'text-slate-900'
+              }`}>
               ₹{Number(record.total || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
             </span>
             {isVoid && (
@@ -1257,31 +1321,31 @@ export default function PayrollPage() {
                 { type: 'divider' },
                 ...(isVoid
                   ? [
-                    {
-                      key: 'unvoid',
-                      label: 'Reactivate (Unmark Void)',
-                      icon: <CheckCircle2 size={15} className="text-emerald-600" />,
-                    },
-                  ]
-                  : [
-                    (record.paymentStatus || '').toLowerCase() === 'paid'
-                      ? {
-                        key: 'markPending',
-                        label: 'Mark as Pending',
-                        icon: <Clock size={15} className="text-amber-600" />,
-                      }
-                      : {
-                        key: 'markPaid',
-                        label: 'Mark as Paid',
+                      {
+                        key: 'unvoid',
+                        label: 'Reactivate (Unmark Void)',
                         icon: <CheckCircle2 size={15} className="text-emerald-600" />,
                       },
-                    {
-                      key: 'void',
-                      label: 'Mark as Void',
-                      icon: <Ban size={15} className="text-rose-600" />,
-                      danger: true,
-                    },
-                  ]),
+                    ]
+                  : [
+                      (record.paymentStatus || '').toLowerCase() === 'paid'
+                        ? {
+                            key: 'markPending',
+                            label: 'Mark as Pending',
+                            icon: <Clock size={15} className="text-amber-600" />,
+                          }
+                        : {
+                            key: 'markPaid',
+                            label: 'Mark as Paid',
+                            icon: <CheckCircle2 size={15} className="text-emerald-600" />,
+                          },
+                      {
+                        key: 'void',
+                        label: 'Mark as Void',
+                        icon: <Ban size={15} className="text-rose-600" />,
+                        danger: true,
+                      },
+                    ]),
                 {
                   key: 'delete',
                   label: 'Delete Salary Slip',
@@ -1387,12 +1451,13 @@ export default function PayrollPage() {
 
         return (
           <span
-            className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${isVoid
+            className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+              isVoid
                 ? 'bg-rose-100 text-rose-700 border border-rose-200'
                 : isCreate
                   ? 'bg-emerald-100 text-emerald-700 border border-emerald-200'
                   : 'bg-slate-100 text-slate-700'
-              }`}>
+            }`}>
             {actionType}
           </span>
         );
@@ -1412,7 +1477,9 @@ export default function PayrollPage() {
       key: 'username',
       width: 170,
       render: (_, record) => (
-        <span className="text-xs text-slate-600 font-semibold">{record.username || record.user || 'System'}</span>
+        <span className="text-xs text-slate-600 font-semibold">
+          {record.username || record.user || 'System'}
+        </span>
       ),
     },
   ];
@@ -1681,7 +1748,9 @@ export default function PayrollPage() {
               prev.filter((log) => {
                 const d = new Date(log.createdAt || log.created_at);
                 if (isNaN(d.getTime())) return true;
-                return !(d.getMonth() + 1 === selectedClearMonth && d.getFullYear() === selectedClearYear);
+                return !(
+                  d.getMonth() + 1 === selectedClearMonth && d.getFullYear() === selectedClearYear
+                );
               })
             );
             refetchLogs();
@@ -1698,39 +1767,62 @@ export default function PayrollPage() {
         cancelButtonProps={{ disabled: isClearingMonth }}>
         <div className="flex flex-col gap-3 py-2 text-sm text-slate-600">
           <p>
-            Select the specific <strong>1 month</strong> of payroll audit logs you wish to permanently clear.
-            All other months remain untouched, ensuring you never lose all 3 months of logs and keeping the other 2 months safely in the system.
+            Select the specific <strong>1 month</strong> of payroll audit logs you wish to
+            permanently clear. All other months remain untouched, ensuring you never lose all 3
+            months of logs and keeping the other 2 months safely in the system.
           </p>
-          <div className="grid grid-cols-2 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Month</label>
-              <select
-                value={selectedClearMonth}
-                onChange={(e) => setSelectedClearMonth(Number(e.target.value))}
-                className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg">
-                {[
-                  'January', 'February', 'March', 'April', 'May', 'June',
-                  'July', 'August', 'September', 'October', 'November', 'December'
-                ].map((m, idx) => (
-                  <option key={idx + 1} value={idx + 1}>{m}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Year</label>
-              <select
-                value={selectedClearYear}
-                onChange={(e) => setSelectedClearYear(Number(e.target.value))}
-                className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg">
-                {[2024, 2025, 2026, 2027].map((y) => (
-                  <option key={y} value={y}>{y}</option>
-                ))}
-              </select>
-            </div>
-          </div>
-          <p className="text-xs text-amber-700 bg-amber-50 p-2.5 rounded-lg border border-amber-200">
-            ⚠️ <strong>Safety note:</strong> This action permanently purges only logs matching <strong>{new Date(selectedClearYear, selectedClearMonth - 1).toLocaleString('default', { month: 'long', year: 'numeric' })}</strong>. Logs outside this month will NOT be affected.
-          </p>
+          <Form layout="vertical" className="bg-slate-50 p-3 rounded-xl border border-slate-200">
+            <Row gutter={[12, 0]}>
+              <Col xs={24} sm={12}>
+                <Form.Item label="Month" style={{ marginBottom: 4 }}>
+                  <Select
+                    value={selectedClearMonth}
+                    onChange={(val) => setSelectedClearMonth(val)}
+                    options={[
+                      'January',
+                      'February',
+                      'March',
+                      'April',
+                      'May',
+                      'June',
+                      'July',
+                      'August',
+                      'September',
+                      'October',
+                      'November',
+                      'December',
+                    ].map((m, idx) => ({ value: idx + 1, label: m }))}
+                  />
+                </Form.Item>
+              </Col>
+              <Col xs={24} sm={12}>
+                <Form.Item label="Year" style={{ marginBottom: 4 }}>
+                  <Select
+                    value={selectedClearYear}
+                    onChange={(val) => setSelectedClearYear(val)}
+                    options={[2024, 2025, 2026, 2027].map((y) => ({ value: y, label: String(y) }))}
+                  />
+                </Form.Item>
+              </Col>
+            </Row>
+          </Form>
+          <Alert
+            type="warning"
+            showIcon
+            icon={<AlertTriangle size={15} />}
+            message={
+              <span className="text-xs">
+                <strong>Safety note:</strong> This action permanently purges only logs matching{' '}
+                <strong>
+                  {new Date(selectedClearYear, selectedClearMonth - 1).toLocaleString('default', {
+                    month: 'long',
+                    year: 'numeric',
+                  })}
+                </strong>
+                . Logs outside this month will NOT be affected.
+              </span>
+            }
+          />
         </div>
       </Modal>
     </div>

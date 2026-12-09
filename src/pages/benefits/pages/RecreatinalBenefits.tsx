@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Award, CheckCircle2, Plus, Search, Users, X } from 'lucide-react';
 
 import { useBenefitsPage } from '../hooks/useBenefits';
 
@@ -103,23 +104,24 @@ export default function RecreationalBenefits(): React.JSX.Element {
           type="button"
           onClick={() => openPerkForm(null)}
           disabled={isMutating || perkTypesLoading}
-          className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">
-          + Add New Perk
+          className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">
+          <Plus size={16} />
+          <span>Add New Perk</span>
         </button>
       </div>
 
       {/* STATISTICS */}
       <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-3">
-        <Stat title="Total Perks" value={totalPerks} icon="🎁" />
-        <Stat title="Active Perks" value={activePerks} icon="✓" />
-        <Stat title="Employees Covered" value={employeesCovered} icon="👥" />
+        <Stat title="Total Perks" value={totalPerks} icon={<Award size={20} className="text-blue-600" />} />
+        <Stat title="Active Perks" value={activePerks} icon={<CheckCircle2 size={20} className="text-emerald-600" />} />
+        <Stat title="Employees Covered" value={employeesCovered} icon={<Users size={20} className="text-indigo-600" />} />
       </div>
 
       {/* SEARCH / FILTER */}
       <div className="mb-5 rounded-xl border border-gray-200 bg-white p-4">
         <div className="flex flex-col gap-3 md:flex-row">
           <div className="relative flex-1">
-            <span className="absolute left-3 top-2.5 text-gray-400">🔍</span>
+            <Search size={16} className="absolute left-3 top-3 text-gray-400" />
             <input
               type="text"
               value={search}
@@ -163,7 +165,9 @@ export default function RecreationalBenefits(): React.JSX.Element {
 
       {!perksLoading && filteredPerks.length === 0 && (
         <div className="rounded-xl border border-gray-200 bg-white p-10 text-center">
-          <div className="text-4xl">🎁</div>
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+            <Award size={24} />
+          </div>
           <h3 className="mt-3 text-base font-semibold text-gray-900">No perks found</h3>
           <p className="mt-1 text-sm text-gray-500">Try changing your search or filter.</p>
         </div>
@@ -203,8 +207,8 @@ export default function RecreationalBenefits(): React.JSX.Element {
                   <tr key={getPrimitiveValue(perk.id)} className="hover:bg-gray-50">
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-xl">
-                          🎁
+                        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
+                          <Award size={18} />
                         </div>
                         <div>
                           <p className="text-sm font-medium text-gray-900">
@@ -297,7 +301,7 @@ function Stat({
 }: {
   title: string;
   value: number;
-  icon: string;
+  icon: React.ReactNode;
 }): React.JSX.Element {
   return (
     <div className="rounded-xl border border-gray-200 bg-white p-5">
@@ -694,8 +698,9 @@ function Modal({
           <button
             type="button"
             onClick={onClose}
-            className="text-xl text-gray-400 hover:text-gray-700">
-            ×
+            aria-label="Close modal"
+            className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-700">
+            <X size={18} />
           </button>
         </div>
         <div className="p-6">{children}</div>

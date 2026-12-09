@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Award, Plus, Trash2, Save, Upload, Check, Star, Cloud } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Input } from 'antd';
+import { Input, Form, Button } from 'antd';
 import type { CertificationEntry, ProfileDocument } from '@/services/employeeProfileService';
 import { addDocument } from '@/services/employeeProfileService';
 import { showToast } from '@/components/ui/composed/Toast.utils';
@@ -98,9 +98,7 @@ export function CertificationsSection({
         status: 'uploaded',
         localData: e.target?.result as string,
       });
-      const next = entries.map((en) =>
-        en.id === entryId ? { ...en, documentId: doc.id } : en
-      );
+      const next = entries.map((en) => (en.id === entryId ? { ...en, documentId: doc.id } : en));
       setEntries(next);
       notifyChange(next);
       showToast({
@@ -114,13 +112,12 @@ export function CertificationsSection({
     setActiveUploadId(null);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = () => {
     onSave(entries);
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
+    <Form layout="vertical" onFinish={handleSubmit} className="space-y-6">
       <div className="flex items-center justify-between mb-6">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-2xl bg-primary/10 flex items-center justify-center">
@@ -194,8 +191,8 @@ export function CertificationsSection({
                 )}
               </div>
 
-              <div className="grid grid-cols-2 gap-4 pl-3">
-                <div className="col-span-2">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pl-3">
+                <div className="md:col-span-2">
                   <label className={labelClass}>Certification / Achievement Title *</label>
                   <Input
                     size="large"
@@ -319,25 +316,28 @@ export function CertificationsSection({
       )}
 
       {!readOnly && (
-        <div className="flex items-center justify-end gap-3 pt-4 border-t border-border-subtle/50">
+        <div className="flex flex-wrap items-center justify-end gap-3 pt-4 border-t border-border-subtle/50">
           {onSaveDraft && (
-            <button
-              type="button"
+            <Button
+              type="default"
+              size="large"
+              icon={<Cloud size={16} className="text-muted" />}
               onClick={() => onSaveDraft(entries)}
-              className="flex items-center gap-2 px-5 py-2.5 rounded-xl border border-border-subtle bg-white hover:bg-surface-subtle text-foreground text-sm font-semibold transition-all">
-              <Cloud size={16} className="text-muted" />
+              className="rounded-xl!">
               Save as Draft
-            </button>
+            </Button>
           )}
-          <button
-            type="submit"
-            disabled={isSaving}
-            className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-primary text-white text-sm font-bold shadow-md shadow-primary/25 hover:shadow-lg hover:shadow-primary/30 hover:-translate-y-0.5 transition-all disabled:opacity-50">
-            {isSaving ? <i className="pi pi-spin pi-spinner" /> : <Save size={16} />}
+          <Button
+            type="primary"
+            htmlType="submit"
+            size="large"
+            loading={isSaving}
+            icon={!isSaving ? <Save size={16} /> : undefined}
+            className="rounded-xl!">
             Save & Continue
-          </button>
+          </Button>
         </div>
       )}
-    </form>
+    </Form>
   );
 }

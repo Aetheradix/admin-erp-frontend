@@ -18,15 +18,24 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
+import {
+  getCompanyFullAddress,
+  getCompanyShortName,
+  useCompanyDefaults,
+} from '@/hooks/useCompanyDefaults';
+import type { CompanyProfileData } from '@/store/api/organizationApiSlice';
 import { message } from 'antd';
 import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
-import { useGetSalarySlipsByEmployeeIdQuery, useGetAllSalarySlipsQuery } from '@/store/api/financeApiSlice';
+import {
+  useGetSalarySlipsByEmployeeIdQuery,
+  useGetAllSalarySlipsQuery,
+} from '@/store/api/financeApiSlice';
 import type { SalaryBreakdownItem } from '@/store/api/financeApiSlice';
 
 import SalarySlipTemplate from './components/SalarySlipTemplate';
 import { TaxProjectionModal } from './components/TaxProjectionModal';
-import { extractSlipNumber } from '@/utils/payroll';
+import { extractSlipNumber, parseSlipNumber } from '@/utils/payroll';
 import { resolvePayrollStatus } from './PayrollPage';
 
 export interface PayrollRecord {
@@ -108,7 +117,12 @@ const parseNum = (val: any): number => {
 };
 
 // Converts raw API payload into a clean, normalized PayrollRecord object
-export const formatApiRecord = (item: Record<string, unknown>): PayrollRecord => {
+export const formatApiRecord = (
+  item: Record<string, unknown>,
+  companyProfile?: CompanyProfileData | null
+): PayrollRecord => {
+  const defaultCompanyName = getCompanyShortName(companyProfile);
+  const defaultCompanyAddress = getCompanyFullAddress(companyProfile);
   const employeeName = String(
     findDeepValue(item, ['username', 'employeeName', 'employee_name', 'name', 'full_name']) ||
       'Unnamed Employee'
@@ -219,10 +233,11 @@ export const formatApiRecord = (item: Record<string, unknown>): PayrollRecord =>
     monthYear: monthYear,
     paySlipNo: normalizedSlipNo,
     payPeriod: String(findDeepValue(item, ['pay_period', 'payPeriod']) || monthYear),
-    companyName: String(findDeepValue(item, ['company_name', 'companyAddress']) || 'AETHERADIX'),
+    companyName: String(
+      findDeepValue(item, ['company_name', 'companyName']) || defaultCompanyName
+    ),
     companyAddress: String(
-      findDeepValue(item, ['company_address', 'companyAddress']) ||
-        'F-N 507, Crystal Tower, IBD Kings Park, Bawadia Kalan, Bhopal, MP | 462039'
+      findDeepValue(item, ['company_address', 'companyAddress']) || defaultCompanyAddress
     ),
     employeeId: String(
       findDeepValue(item, ['employee_code', 'employee_id', 'employeeId', 'user_id']) || userId
@@ -251,13 +266,13 @@ export const formatApiRecord = (item: Record<string, unknown>): PayrollRecord =>
     isVoid: resolvePayrollStatus(item) === 'void',
     voidReason: String(
       findDeepValue(item, ['void_reason', 'voidReason']) ||
-      (String(findDeepValue(item, ['hr_note', 'hrNote', 'remarks']) || '').includes('[VOID: ')
-        ? String(findDeepValue(item, ['hr_note', 'hrNote', 'remarks']) || '')
-            .split('[VOID: ')[1]
-            ?.split(']')[0]
-            ?.split('|')[0]
-            ?.trim()
-        : '')
+        (String(findDeepValue(item, ['hr_note', 'hrNote', 'remarks']) || '').includes('[VOID: ')
+          ? String(findDeepValue(item, ['hr_note', 'hrNote', 'remarks']) || '')
+              .split('[VOID: ')[1]
+              ?.split(']')[0]
+              ?.split('|')[0]
+              ?.trim()
+          : '')
     ),
     paymentStatus: resolvePayrollStatus(item),
   };
@@ -271,6 +286,7 @@ const MyPaySlipPage = () => {
 
   // Extract user details directly from useAuth hook
   const { user } = useAuth();
+  const { profile: companyProfile } = useCompanyDefaults();
   const userId = user?.id;
 
   const hiddenPdfRef = useRef<HTMLDivElement>(null);
@@ -293,7 +309,9 @@ const MyPaySlipPage = () => {
     user?.role === 'FinanceAdmin' ||
     user?.role === 'HrAdmin';
 
-  const shouldFetchAll = Boolean(isElevated && !isEmpLoading && (!empSlipsData || !empSlipsData?.length));
+  const shouldFetchAll = Boolean(
+    isElevated && !isEmpLoading && (!empSlipsData || !empSlipsData?.length)
+  );
 
   const {
     data: allSlipsData,
@@ -424,7 +442,12 @@ const MyPaySlipPage = () => {
     // Strictly filter to ensure ONLY the current employee's slips are included
     const userRecords = rawList.filter((item) => {
       const itemUserId = findDeepValue(item, ['user_id', 'userId']);
-      const itemEmpCode = findDeepValue(item, ['employee_code', 'employeeCode', 'employee_id', 'employeeId']);
+      const itemEmpCode = findDeepValue(item, [
+        'employee_code',
+        'employeeCode',
+        'employee_id',
+        'employeeId',
+      ]);
       const itemUsername = findDeepValue(item, ['username', 'employeeName', 'employee_name']);
       const itemEmail = findDeepValue(item, ['user_email', 'email', 'userEmail']);
 
@@ -478,7 +501,7 @@ const MyPaySlipPage = () => {
     });
 
     const parsed = userRecords.map((item): ParsedSalarySlip => {
-      const formatted = formatApiRecord(item);
+      const formatted = formatApiRecord(item, companyProfile);
 
       return {
         id: formatted.id,
@@ -506,15 +529,62 @@ const MyPaySlipPage = () => {
       };
     });
 
-    // Sort slips: newest first
+    // Sort slips chronologically: latest to oldest, then by slip number descending
+    const MONTH_MAP: Record<string, number> = {
+      JANUARY: 1,
+      FEBRUARY: 2,
+      MARCH: 3,
+      APRIL: 4,
+      MAY: 5,
+      JUNE: 6,
+      JULY: 7,
+      AUGUST: 8,
+      SEPTEMBER: 9,
+      OCTOBER: 10,
+      NOVEMBER: 11,
+      DECEMBER: 12,
+    };
+
+    const getChronoRank = (slip: ParsedSalarySlip) => {
+      const raw = (slip.rawRecord || {}) as Record<string, unknown>;
+      let year = Number(raw.pay_period_year || raw.payPeriodYear || 0);
+      let month = Number(raw.pay_period_month || raw.payPeriodMonth || 0);
+
+      if ((!year || !month) && slip.monthYear) {
+        const parts = slip.monthYear.trim().toUpperCase().split(/[\s/\-]+/);
+        for (const p of parts) {
+          if (MONTH_MAP[p]) month = MONTH_MAP[p];
+          else if (/^\d{4}$/.test(p)) year = Number(p);
+        }
+      }
+
+      const parsedNo = parseSlipNumber(slip.paySlipNo);
+      if ((!year || !month) && parsedNo) {
+        if (!year && parsedNo.year) year = 2000 + Number(parsedNo.year);
+        if (!month && parsedNo.month) month = Number(parsedNo.month);
+      }
+
+      const createdTs = slip.createdAt ? new Date(slip.createdAt).getTime() : 0;
+      return {
+        periodScore: year * 100 + month,
+        seq: parsedNo?.sequence || 0,
+        createdTs: Number.isNaN(createdTs) ? 0 : createdTs,
+      };
+    };
+
     parsed.sort((a, b) => {
-      const aMonthYear = a.monthYear || '';
-      const bMonthYear = b.monthYear || '';
-      return String(bMonthYear).localeCompare(String(aMonthYear)) || Number(b.id || 0) - Number(a.id || 0);
+      const rA = getChronoRank(a);
+      const rB = getChronoRank(b);
+      if (rB.periodScore !== rA.periodScore) return rB.periodScore - rA.periodScore;
+      if (rB.seq !== rA.seq) return rB.seq - rA.seq;
+      if (rB.createdTs !== rA.createdTs) return rB.createdTs - rA.createdTs;
+      const idDiff = Number(b.id || 0) - Number(a.id || 0);
+      if (idDiff !== 0) return idDiff;
+      return String(b.paySlipNo || '').localeCompare(String(a.paySlipNo || ''));
     });
 
     return parsed;
-  }, [empSlipsData, allSlipsData, user, statusVersion]);
+  }, [empSlipsData, allSlipsData, user, statusVersion, companyProfile]);
 
   // Auto-sync selectedSlip if open in view modal
   useEffect(() => {

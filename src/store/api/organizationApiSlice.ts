@@ -293,15 +293,28 @@ export const organizationApiSlice = apiSlice.injectEndpoints({
     }),
 
     // Rebuild Closure Table Maintenance
-    rebuildClosureTable: builder.mutation<
-      { success: boolean; message: string },
-      void
-    >({
+    rebuildClosureTable: builder.mutation<{ success: boolean; message: string }, void>({
       query: () => ({
         url: '/organization/hierarchy/closure/rebuild',
         method: 'POST',
       }),
       invalidatesTags: ['OrganizationHierarchy'],
+    }),
+
+    createDepartment: builder.mutation<
+      { success: boolean; message: string; data: DepartmentHierarchyItem },
+      {
+        department_name: string;
+        head_user_id?: number | null;
+        parent_department_id?: number | null;
+      }
+    >({
+      query: (body) => ({
+        url: '/departments/create',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['OrganizationHierarchy', 'Departments', 'User', 'RoleAuditLogs'],
     }),
 
     updateDepartmentHierarchy: builder.mutation<
@@ -347,6 +360,7 @@ export const {
   useGetMatrixManagersForUserQuery,
   useGetHierarchyAuditTrailQuery,
   useRebuildClosureTableMutation,
+  useCreateDepartmentMutation,
   useUpdateDepartmentHierarchyMutation,
   useGetCompanyProfileQuery,
   useUpdateCompanyProfileMutation,

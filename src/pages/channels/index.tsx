@@ -5,7 +5,7 @@ export default function ChannelsModule() {
   return (
     <Routes>
       <Route path="/" element={<ChannelsPage />} />
-      <Route path="/:channelId" element={<ChannelsPage />} />
+      <Route path="/:conversationId" element={<ChannelsPage />} />
     </Routes>
   );
 }

@@ -1,4 +1,6 @@
 import React, { useMemo, useState } from 'react';
+import { CheckCircle2 } from 'lucide-react';
+import { Button, Form, Input, InputNumber, Modal } from 'antd';
 import { useBenefitsPage } from '../hooks/useBenefits'; // Adjust path as needed
 import type { Perk, PerkType, UserPerk } from '@/store/api/benefitsSlice';
 
@@ -88,8 +90,7 @@ const OptInBenefitsPage: React.FC<OptInBenefitsPageProps> = ({ userId }) => {
     setClaimTitle('');
   };
 
-  const onClaimSubmit = async (e: React.FormEvent): Promise<void> => {
-    e.preventDefault();
+  const onClaimSubmit = async (): Promise<void> => {
     if (!claimUserPerk) return;
 
     const rawUserPerkId =
@@ -214,8 +215,8 @@ const OptInBenefitsPage: React.FC<OptInBenefitsPageProps> = ({ userId }) => {
                   <div className="ml-auto flex items-center gap-2">
                     {isOptedIn ? (
                       <>
-                        <span className="px-2.5 py-1 rounded-md text-xs font-medium bg-emerald-100 text-emerald-800">
-                          ✓ Enrolled
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium bg-emerald-100 text-emerald-800">
+                          <CheckCircle2 size={13} /> Enrolled
                         </span>
                         <button
                           type="button"
@@ -246,59 +247,49 @@ const OptInBenefitsPage: React.FC<OptInBenefitsPageProps> = ({ userId }) => {
       )}
 
       {/* CLAIM PERK MODAL */}
-      {claimUserPerk && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-lg shadow-lg max-w-md w-full p-6 space-y-4">
-            <h2 className="text-lg font-bold text-gray-900">Claim Perk Allowance</h2>
-            <form onSubmit={onClaimSubmit} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 uppercase mb-1">
-                  Description / Title
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={claimTitle}
-                  onChange={(e) => setClaimTitle(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 uppercase mb-1">
-                  Claim Amount ($)
-                </label>
-                <input
-                  type="number"
-                  step="0.01"
-                  required
-                  placeholder="0.00"
-                  value={claimAmount}
-                  onChange={(e) => setClaimAmount(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={closeClaimModal}
-                  className="px-4 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50">
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isRecordingUsage}
-                  className={`px-4 py-2 rounded-md text-sm font-medium bg-blue-600 hover:bg-blue-700 text-white ${
-                    isRecordingUsage ? 'opacity-50 cursor-wait' : ''
-                  }`}>
-                  {isRecordingUsage ? 'Submitting...' : 'Submit Claim'}
-                </button>
-              </div>
-            </form>
+      <Modal
+        open={Boolean(claimUserPerk)}
+        onCancel={closeClaimModal}
+        width={440}
+        centered
+        destroyOnHidden
+        maskClosable={!isRecordingUsage}
+        title="Claim Perk Allowance"
+        footer={
+          <div className="flex justify-end gap-2 pt-2">
+            <Button onClick={closeClaimModal} disabled={isRecordingUsage}>
+              Cancel
+            </Button>
+            <Button
+              type="primary"
+              loading={isRecordingUsage}
+              disabled={!claimTitle.trim()}
+              onClick={() => void onClaimSubmit()}>
+              {isRecordingUsage ? 'Submitting...' : 'Submit Claim'}
+            </Button>
           </div>
-        </div>
-      )}
+        }>
+        <Form layout="vertical" onFinish={() => void onClaimSubmit()} className="mt-4">
+          <Form.Item label="Description / Title" required>
+            <Input
+              value={claimTitle}
+              onChange={(e) => setClaimTitle(e.target.value)}
+              placeholder="e.g. Ergonomic Equipment Claim"
+            />
+          </Form.Item>
+
+          <Form.Item label="Claim Amount ($)" required style={{ marginBottom: 0 }}>
+            <InputNumber
+              min={0}
+              step={0.01}
+              style={{ width: '100%' }}
+              placeholder="0.00"
+              value={claimAmount === '' ? undefined : Number(claimAmount)}
+              onChange={(val) => setClaimAmount(val === null ? '' : String(val))}
+            />
+          </Form.Item>
+        </Form>
+      </Modal>
     </div>
   );
 };

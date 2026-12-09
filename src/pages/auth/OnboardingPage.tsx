@@ -3,7 +3,9 @@ import { useSearchParams, useNavigate, Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { AuthLayout } from '@/components/layouts/AuthLayout';
 import { FormField } from '@/components/ui/composed/FormField';
+import { PhoneInput } from '@/components/ui/composed/PhoneInput';
 import { Input } from '@/components/ui/primitives/Input';
+import { validateCompositePhone } from '@/utils/countryCodes';
 import { Button } from '@/components/ui/primitives/Button';
 import { showToast } from '@/components/ui/composed/Toast.utils';
 import {
@@ -122,7 +124,7 @@ export default function OnboardingPage() {
   // Validation per step
   const isStep2Valid =
     fullName.trim().length >= 2 &&
-    contactNo.trim().length >= 7 &&
+    validateCompositePhone(contactNo).valid &&
     streetAddress.trim().length >= 3 &&
     city.trim().length >= 2;
 
@@ -668,11 +670,10 @@ export default function OnboardingPage() {
             </FormField>
 
             <FormField label="Contact / Phone Number" required id="onboarding-phone">
-              <Input
+              <PhoneInput
                 id="onboarding-phone"
-                placeholder="+1 (555) 012-3456"
                 value={contactNo}
-                onChange={(e) => setContactNo(e.target.value)}
+                onChange={setContactNo}
                 className="h-12 rounded-xl!"
               />
             </FormField>
@@ -883,7 +884,7 @@ export default function OnboardingPage() {
               </div>
               <div className="flex justify-between">
                 <span className="text-muted font-semibold">Address</span>
-                <span className="font-medium text-foreground text-right truncate max-w-[200px]">
+                <span className="font-medium text-foreground text-right truncate max-w-50">
                   {streetAddress}, {city}, {country}
                 </span>
               </div>

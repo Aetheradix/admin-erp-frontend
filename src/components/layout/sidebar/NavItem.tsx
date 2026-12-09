@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useTransition } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronRight, Eye } from 'lucide-react';
@@ -39,16 +39,25 @@ const getTranslatedLabel = (label: string, t: (key: string) => string) => {
 interface NavItemProps {
   item: NavItemType;
   isOpen: boolean;
+  isExpanded: boolean;
+  onToggleExpand: (forceOpen?: boolean) => void;
   onOpenAccessControl?: (item: NavItemType, rect: DOMRect) => void;
 }
 
-export function NavItem({ item, isOpen, onOpenAccessControl }: NavItemProps) {
+export function NavItem({
+  item,
+  isOpen,
+  isExpanded,
+  onToggleExpand,
+  onOpenAccessControl,
+}: NavItemProps) {
   const { t } = useTranslation();
   const { user } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const hasChildren = item.children && item.children.length > 0;
   const [isHovered, setIsHovered] = useState(false);
+  const [, startTransition] = useTransition();
   const superAdmin = isSuperAdmin(user);
   const showEye = superAdmin && isOpen;
 
@@ -68,16 +77,6 @@ export function NavItem({ item, isOpen, onOpenAccessControl }: NavItemProps) {
     : false;
   const isParentExactActive = location.pathname === item.path;
 
-  // Initialize expanded state: active on route load/refresh
-  const [expanded, setExpanded] = useState(isAnyChildActive || isParentExactActive);
-
-  // Auto-expand on route change or page refresh if active
-  useEffect(() => {
-    if (isAnyChildActive || isParentExactActive) {
-      setExpanded(true);
-    }
-  }, [location.pathname, isAnyChildActive, isParentExactActive]);
-
   const handleEyeClick = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation();
     e.preventDefault();
@@ -85,26 +84,25 @@ export function NavItem({ item, isOpen, onOpenAccessControl }: NavItemProps) {
     onOpenAccessControl?.(item, rect);
   };
 
-  // When clicking parent with children: navigate to first child AND keep dropdown open
+  // When clicking parent with children: navigate to first child AND keep only this dropdown open
   const handleParentClick = (e: React.MouseEvent) => {
     e.preventDefault();
     const firstChild = item.children && item.children.length > 0 ? item.children[0] : null;
 
-    // Keep dropdown open
-    setExpanded(true);
+    onToggleExpand(true);
 
     if (firstChild) {
-      navigate(firstChild.path);
+      startTransition(() => navigate(firstChild.path));
     } else {
-      navigate(item.path);
+      startTransition(() => navigate(item.path));
     }
   };
 
-  // Direct chevron click allows optional collapsing
+  // Direct chevron click toggles this dropdown while closing any other open dropdown
   const handleChevronClick = (e: React.MouseEvent) => {
     e.stopPropagation();
     e.preventDefault();
-    setExpanded((prev) => !prev);
+    onToggleExpand();
   };
 
   // For items with children, clicking row navigates to default child AND stays open
@@ -178,9 +176,9 @@ export function NavItem({ item, isOpen, onOpenAccessControl }: NavItemProps) {
                   exit="closed"
                   onClick={handleChevronClick}
                   className="p-1 -mr-1 hover:bg-white/10 rounded transition-colors"
-                  title={expanded ? 'Collapse menu' : 'Expand menu'}>
+                  title={isExpanded ? 'Collapse menu' : 'Expand menu'}>
                   <motion.div
-                    animate={{ rotate: expanded ? 90 : 0 }}
+                    animate={{ rotate: isExpanded ? 90 : 0 }}
                     transition={{ duration: 0.2 }}>
                     <ChevronRight size={14} className="text-white/30 hover:text-white/70" />
                   </motion.div>
@@ -211,7 +209,7 @@ export function NavItem({ item, isOpen, onOpenAccessControl }: NavItemProps) {
 
         {/* Children sub-menu */}
         <AnimatePresence initial={false}>
-          {expanded && isOpen && (
+          {isExpanded && isOpen && (
             <motion.div
               initial={{ height: 0, opacity: 0 }}
               animate={{ height: 'auto', opacity: 1 }}
@@ -303,13 +301,23 @@ export function NavItem({ item, isOpen, onOpenAccessControl }: NavItemProps) {
                   initial="closed"
                   animate="open"
                   exit="closed"
-                  className={`relative z-10 text-sm font-medium whitespace-nowrap overflow-hidden ${
+                  className={`relative z-10 text-sm font-medium whitespace-nowrap overflow-hidden flex-1 text-left ${
                     isActive ? 'text-white' : 'text-white/60 group-hover:text-white'
                   }`}>
                   {getTranslatedLabel(item.label, t)}
                 </motion.span>
               )}
             </AnimatePresence>
+
+            {item.badge !== undefined && item.badge > 0 && isOpen && (
+              <span className="relative z-10 rounded-full bg-primary px-2 py-0.5 text-[11px] font-bold text-white leading-none">
+                {item.badge > 99 ? '99+' : item.badge}
+              </span>
+            )}
+
+            {item.badge !== undefined && item.badge > 0 && !isOpen && (
+              <span className="absolute top-2 right-2 w-2.5 h-2.5 rounded-full bg-primary ring-2 ring-[#0d0d0d] z-20" />
+            )}
           </>
         )}
       </NavLink>

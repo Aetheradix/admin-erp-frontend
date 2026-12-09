@@ -1,11 +1,12 @@
 import { useState, useEffect, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X } from 'lucide-react';
 import { useAuth } from '../../../hooks/useAuth';
 import { navItems, type NavItem as NavItemType } from '@/config/navItems';
 import { Button } from '@/components/ui/primitives/Button';
 import { usePendingUsers } from '@/pages/settings/hooks/usePendingUsers';
+import { useGetDMConversationsQuery } from '@/store/api/chatSlice';
 import { SidebarLogo } from './SidebarLogo';
 import { NavSection } from './NavSection';
 import { SidebarFooter } from './SidebarFooter';
@@ -55,9 +56,17 @@ const ROUTE_RBAC_MAP: Record<string, string> = {
 export default function Sidebar({ isOpen, onClose }: SidebarProps) {
   const { user, logout } = useAuth();
   const { hasPermission, isSuperadmin: isRbacSuperadmin } = usePermission();
+  const location = useLocation();
   const navigate = useNavigate();
   const { pendingUsers } = usePendingUsers();
   const pendingUsersCount = pendingUsers.length;
+  const { data: dmConversations = [] } = useGetDMConversationsQuery(undefined, {
+    skip: !user?.id,
+  });
+  const totalUnreadMessages = useMemo(
+    () => dmConversations.reduce((sum, c) => sum + (c.unreadCount || 0), 0),
+    [dmConversations]
+  );
 
   const [isMobile, setIsMobile] = useState(window.innerWidth < 1024);
 
@@ -262,6 +271,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
       if (isSuperAdminUser) {
         return {
           ...item,
+          badge: item.path === '/channels' ? totalUnreadMessages : item.badge,
           children: item.children?.map((child) => ({
             ...child,
             badge: child.path === '/org/approvals' ? pendingUsersCount : undefined,
@@ -291,6 +301,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
 
       return {
         ...item,
+        badge: item.path === '/channels' ? totalUnreadMessages : item.badge,
       };
     })
     .filter((item) => {
@@ -318,6 +329,35 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
       }
       return canAccessPage(item.path, user, item.roles?.map(String));
     });
+
+  const activeDropdownItemPath = useMemo(() => {
+    const matched = navItemsWithBadge.find((item) => {
+      if (!item.children || item.children.length === 0) return false;
+      if (location.pathname === item.path) return true;
+      return item.children.some((child) =>
+        child.path === item.path
+          ? location.pathname === child.path
+          : location.pathname === child.path ||
+            (child.path !== '/' && location.pathname.startsWith(child.path + '/'))
+      );
+    });
+    return matched ? matched.path : null;
+  }, [navItemsWithBadge, location.pathname]);
+
+  const [openDropdownPath, setOpenDropdownPath] = useState<string | null>(activeDropdownItemPath);
+  const [prevPathname, setPrevPathname] = useState(location.pathname);
+
+  if (location.pathname !== prevPathname) {
+    setPrevPathname(location.pathname);
+    setOpenDropdownPath(activeDropdownItemPath);
+  }
+
+  const handleToggleDropdown = (path: string, forceOpen = false) => {
+    setOpenDropdownPath((prev) => {
+      if (forceOpen) return path;
+      return prev === path ? null : path;
+    });
+  };
 
   return (
     <motion.aside
@@ -357,6 +397,8 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
             category={category}
             items={navItemsWithBadge.filter((item) => item.category === category)}
             isOpen={isOpen}
+            openDropdownPath={openDropdownPath}
+            onToggleDropdown={handleToggleDropdown}
             onOpenAccessControl={isSuperAdminUser ? handleOpenAccessPanel : undefined}
           />
         ))}

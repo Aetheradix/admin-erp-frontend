@@ -1,5 +1,7 @@
-import { Building2, Car, Package, MapPin } from 'lucide-react';
+import { CalendarPlus, CheckCircle2, MapPin, Users } from 'lucide-react';
+import { Button, Tag } from 'antd';
 
+import { cleanResourceLabel, getResourceTypeMeta } from './resourceTypeMeta';
 import type { Resource } from '../types/index.types';
 
 interface ResourceCardProps {
@@ -8,58 +10,68 @@ interface ResourceCardProps {
 }
 
 const ResourceCard = ({ resource, onBook }: ResourceCardProps) => {
-  const getIcon = () => {
-    switch (resource.type.toLowerCase()) {
-      case 'room':
-        return Building2;
-
-      case 'vehicle':
-        return Car;
-
-      default:
-        return Package;
-    }
-  };
-
-  const Icon = getIcon();
+  const meta = getResourceTypeMeta(resource.type, resource.name);
+  const Icon = meta.icon;
+  const displayName = cleanResourceLabel(resource.name) || 'Resource';
+  const displayLocation = cleanResourceLabel(resource.location);
+  const displayDescription = cleanResourceLabel(resource.description);
 
   return (
-    <div className="rounded-xl border bg-card p-5 shadow-sm">
-      <div className="flex items-start justify-between">
-        <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-primary/10">
-          <Icon className="h-5 w-5 text-primary" />
+    <div className="group flex flex-col justify-between h-full p-5 rounded-3xl bg-surface-elevated border border-border-subtle shadow-soft hover:border-primary/40 hover:shadow-md transition-all">
+      <div>
+        <div className="flex items-start justify-between gap-3">
+          <div
+            className={`flex h-12 w-12 items-center justify-center rounded-2xl shrink-0 transition-transform group-hover:scale-105 ${meta.badgeClass}`}>
+            <Icon className="h-5 w-5" />
+          </div>
+
+          <div className="flex items-center gap-1.5 flex-wrap justify-end">
+            <Tag color={meta.tagColor} icon={<Icon className="h-3 w-3 inline mr-1" />}>
+              {meta.label}
+            </Tag>
+            {resource.status === 'Active' && (
+              <Tag color="success" icon={<CheckCircle2 className="h-3 w-3 inline mr-1" />}>
+                Available
+              </Tag>
+            )}
+          </div>
         </div>
 
-        <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium">
-          {resource.type}
-        </span>
+        <h3 className="mt-4 font-bold text-base text-foreground m-0 truncate" title={displayName}>
+          {displayName}
+        </h3>
+
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          {displayLocation && (
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-surface-subtle border border-border-subtle text-xs text-muted">
+              <MapPin className="h-3.5 w-3.5 shrink-0 text-primary" />
+              <span className="truncate max-w-[180px]">{displayLocation}</span>
+            </span>
+          )}
+
+          {resource.capacity !== undefined && resource.capacity !== null && (
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-surface-subtle border border-border-subtle text-xs text-muted">
+              <Users className="h-3.5 w-3.5 shrink-0 text-primary" />
+              <span>Capacity: {resource.capacity}</span>
+            </span>
+          )}
+        </div>
+
+        {displayDescription && (
+          <p className="mt-3 line-clamp-2 text-xs text-muted leading-relaxed mb-0">
+            {displayDescription}
+          </p>
+        )}
       </div>
 
-      <div className="mt-4">
-        <h3 className="font-semibold">{resource.name}</h3>
-
-        {resource.location && (
-          <div className="mt-1 flex items-center gap-1 text-sm text-muted-foreground">
-            <MapPin className="h-3.5 w-3.5" />
-            {resource.location}
-          </div>
-        )}
-
-        {resource.capacity && (
-          <p className="mt-2 text-sm text-muted-foreground">Capacity: {resource.capacity}</p>
-        )}
-
-        {resource.description && (
-          <p className="mt-3 line-clamp-2 text-sm text-muted-foreground">{resource.description}</p>
-        )}
-      </div>
-
-      <button
-        type="button"
+      <Button
+        type="primary"
+        block
+        icon={<CalendarPlus size={15} />}
         onClick={onBook}
-        className="mt-5 w-full rounded-lg border px-4 py-2 text-sm font-medium hover:bg-muted">
-        Book Now
-      </button>
+        className="mt-5 font-semibold">
+        Book Resource
+      </Button>
     </div>
   );
 };

@@ -1,10 +1,27 @@
 import { useState } from 'react';
-import { Plus, Search } from 'lucide-react';
+import {
+  Building2,
+  CalendarDays,
+  CalendarPlus,
+  Car,
+  Clock,
+  Filter,
+  Layers,
+  Monitor,
+  Plus,
+  Search,
+  Shapes,
+} from 'lucide-react';
+import { Button, Card, Col, Empty, Input, Row, Segmented, Space, Tag } from 'antd';
 
+import { PageHeader } from '@/components/ui/composed/PageHeader';
 import ResourceCard from './components/ResourceCard';
 import ResourceBookingModal from './components/ResourceBookingModal';
 import AddResourceModal from './components/AddResourceModal';
 import BookingStats from './components/BookingStats';
+import ResourceBookingNav from './components/ResourceBookingNav';
+import { BookingStatusBadge } from './components/BookingStatusBadge';
+import { cleanResourceLabel, getResourceTypeMeta } from './components/resourceTypeMeta';
 
 import { useResourceBookingPage } from './hooks/useResouceBookingPage';
 
@@ -12,21 +29,17 @@ import type { Resource } from './types/index.types';
 
 const ResourceBooking = () => {
   const [bookingOpen, setBookingOpen] = useState(false);
-
   const [addResourceOpen, setAddResourceOpen] = useState(false);
-
   const [selectedResource, setSelectedResource] = useState<Resource | null>(null);
-
   const [search, setSearch] = useState('');
+  const [typeFilter, setTypeFilter] = useState<string>('All');
 
   const {
     resources,
     allBookings,
     myBookings,
-
     handleBookingSubmit,
     handleCreateResource,
-
     isCreating,
     isCreatingResource,
   } = useResourceBookingPage();
@@ -41,158 +54,239 @@ const ResourceBooking = () => {
     setSelectedResource(null);
   };
 
-  const filteredResources = resources.filter((resource) =>
-    resource.name.toLowerCase().includes(search.trim().toLowerCase())
-  );
+  const filteredResources = resources.filter((resource) => {
+    const term = search.trim().toLowerCase();
+    const matchesSearch =
+      !term ||
+      cleanResourceLabel(resource.name).toLowerCase().includes(term) ||
+      cleanResourceLabel(resource.location).toLowerCase().includes(term) ||
+      cleanResourceLabel(resource.type).toLowerCase().includes(term);
+
+    const matchesType =
+      typeFilter === 'All' || (resource.type || '').toLowerCase() === typeFilter.toLowerCase();
+
+    return matchesSearch && matchesType;
+  });
 
   const handleAddResource = async (data: Parameters<typeof handleCreateResource>[0]) => {
     await handleCreateResource(data);
-
-    // Only reached when the API request succeeds
     setAddResourceOpen(false);
   };
 
   return (
-    <div className="space-y-6 p-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold">Resource Booking</h1>
+    <div className="space-y-6 p-4 sm:p-6 lg:p-8 max-w-[1600px] mx-auto">
+      <PageHeader
+        title="Resource Booking"
+        description="Reserve conference rooms, shared equipment, vehicles, and workspace assets."
+        className="mb-2"
+        actions={
+          <Space size={10} wrap>
+            <Button icon={<Plus size={15} />} onClick={() => setAddResourceOpen(true)}>
+              Add Resource
+            </Button>
+            <Button
+              type="primary"
+              icon={<CalendarPlus size={15} />}
+              onClick={() => openBooking()}>
+              Book Resource
+            </Button>
+          </Space>
+        }
+      />
 
-          <p className="mt-1 text-sm text-muted-foreground">
-            Book conference rooms, equipment, vehicles and other company resources.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-3">
-          {/* ADD RESOURCE */}
-
-          <button
-            type="button"
-            onClick={() => setAddResourceOpen(true)}
-            className="inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium transition-colors hover:bg-muted">
-            <Plus className="h-4 w-4" />
-            Add Resource
-          </button>
-
-          {/* BOOK RESOURCE */}
-
-          <button
-            type="button"
-            onClick={() => openBooking()}
-            className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90">
-            <Plus className="h-4 w-4" />
-            Book Resource
-          </button>
-        </div>
-      </div>
+      <ResourceBookingNav />
 
       <BookingStats bookings={myBookings} />
 
       <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-lg font-semibold">Available Resources</h2>
-
-            <p className="text-sm text-muted-foreground">Select a resource to create a booking.</p>
+        <div className="p-4 sm:p-5 rounded-3xl bg-surface-elevated border border-border-subtle shadow-soft flex flex-col gap-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-bold text-foreground flex items-center gap-2 m-0">
+                <Filter size={15} className="text-primary" />
+                <span>Available Resources</span>
+              </h2>
+              <p className="text-xs text-muted mt-0.5 mb-0">
+                Select a resource to check conflicts and create a reservation.
+              </p>
+            </div>
+            <span className="text-xs font-semibold text-muted">
+              Showing {filteredResources.length} of {resources.length} resources
+            </span>
           </div>
 
-          {/* SEARCH */}
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="overflow-x-auto">
+              <Segmented
+                value={typeFilter}
+                onChange={(val) => setTypeFilter(String(val))}
+                options={[
+                  {
+                    value: 'All',
+                    label: (
+                      <Space size={5}>
+                        <Layers size={13} />
+                        <span>All</span>
+                      </Space>
+                    ),
+                  },
+                  {
+                    value: 'Room',
+                    label: (
+                      <Space size={5}>
+                        <Building2 size={13} />
+                        <span>Room</span>
+                      </Space>
+                    ),
+                  },
+                  {
+                    value: 'Equipment',
+                    label: (
+                      <Space size={5}>
+                        <Monitor size={13} />
+                        <span>Equipment</span>
+                      </Space>
+                    ),
+                  },
+                  {
+                    value: 'Vehicle',
+                    label: (
+                      <Space size={5}>
+                        <Car size={13} />
+                        <span>Vehicle</span>
+                      </Space>
+                    ),
+                  },
+                  {
+                    value: 'Other',
+                    label: (
+                      <Space size={5}>
+                        <Shapes size={13} />
+                        <span>Other</span>
+                      </Space>
+                    ),
+                  },
+                ]}
+              />
+            </div>
 
-          <div className="relative w-64">
-            <Search
-              className="absolute left-3 top-1/2 h-4 w-4
-                         -translate-y-1/2
-                         text-muted-foreground"
-            />
-
-            <input
-              type="text"
-              placeholder="Search resources..."
+            <Input
+              allowClear
+              prefix={<Search className="h-4 w-4 text-muted" />}
+              placeholder="Search resources by name, type, location..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full rounded-lg border
-                         bg-background
-                         py-2 pl-9 pr-3
-                         text-sm outline-none
-                         focus:ring-2
-                         focus:ring-primary/20"
+              className="w-full lg:w-72"
             />
           </div>
         </div>
 
-        {/* RESOURCE LIST */}
-
         {filteredResources.length === 0 ? (
-          <div className="rounded-xl border bg-card p-10 text-center">
-            <p className="font-medium">No resources found</p>
-
-            <p className="mt-1 text-sm text-muted-foreground">
-              Add a resource or try a different search term.
-            </p>
-          </div>
+          <Card className="border-border-subtle rounded-3xl shadow-soft">
+            <Empty
+              image={
+                <div className="w-14 h-14 mx-auto rounded-2xl bg-primary/10 text-primary flex items-center justify-center">
+                  <CalendarPlus size={28} />
+                </div>
+              }
+              styles={{ image: { height: 'auto', marginBottom: 12 } }}
+              description={
+                <div>
+                  <p className="font-semibold text-foreground m-0">No resources found</p>
+                  <p className="text-xs text-muted mt-1 mb-0">
+                    Add a resource or try adjusting your search or category filter.
+                  </p>
+                </div>
+              }>
+              <Button icon={<Plus size={14} />} onClick={() => setAddResourceOpen(true)}>
+                Add Resource
+              </Button>
+            </Empty>
+          </Card>
         ) : (
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <Row gutter={[16, 16]}>
             {filteredResources.map((resource) => (
-              <ResourceCard
-                key={resource.id}
-                resource={resource}
-                onBook={() => openBooking(resource)}
-              />
+              <Col key={resource.id} xs={24} md={12} lg={8}>
+                <ResourceCard resource={resource} onBook={() => openBooking(resource)} />
+              </Col>
             ))}
-          </div>
+          </Row>
         )}
       </div>
 
-      <div className="space-y-4">
+      <div className="space-y-3">
         <div>
-          <h2 className="text-lg font-semibold">My Upcoming Bookings</h2>
-
-          <p className="text-sm text-muted-foreground">Your upcoming resource reservations.</p>
+          <h2 className="text-lg font-bold text-foreground m-0">My Upcoming Bookings</h2>
+          <p className="text-xs text-muted mt-0.5 mb-0">
+            Recent and upcoming reservations scheduled under your account.
+          </p>
         </div>
 
-        <div className="rounded-xl border bg-card">
+        <Card
+          className="border-border-subtle rounded-3xl shadow-soft overflow-hidden"
+          styles={{ body: { padding: 0 } }}>
           {myBookings.length === 0 ? (
-            <div className="p-10 text-center">
-              <p className="font-medium">No upcoming bookings</p>
-
-              <p className="mt-1 text-sm text-muted-foreground">Book a resource to see it here.</p>
+            <div className="p-8">
+              <Empty
+                image={
+                  <div className="w-14 h-14 mx-auto rounded-2xl bg-primary/10 text-primary flex items-center justify-center">
+                    <CalendarDays size={28} />
+                  </div>
+                }
+                styles={{ image: { height: 'auto', marginBottom: 12 } }}
+                description="No upcoming bookings. Book a resource to see it here."
+              />
             </div>
           ) : (
-            <div className="divide-y">
-              {myBookings.slice(0, 5).map((booking) => (
-                <div key={booking.id} className="flex items-center justify-between p-4">
-                  <div>
-                    <p className="font-medium">{booking.resource_name}</p>
+            <div className="divide-y divide-border-subtle">
+              {myBookings.slice(0, 5).map((booking) => {
+                const meta = getResourceTypeMeta(booking.resource_type, booking.resource_name);
+                const TypeIcon = meta.icon;
+                return (
+                  <div
+                    key={booking.id}
+                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 hover:bg-surface-subtle/60 transition-colors">
+                    <div className="flex items-start gap-3">
+                      <div
+                        className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${meta.badgeClass}`}>
+                        <TypeIcon size={17} />
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-semibold text-foreground">
+                            {cleanResourceLabel(booking.resource_name) || 'Resource'}
+                          </span>
+                          <BookingStatusBadge status={booking.status} />
+                        </div>
+                        <p className="text-xs text-muted mt-0.5 mb-0">
+                          {cleanResourceLabel(booking.purpose) || 'Resource booking'}
+                        </p>
+                      </div>
+                    </div>
 
-                    <p className="text-sm text-muted-foreground">
-                      {booking.purpose || 'Resource booking'}
-                    </p>
+                    <div className="sm:text-right flex sm:flex-col items-center sm:items-end justify-between gap-1.5">
+                      <Tag icon={<CalendarDays size={11} className="inline mr-1" />}>
+                        {new Date(booking.start_datetime).toLocaleDateString()}
+                      </Tag>
+                      <span className="text-xs text-muted flex items-center gap-1">
+                        <Clock size={12} />
+                        {new Date(booking.start_datetime).toLocaleTimeString([], {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}{' '}
+                        -{' '}
+                        {new Date(booking.end_datetime).toLocaleTimeString([], {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </span>
+                    </div>
                   </div>
-
-                  <div className="text-right">
-                    <p className="text-sm font-medium">
-                      {new Date(booking.start_datetime).toLocaleDateString()}
-                    </p>
-
-                    <p className="text-xs text-muted-foreground">
-                      {new Date(booking.start_datetime).toLocaleTimeString([], {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })}
-
-                      {' - '}
-
-                      {new Date(booking.end_datetime).toLocaleTimeString([], {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })}
-                    </p>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
-        </div>
+        </Card>
       </div>
 
       <AddResourceModal

@@ -1,12 +1,24 @@
 import { useState, useMemo } from 'react';
 import { motion } from 'framer-motion';
+import { Alert, Button, Col, Form, Input, Row, Select } from 'antd';
 import { useAuth } from '@/hooks/useAuth';
 import { usePermission } from '@/hooks/usePermission';
 import { isSuperAdmin, getUserRoles } from '@/utils/pagePermissions';
 import { usePendingUsers } from '../settings/hooks/usePendingUsers';
 import { useGetRolesQuery } from '@/store/api/roleApiSlice';
+import type { AuditLog } from '@/store/api/authApiSlice';
 import type { User } from '@/types/auth';
 import type { UserRole } from '@/config/navItems';
+
+// Backend may return snake_case fields alongside the typed AuditLog shape.
+type AuditLogWithRawFields = AuditLog & {
+  target_user_name?: string;
+  target_user_email?: string;
+  assigned_role?: string;
+  action_by_name?: string;
+  action_by_email?: string;
+  created_at?: string;
+};
 
 function ApprovalPage() {
   const { user: currentAuthUser } = useAuth();
@@ -14,7 +26,8 @@ function ApprovalPage() {
 
   const isAuthorized = useMemo(() => {
     if (isSuperAdmin(currentAuthUser) || isRbacSuperadmin) return true;
-    if (can('user:approve') || can('user:invite') || can('user:manage') || can('user:view')) return true;
+    if (can('user:approve') || can('user:invite') || can('user:manage') || can('user:view'))
+      return true;
     const userRoles = getUserRoles(currentAuthUser);
     return userRoles.some((r) => ['SuperAdmin', 'Admin', 'HrAdmin'].includes(r));
   }, [currentAuthUser, isRbacSuperadmin, can]);
@@ -58,8 +71,7 @@ function ApprovalPage() {
     }));
   };
 
-  const handleSubmitInvite = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmitInvite = async () => {
     if (!inviteEmail) return;
 
     // Rate-limit invitation dispatches: minimum 10 seconds between invites
@@ -105,7 +117,8 @@ function ApprovalPage() {
       <div className="p-8 text-center bg-white rounded-2xl border border-border-subtle shadow-sm my-8">
         <h3 className="text-base font-bold text-foreground">Access Restricted</h3>
         <p className="text-xs text-muted-foreground mt-1">
-          You do not have administrative privileges to manage user account approvals or dispatch invitations.
+          You do not have administrative privileges to manage user account approvals or dispatch
+          invitations.
         </p>
       </div>
     );
@@ -129,44 +142,47 @@ function ApprovalPage() {
           directly to the recipient.
         </p>
 
-        <form onSubmit={handleSubmitInvite} className="flex flex-col md:flex-row gap-3">
-          <input
-            type="email"
-            placeholder="Recipient Email"
-            value={inviteEmail}
-            onChange={(e) => setInviteEmail(e.target.value)}
-            required
-            className="flex-1 text-xs border border-border-subtle rounded-lg px-3 py-2 outline-none focus:border-foreground"
-          />
-
-          <select
-            value={inviteRole}
-            onChange={(e) => setInviteRole(e.target.value as UserRole)}
-            className="text-xs border border-border-subtle rounded-lg px-3 py-2 outline-none">
-            {userroles.map((role) => (
-              <option key={role} value={role}>
-                {role}
-              </option>
-            ))}
-          </select>
-
-          <button
-            type="submit"
-            disabled={isSendingInvite}
-            className="px-4 py-2 rounded-lg text-xs font-bold bg-foreground text-background hover:opacity-90 transition-all disabled:opacity-50">
-            {isSendingInvite ? 'Sending Email...' : 'Send Invitation'}
-          </button>
-        </form>
+        <Form layout="vertical" onFinish={() => void handleSubmitInvite()}>
+          <Row gutter={[12, 8]} align="bottom">
+            <Col xs={24} md={14}>
+              <Form.Item label="Recipient Email" required style={{ marginBottom: 0 }}>
+                <Input
+                  type="email"
+                  placeholder="Recipient Email"
+                  value={inviteEmail}
+                  onChange={(e) => setInviteEmail(e.target.value)}
+                />
+              </Form.Item>
+            </Col>
+            <Col xs={24} sm={12} md={5}>
+              <Form.Item label="Assigned Role" style={{ marginBottom: 0 }}>
+                <Select
+                  value={inviteRole}
+                  onChange={(val) => setInviteRole(val as UserRole)}
+                  options={userroles.map((role) => ({ value: role, label: role }))}
+                />
+              </Form.Item>
+            </Col>
+            <Col xs={24} sm={12} md={5}>
+              <Button
+                type="primary"
+                htmlType="submit"
+                block
+                loading={isSendingInvite}
+                disabled={isSendingInvite}>
+                {isSendingInvite ? 'Sending Email...' : 'Send Invitation'}
+              </Button>
+            </Col>
+          </Row>
+        </Form>
 
         {inviteStatus && (
-          <div
-            className={`mt-4 p-3 rounded-xl border text-xs font-medium ${
-              inviteStatus.type === 'success'
-                ? 'bg-green-500/10 text-green-700 border-green-500/20'
-                : 'bg-red-500/10 text-red-700 border-red-500/20'
-            }`}>
-            {inviteStatus.message}
-          </div>
+          <Alert
+            type={inviteStatus.type}
+            showIcon
+            message={inviteStatus.message}
+            className="mt-4"
+          />
         )}
       </div>
 
@@ -277,23 +293,20 @@ function ApprovalPage() {
                 </tr>
               ) : (
                 logs.map((log) => {
+                  const rawLog = log as AuditLogWithRawFields;
                   const targetName =
                     log.targetUser?.name ||
-                    (log as any).target_user_name ||
+                    rawLog.target_user_name ||
                     log.targetUser?.email ||
-                    (log as any).target_user_email ||
+                    rawLog.target_user_email ||
                     'N/A';
-                  const targetEmail = log.targetUser?.email || (log as any).target_user_email || '';
-                  const role = log.assignedRole || (log as any).assigned_role || '—';
-                  const actionRaw = (
-                    log.action ||
-                    (log as any).action ||
-                    'INVITATION_SENT'
-                  ).toUpperCase();
-                  const actorName = log.actionBy?.name || (log as any).action_by_name || 'System';
-                  const actorEmail = log.actionBy?.email || (log as any).action_by_email || '';
+                  const targetEmail = log.targetUser?.email || rawLog.target_user_email || '';
+                  const role = log.assignedRole || rawLog.assigned_role || '—';
+                  const actionRaw = (log.action || 'INVITATION_SENT').toUpperCase();
+                  const actorName = log.actionBy?.name || rawLog.action_by_name || 'System';
+                  const actorEmail = log.actionBy?.email || rawLog.action_by_email || '';
 
-                  const rawDate = log.timestamp || (log as any).created_at;
+                  const rawDate = log.timestamp || rawLog.created_at;
                   let formattedDate = '—';
                   if (rawDate) {
                     const parsed = new Date(rawDate);
