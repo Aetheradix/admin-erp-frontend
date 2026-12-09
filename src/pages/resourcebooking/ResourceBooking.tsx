@@ -8,9 +8,9 @@ import {
   Filter,
   Layers,
   Monitor,
-  Package,
   Plus,
   Search,
+  Shapes,
 } from 'lucide-react';
 import { Button, Card, Col, Empty, Input, Row, Segmented, Space, Tag } from 'antd';
 
@@ -161,7 +161,7 @@ const ResourceBooking = () => {
                     value: 'Other',
                     label: (
                       <Space size={5}>
-                        <Package size={13} />
+                        <Shapes size={13} />
                         <span>Other</span>
                       </Space>
                     ),
@@ -186,7 +186,7 @@ const ResourceBooking = () => {
             <Empty
               image={
                 <div className="w-14 h-14 mx-auto rounded-2xl bg-primary/10 text-primary flex items-center justify-center">
-                  <Package size={28} />
+                  <CalendarPlus size={28} />
                 </div>
               }
               styles={{ image: { height: 'auto', marginBottom: 12 } }}

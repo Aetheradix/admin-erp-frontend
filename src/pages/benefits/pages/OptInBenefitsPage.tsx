@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { CheckCircle2 } from 'lucide-react';
 import { Button, Form, Input, InputNumber, Modal } from 'antd';
 import { useBenefitsPage } from '../hooks/useBenefits'; // Adjust path as needed
 import type { Perk, PerkType, UserPerk } from '@/store/api/benefitsSlice';
@@ -214,8 +215,8 @@ const OptInBenefitsPage: React.FC<OptInBenefitsPageProps> = ({ userId }) => {
                   <div className="ml-auto flex items-center gap-2">
                     {isOptedIn ? (
                       <>
-                        <span className="px-2.5 py-1 rounded-md text-xs font-medium bg-emerald-100 text-emerald-800">
-                          ✓ Enrolled
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium bg-emerald-100 text-emerald-800">
+                          <CheckCircle2 size={13} /> Enrolled
                         </span>
                         <button
                           type="button"

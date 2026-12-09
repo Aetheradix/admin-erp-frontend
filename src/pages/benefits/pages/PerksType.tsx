@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { AlertTriangle, Award, Plus, Search, X } from 'lucide-react';
 
 import { useBenefitsPage } from '../hooks/useBenefits';
 
@@ -100,8 +101,8 @@ export default function PerkTypes(): React.JSX.Element {
       <div className="min-h-screen bg-gray-50 p-6">
         <div className="flex min-h-[400px] items-center justify-center">
           <div className="max-w-md rounded-2xl border border-red-100 bg-white p-8 text-center shadow-sm">
-            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-red-50 text-xl">
-              ⚠️
+            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-red-50 text-red-600">
+              <AlertTriangle size={22} />
             </div>
 
             <h2 className="text-lg font-semibold text-gray-900">Unable to load perk types</h2>
@@ -141,8 +142,9 @@ export default function PerkTypes(): React.JSX.Element {
             setEditing(null);
             setShowModal(true);
           }}
-          className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700">
-          + Add Perk Type
+          className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700">
+          <Plus size={16} />
+          <span>Add Perk Type</span>
         </button>
       </div>
 
@@ -150,7 +152,7 @@ export default function PerkTypes(): React.JSX.Element {
 
       <div className="mb-5 rounded-xl border bg-white p-4">
         <div className="relative max-w-md">
-          <span className="absolute left-3 top-2.5 text-gray-400">🔍</span>
+          <Search size={16} className="absolute left-3 top-3 text-gray-400" />
 
           <input
             type="text"
@@ -166,8 +168,8 @@ export default function PerkTypes(): React.JSX.Element {
 
       {filteredTypes.length === 0 ? (
         <div className="rounded-xl border bg-white p-12 text-center">
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-xl bg-blue-50 text-2xl">
-            🎁
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+            <Award size={26} />
           </div>
 
           <h3 className="text-lg font-semibold text-gray-900">No perk types found</h3>
@@ -186,8 +188,8 @@ export default function PerkTypes(): React.JSX.Element {
             return (
               <div key={type.id} className="rounded-xl border bg-white p-5">
                 <div className="flex items-start justify-between">
-                  <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-blue-50 text-xl">
-                    🎁
+                  <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
+                    <Award size={20} />
                   </div>
 
                   <Status status={type.is_active ? 'Active' : 'Inactive'} />
@@ -269,8 +271,9 @@ function TypeModal({ type, isSaving, onClose, onSave }: TypeModalProps): React.J
             type="button"
             onClick={onClose}
             disabled={isSaving}
-            className="text-xl text-gray-400 hover:text-gray-700 disabled:opacity-50">
-            ×
+            aria-label="Close modal"
+            className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-700 disabled:opacity-50">
+            <X size={18} />
           </button>
         </div>
 

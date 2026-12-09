@@ -1,4 +1,4 @@
-import { Building2, Car, Monitor, Package } from 'lucide-react';
+import { Building2, Car, Monitor, Shapes } from 'lucide-react';
 
 export function cleanResourceLabel(value?: string | null): string {
   if (!value) return '';
@@ -37,7 +37,7 @@ export function getResourceTypeMeta(type?: string, fallbackName?: string) {
     };
   }
   return {
-    icon: Package,
+    icon: Shapes,
     tagColor: 'default',
     badgeClass: 'bg-primary/10 text-primary border border-primary/20',
     label: cleanResourceLabel(type) || 'Other',

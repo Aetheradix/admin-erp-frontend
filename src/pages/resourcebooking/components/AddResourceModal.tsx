@@ -1,4 +1,4 @@
-import { Building2, Car, Monitor, Package } from 'lucide-react';
+import { Building2, CalendarPlus, Car, Monitor, Shapes } from 'lucide-react';
 import { Button, Col, ConfigProvider, Form, Input, InputNumber, Modal, Row, Select, Space } from 'antd';
 
 import type { CreateResourceRequest } from '@/store/api/resourceBookingSlice';
@@ -50,7 +50,7 @@ const RESOURCE_TYPE_OPTIONS = [
     value: 'Other',
     label: (
       <Space size={6}>
-        <Package size={14} className="text-slate-600" />
+        <Shapes size={14} className="text-primary" />
         <span>Other</span>
       </Space>
     ),
@@ -95,7 +95,7 @@ const AddResourceModal = ({
       title={
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary border border-primary/20 flex items-center justify-center shrink-0">
-            <Package size={18} />
+            <CalendarPlus size={18} />
           </div>
           <div>
             <div className="text-base font-bold text-foreground">Add Resource</div>
