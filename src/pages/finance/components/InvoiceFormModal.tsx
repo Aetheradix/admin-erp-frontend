@@ -45,6 +45,7 @@ import {
 import { useGetInventoryItemsQuery } from '@/store/api/inventorySlice';
 import { useCompanyDefaults } from '@/hooks/useCompanyDefaults';
 import type { InvoiceForm, InvoiceItem } from '../types/invoice.types';
+import { computeInvoiceTotals, resolveSplitGstRates } from '../invoices/payloads';
 import {
   formatInvoiceDatePrefix,
   parseInvoiceNumberSequence,
@@ -98,11 +99,11 @@ const SectionTitle: React.FC<SectionTitleProps> = ({ icon, title, description, r
 );
 
 const GST_RATE_OPTIONS = [
-  { value: 0, label: '0% (Nil / Exempt)' },
-  { value: 5, label: '5% (Concessional)' },
-  { value: 12, label: '12% (Standard Lower)' },
-  { value: 18, label: '18% (Standard Services Default)' },
-  { value: 28, label: '28% (Luxury / Higher)' },
+  { value: 0, label: '0% (0% CGST + 0% SGST)' },
+  { value: 5, label: '5% (2.5% CGST + 2.5% SGST)' },
+  { value: 12, label: '12% (6% CGST + 6% SGST)' },
+  { value: 18, label: '18% (9% CGST + 9% SGST)' },
+  { value: 28, label: '28% (14% CGST + 14% SGST)' },
 ];
 
 const PAYMENT_STATUS_OPTIONS = [
@@ -327,12 +328,37 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
   };
 
   const safeItems = Array.isArray(form?.items) ? form.items : [];
-  const subTotal = safeItems.reduce(
-    (sum, item) => sum + Number(item.quantity || 0) * Number(item.rate || 0),
-    0
-  );
-  const gstAmount = (subTotal * Number(form?.gstRate || 0)) / 100;
-  const total = subTotal + gstAmount;
+  const {
+    subTotal,
+    cgstRate,
+    sgstRate,
+    cgstAmount,
+    sgstAmount,
+    gstAmount,
+    total,
+  } = computeInvoiceTotals(safeItems, Number(form?.gstRate || 0), form?.cgstRate, form?.sgstRate);
+
+  const handleGstPresetChange = (totalGst: number) => {
+    const split = resolveSplitGstRates(totalGst);
+    setForm({
+      ...form,
+      gstRate: split.gstRate,
+      cgstRate: split.cgstRate,
+      sgstRate: split.sgstRate,
+    });
+  };
+
+  const handleSplitTaxRateChange = (kind: 'cgst' | 'sgst', value: number) => {
+    const clamped = Math.max(0, Math.min(50, Number(value || 0)));
+    const nextCgst = kind === 'cgst' ? clamped : cgstRate;
+    const nextSgst = kind === 'sgst' ? clamped : sgstRate;
+    setForm({
+      ...form,
+      cgstRate: nextCgst,
+      sgstRate: nextSgst,
+      gstRate: Math.round((nextCgst + nextSgst) * 100) / 100,
+    });
+  };
 
   const hasStockError =
     !isEditing &&
@@ -616,11 +642,39 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
               </Col>
 
               <Col xs={24} sm={12} md={6}>
-                <Form.Item label="GST Rate (%)">
+                <Form.Item label="GST Slab (%)">
                   <Select
                     value={Number(form.gstRate)}
-                    onChange={(val) => updateField('gstRate', Number(val))}
+                    onChange={(val) => handleGstPresetChange(Number(val))}
                     options={GST_RATE_OPTIONS}
+                  />
+                </Form.Item>
+              </Col>
+
+              <Col xs={12} sm={6} md={3}>
+                <Form.Item label="CGST (%)">
+                  <InputNumber
+                    style={{ width: '100%' }}
+                    min={0}
+                    max={50}
+                    step={0.5}
+                    suffix="%"
+                    value={cgstRate}
+                    onChange={(val) => handleSplitTaxRateChange('cgst', Number(val || 0))}
+                  />
+                </Form.Item>
+              </Col>
+
+              <Col xs={12} sm={6} md={3}>
+                <Form.Item label="SGST (%)">
+                  <InputNumber
+                    style={{ width: '100%' }}
+                    min={0}
+                    max={50}
+                    step={0.5}
+                    suffix="%"
+                    value={sgstRate}
+                    onChange={(val) => handleSplitTaxRateChange('sgst', Number(val || 0))}
                   />
                 </Form.Item>
               </Col>
@@ -1199,7 +1253,19 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
                     </span>
                   </div>
                   <div className="flex justify-between items-center text-muted">
-                    <span>GST ({form.gstRate}%)</span>
+                    <span>CGST ({cgstRate}%)</span>
+                    <span className="font-mono font-semibold text-foreground">
+                      ₹{cgstAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-center text-muted">
+                    <span>SGST ({sgstRate}%)</span>
+                    <span className="font-mono font-semibold text-foreground">
+                      ₹{sgstAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-center text-muted pt-1 border-t border-border-subtle/60">
+                    <span>Total GST ({cgstRate + sgstRate}%)</span>
                     <span className="font-mono font-semibold text-foreground">
                       ₹{gstAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                     </span>

@@ -35,6 +35,7 @@ import { getInvoiceColumns } from './components/InvoiceColumns';
 
 import type { Invoice, InvoiceForm, InvoiceItem } from './types/invoice.types';
 import { sortInvoicesChronologically } from './invoices/form';
+import { computeInvoiceTotals } from './invoices/payloads';
 import {
   generateNextInvoiceNumberFromList,
   sanitizeInvoiceNumberValue,
@@ -147,7 +148,16 @@ export const getInvoiceFormData = (
   const dueDate = String(parsedData.dueDate || parsedData.due_date || invoiceDate);
 
   // Resolve Tax Rate and amounts
-  const calculatedTaxRate = Number(parsedData.gstRate ?? raw.gst_rate ?? raw.gstRate ?? 18);
+  const rawGstRate = Number(parsedData.gstRate ?? raw.gst_rate ?? raw.gstRate ?? 18);
+  const rawCgstRate = parsedData.cgstRate ?? parsedData.cgst_rate ?? raw.cgst_rate ?? raw.cgstRate;
+  const rawSgstRate = parsedData.sgstRate ?? parsedData.sgst_rate ?? raw.sgst_rate ?? raw.sgstRate;
+  const cgstRate =
+    rawCgstRate !== undefined && rawCgstRate !== null ? Number(rawCgstRate) : rawGstRate / 2;
+  const sgstRate =
+    rawSgstRate !== undefined && rawSgstRate !== null
+      ? Number(rawSgstRate)
+      : rawGstRate - cgstRate;
+  const calculatedTaxRate = Math.round((cgstRate + sgstRate) * 100) / 100;
   const totalAmount = Number(inv.amount || parsedData.amount || parsedData.total || raw.total || 0);
   const taxableSubtotal = Math.round(totalAmount / (1 + calculatedTaxRate / 100));
 
@@ -233,6 +243,8 @@ export const getInvoiceFormData = (
 
     items: finalItems,
     gstRate: calculatedTaxRate,
+    cgstRate,
+    sgstRate,
     notes: String(
       parsedData.notes || 'Thank you for your business. Payment is due within 15 days.'
     ),
@@ -280,6 +292,8 @@ const createEmptyForm = (
     ],
 
     gstRate: 18,
+    cgstRate: 9,
+    sgstRate: 9,
     notes: 'Thank you for your business. Payment is due within 15 days.',
   };
 };
@@ -770,13 +784,15 @@ export function InvoicesPage() {
         }
       }
 
-      const subTotal = safeItems.reduce(
-        (sum, item) => sum + Number(item.quantity || 0) * Number(item.rate || 0),
-        0
-      );
-
-      const gstAmount = (subTotal * Number(form.gstRate || 0)) / 100;
-      const total = subTotal + gstAmount;
+      const {
+        subTotal,
+        cgstRate,
+        sgstRate,
+        cgstAmount,
+        sgstAmount,
+        gstAmount,
+        total,
+      } = computeInvoiceTotals(safeItems, Number(form.gstRate || 0), form.cgstRate, form.sgstRate);
 
       const invoicePayload: Invoice = {
         id: form.invoiceNumber.trim(),
@@ -786,6 +802,9 @@ export function InvoicesPage() {
         date: form.invoiceDate || new Date().toISOString().slice(0, 10),
         data: {
           ...form,
+          cgstRate,
+          sgstRate,
+          gstRate: Math.round((cgstRate + sgstRate) * 100) / 100,
           status: form.status || (editingInvoice ? editingInvoice.status : 'Pending'),
           items: safeItems.map((item) => ({
             description: item.description,
@@ -845,11 +864,13 @@ export function InvoicesPage() {
             billToPhone: form.billToPhone,
             amount: savedInvoice.amount,
             total: savedInvoice.amount,
-            subtotal: form.items.reduce(
-              (s, it) => s + (Number(it.quantity) || 1) * (Number(it.rate) || 0),
-              0
-            ),
-            gst_rate: form.gstRate,
+            subtotal: subTotal,
+            tax_amount: gstAmount,
+            gst_rate: Math.round((cgstRate + sgstRate) * 100) / 100,
+            cgst_rate: cgstRate,
+            sgst_rate: sgstRate,
+            cgst_amount: cgstAmount,
+            sgst_amount: sgstAmount,
             status: savedInvoice.status,
             date: savedInvoice.date,
             invoice_date: savedInvoice.date,
@@ -913,11 +934,13 @@ export function InvoicesPage() {
             billToPhone: form.billToPhone,
             amount: savedInvoice.amount,
             total: savedInvoice.amount,
-            subtotal: form.items.reduce(
-              (s, it) => s + (Number(it.quantity) || 1) * (Number(it.rate) || 0),
-              0
-            ),
-            gst_rate: form.gstRate,
+            subtotal: subTotal,
+            tax_amount: gstAmount,
+            gst_rate: Math.round((cgstRate + sgstRate) * 100) / 100,
+            cgst_rate: cgstRate,
+            sgst_rate: sgstRate,
+            cgst_amount: cgstAmount,
+            sgst_amount: sgstAmount,
             status: savedInvoice.status,
             date: savedInvoice.date,
             invoice_date: savedInvoice.date,

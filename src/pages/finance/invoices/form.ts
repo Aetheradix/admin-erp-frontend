@@ -73,6 +73,8 @@ export function createEmptyForm(
     items: [{ description: '', quantity: 1, rate: 0 }],
 
     gstRate: DEFAULT_GST_RATE,
+    cgstRate: DEFAULT_GST_RATE / 2,
+    sgstRate: DEFAULT_GST_RATE / 2,
     notes: DEFAULT_PAYMENT_TERMS,
   };
 }
@@ -139,7 +141,16 @@ export function getInvoiceFormData(
     raw.date,
     raw.invoice_date
   );
-  const calculatedTaxRate = Number(parsedData.gstRate ?? raw.gst_rate ?? raw.gstRate ?? 18);
+  const rawGstRate = Number(parsedData.gstRate ?? raw.gst_rate ?? raw.gstRate ?? 18);
+  const rawCgstRate =
+    parsedData.cgstRate ?? parsedData.cgst_rate ?? raw.cgst_rate ?? raw.cgstRate;
+  const rawSgstRate =
+    parsedData.sgstRate ?? parsedData.sgst_rate ?? raw.sgst_rate ?? raw.sgstRate;
+  const cgstRate =
+    rawCgstRate !== undefined && rawCgstRate !== null ? Number(rawCgstRate) : rawGstRate / 2;
+  const sgstRate =
+    rawSgstRate !== undefined && rawSgstRate !== null ? Number(rawSgstRate) : rawGstRate - cgstRate;
+  const calculatedTaxRate = Math.round((cgstRate + sgstRate) * 100) / 100;
   const totalAmount = Number(
     (inv as Invoice).amount || parsedData.amount || parsedData.total || raw.total || 0
   );
@@ -251,6 +262,8 @@ export function getInvoiceFormData(
 
     items: resolveItems(parsedData, raw, totalAmount, calculatedTaxRate),
     gstRate: calculatedTaxRate,
+    cgstRate,
+    sgstRate,
     notes: toText(DEFAULT_PAYMENT_TERMS, parsedData.notes),
   };
 }

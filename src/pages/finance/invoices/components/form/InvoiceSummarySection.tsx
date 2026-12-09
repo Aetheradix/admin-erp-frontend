@@ -36,7 +36,19 @@ export function InvoiceSummarySection({ form, totals, updateField }: InvoiceSumm
               </span>
             </div>
             <div className="flex justify-between items-center text-gray-600">
-              <span>GST ({form.gstRate}%)</span>
+              <span>CGST ({totals.cgstRate}%)</span>
+              <span className="font-mono font-semibold text-gray-900">
+                ₹{totals.cgstAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+              </span>
+            </div>
+            <div className="flex justify-between items-center text-gray-600">
+              <span>SGST ({totals.sgstRate}%)</span>
+              <span className="font-mono font-semibold text-gray-900">
+                ₹{totals.sgstAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+              </span>
+            </div>
+            <div className="flex justify-between items-center text-gray-600 pt-1 border-t border-gray-200/70">
+              <span>Total GST ({totals.cgstRate + totals.sgstRate}%)</span>
               <span className="font-mono font-semibold text-gray-900">
                 ₹{totals.gstAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
               </span>

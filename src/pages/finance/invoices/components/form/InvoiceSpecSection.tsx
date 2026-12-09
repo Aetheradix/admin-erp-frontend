@@ -67,10 +67,15 @@ export function InvoiceSpecSection({
 
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">GST Rate (%)</label>
+          <label className="block text-sm font-medium text-gray-700 mb-1">GST Slab (%)</label>
           <select
             value={String(form.gstRate)}
-            onChange={(e) => updateField('gstRate', Number(e.target.value))}
+            onChange={(e) => {
+              const total = Number(e.target.value);
+              updateField('gstRate', total);
+              updateField('cgstRate', total / 2);
+              updateField('sgstRate', total / 2);
+            }}
             className="w-full rounded-xl border border-gray-300 px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-black">
             {GST_RATE_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
@@ -78,6 +83,40 @@ export function InvoiceSpecSection({
               </option>
             ))}
           </select>
+        </div>
+
+        <div>
+          <Input
+            label="CGST (%)"
+            type="number"
+            min={0}
+            max={50}
+            step={0.5}
+            value={form.cgstRate ?? form.gstRate / 2}
+            onChange={(e) => {
+              const cgst = Math.max(0, Math.min(50, Number(e.target.value || 0)));
+              const sgst = form.sgstRate ?? form.gstRate / 2;
+              updateField('cgstRate', cgst);
+              updateField('gstRate', Math.round((cgst + sgst) * 100) / 100);
+            }}
+          />
+        </div>
+
+        <div>
+          <Input
+            label="SGST (%)"
+            type="number"
+            min={0}
+            max={50}
+            step={0.5}
+            value={form.sgstRate ?? form.gstRate / 2}
+            onChange={(e) => {
+              const sgst = Math.max(0, Math.min(50, Number(e.target.value || 0)));
+              const cgst = form.cgstRate ?? form.gstRate / 2;
+              updateField('sgstRate', sgst);
+              updateField('gstRate', Math.round((cgst + sgst) * 100) / 100);
+            }}
+          />
         </div>
 
         <div>

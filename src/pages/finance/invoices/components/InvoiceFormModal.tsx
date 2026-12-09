@@ -55,7 +55,12 @@ export function InvoiceFormModal({
   if (!visible) return null;
 
   const safeItems = Array.isArray(form?.items) ? form.items : [];
-  const totals = computeInvoiceTotals(safeItems, Number(form?.gstRate || 0));
+  const totals = computeInvoiceTotals(
+    safeItems,
+    Number(form?.gstRate || 0),
+    form?.cgstRate,
+    form?.sgstRate
+  );
 
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();

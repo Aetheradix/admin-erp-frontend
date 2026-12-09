@@ -33,6 +33,8 @@ export interface InvoiceForm {
 
   items: InvoiceItem[];
   gstRate: number;
+  cgstRate?: number;
+  sgstRate?: number;
   notes: string;
 }
 
@@ -86,6 +88,14 @@ export interface BackendInvoiceRecord {
   items?: InvoiceItem[] | string;
   gst_rate?: number | string;
   gstRate?: number | string;
+  cgst_rate?: number | string;
+  cgstRate?: number | string;
+  sgst_rate?: number | string;
+  sgstRate?: number | string;
+  cgst_amount?: number | string;
+  cgstAmount?: number | string;
+  sgst_amount?: number | string;
+  sgstAmount?: number | string;
   [key: string]: unknown;
 }
 
@@ -104,6 +114,10 @@ export interface BackendInvoiceAuditLogRecord {
 
 export interface InvoiceTotals {
   subTotal: number;
+  cgstRate: number;
+  sgstRate: number;
+  cgstAmount: number;
+  sgstAmount: number;
   gstAmount: number;
   total: number;
 }

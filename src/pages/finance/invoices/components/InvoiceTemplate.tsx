@@ -28,7 +28,12 @@ function getWatermarkCode(companyName: string): string {
 const InvoiceTemplate = forwardRef<HTMLDivElement, InvoiceTemplateProps>(({ invoice }, ref) => {
   const { companyName } = useCompanyDefaults();
   const items = Array.isArray(invoice?.items) ? invoice.items : [];
-  const totals: InvoiceTotals = computeInvoiceTotals(items, Number(invoice?.gstRate || 0));
+  const totals: InvoiceTotals = computeInvoiceTotals(
+    items,
+    Number(invoice?.gstRate || 0),
+    invoice?.cgstRate,
+    invoice?.sgstRate
+  );
   const watermarkText = getWatermarkCode(invoice?.companyName || companyName);
 
   return (
@@ -73,7 +78,7 @@ const InvoiceTemplate = forwardRef<HTMLDivElement, InvoiceTemplateProps>(({ invo
         <InvoiceHeader invoice={invoice} />
         <InvoiceParties invoice={invoice} />
         <InvoiceItemsTable items={items} />
-        <InvoiceTotalsBlock totals={totals} gstRate={invoice.gstRate} />
+        <InvoiceTotalsBlock totals={totals} />
         <InvoiceNotesFooter notes={invoice.notes} />
       </div>
     </div>

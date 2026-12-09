@@ -53,11 +53,11 @@ export const DEFAULT_BILL_TO_PROFILE: Pick<
 };
 
 export const GST_RATE_OPTIONS = [
-  { value: 0, label: '0% (Nil / Exempt)' },
-  { value: 5, label: '5% (Concessional)' },
-  { value: 12, label: '12% (Standard Lower)' },
-  { value: 18, label: '18% (Standard Services Default)' },
-  { value: 28, label: '28% (Luxury / Higher)' },
+  { value: 0, label: '0% (Nil / Exempt — 0% CGST + 0% SGST)' },
+  { value: 5, label: '5% (2.5% CGST + 2.5% SGST)' },
+  { value: 12, label: '12% (6% CGST + 6% SGST)' },
+  { value: 18, label: '18% (9% CGST + 9% SGST)' },
+  { value: 28, label: '28% (14% CGST + 14% SGST)' },
 ];
 
 export const VENDOR_CATEGORY_OPTIONS = [

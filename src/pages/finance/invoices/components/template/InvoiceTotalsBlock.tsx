@@ -3,10 +3,9 @@ import { formatInvoiceCurrency } from './utils';
 
 interface InvoiceTotalsBlockProps {
   totals: InvoiceTotals;
-  gstRate: number;
 }
 
-export function InvoiceTotalsBlock({ totals, gstRate }: InvoiceTotalsBlockProps) {
+export function InvoiceTotalsBlock({ totals }: InvoiceTotalsBlockProps) {
   return (
     <div
       style={{
@@ -23,8 +22,13 @@ export function InvoiceTotalsBlock({ totals, gstRate }: InvoiceTotalsBlockProps)
         </div>
 
         <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '8px' }}>
-          <span>GST ({gstRate}%)</span>
-          <span>{formatInvoiceCurrency(totals.gstAmount)}</span>
+          <span>CGST ({totals.cgstRate}%)</span>
+          <span>{formatInvoiceCurrency(totals.cgstAmount)}</span>
+        </div>
+
+        <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '8px' }}>
+          <span>SGST ({totals.sgstRate}%)</span>
+          <span>{formatInvoiceCurrency(totals.sgstAmount)}</span>
         </div>
 
         <hr style={{ margin: '12px 0', border: 0, borderTop: '1px solid #D1D5DB' }} />

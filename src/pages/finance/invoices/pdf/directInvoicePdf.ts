@@ -8,6 +8,7 @@ import {
 } from '@/hooks/useCompanyDefaults';
 import type { CompanyProfileData } from '@/store/api/organizationApiSlice';
 import type { InvoiceForm } from '../types';
+import { computeInvoiceTotals } from '../payloads';
 
 interface AutoTableDocument extends jsPDF {
   lastAutoTable?: { finalY?: number };
@@ -146,12 +147,14 @@ export function generateDirectInvoicePdf(
 
   const finalY = (doc as AutoTableDocument).lastAutoTable?.finalY || 150;
 
-  const subTotal = items.reduce(
-    (sum, it) => sum + Number(it.quantity || 0) * Number(it.rate || 0),
-    0
-  );
-  const gstAmount = (subTotal * Number(invoice.gstRate || 0)) / 100;
-  const grandTotal = subTotal + gstAmount;
+  const {
+    subTotal,
+    cgstRate,
+    sgstRate,
+    cgstAmount,
+    sgstAmount,
+    total: grandTotal,
+  } = computeInvoiceTotals(items, Number(invoice.gstRate || 0), invoice.cgstRate, invoice.sgstRate);
 
   const summaryX = pageW - margin - 75;
   let totY = finalY + 8;
@@ -167,9 +170,18 @@ export function generateDirectInvoicePdf(
   );
 
   totY += 6;
-  doc.text(`GST (${invoice.gstRate || 0}%):`, summaryX, totY);
+  doc.text(`CGST (${cgstRate}%):`, summaryX, totY);
   doc.text(
-    `₹${gstAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`,
+    `₹${cgstAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`,
+    pageW - margin,
+    totY,
+    { align: 'right' }
+  );
+
+  totY += 6;
+  doc.text(`SGST (${sgstRate}%):`, summaryX, totY);
+  doc.text(
+    `₹${sgstAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`,
     pageW - margin,
     totY,
     { align: 'right' }

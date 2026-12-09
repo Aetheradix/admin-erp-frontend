@@ -46,6 +46,8 @@ export interface InvoiceFormData {
   items: InvoiceItem[];
 
   gstRate: number;
+  cgstRate?: number;
+  sgstRate?: number;
   notes: string;
 }
 
@@ -88,6 +90,8 @@ const initialForm: InvoiceFormData = {
   ],
 
   gstRate: 18,
+  cgstRate: 9,
+  sgstRate: 9,
 
   notes: 'Thank you for your business',
 };
@@ -267,13 +271,16 @@ export default function InvoiceFormModal({ open, onClose, onSubmit }: InvoiceFor
     setTouched((prev) => ({ ...prev, [field]: true }));
   };
 
-  const subTotal = form.items.reduce(
-    (sum, item) => sum + Number(item.quantity || 0) * Number(item.rate || 0),
-    0
+  const roundCurrency = (val: number) => Math.round((Number(val) || 0) * 100) / 100;
+  const subTotal = roundCurrency(
+    form.items.reduce((sum, item) => sum + Number(item.quantity || 0) * Number(item.rate || 0), 0)
   );
-
-  const gstAmount = (subTotal * Number(form.gstRate || 0)) / 100;
-  const total = subTotal + gstAmount;
+  const cgstRate = form.cgstRate ?? form.gstRate / 2;
+  const sgstRate = form.sgstRate ?? form.gstRate - cgstRate;
+  const cgstAmount = roundCurrency((subTotal * cgstRate) / 100);
+  const sgstAmount = roundCurrency((subTotal * sgstRate) / 100);
+  const gstAmount = roundCurrency(cgstAmount + sgstAmount);
+  const total = roundCurrency(subTotal + gstAmount);
 
   const formatCurrency = (value: number) =>
     `₹${value.toLocaleString('en-IN', {
@@ -681,8 +688,13 @@ export default function InvoiceFormModal({ open, onClose, onSubmit }: InvoiceFor
                 </div>
 
                 <div className="flex justify-between text-sm">
-                  <span className="text-gray-600">GST ({form.gstRate}%)</span>
-                  <span className="font-semibold text-gray-900">{formatCurrency(gstAmount)}</span>
+                  <span className="text-gray-600">CGST ({cgstRate}%)</span>
+                  <span className="font-semibold text-gray-900">{formatCurrency(cgstAmount)}</span>
+                </div>
+
+                <div className="flex justify-between text-sm">
+                  <span className="text-gray-600">SGST ({sgstRate}%)</span>
+                  <span className="font-semibold text-gray-900">{formatCurrency(sgstAmount)}</span>
                 </div>
 
                 <div className="border-t border-gray-300 pt-3.5 flex justify-between items-baseline">

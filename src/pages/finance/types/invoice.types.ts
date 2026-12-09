@@ -34,6 +34,8 @@ export interface InvoiceForm {
 
   items: InvoiceItem[];
   gstRate: number;
+  cgstRate?: number;
+  sgstRate?: number;
   notes: string;
 }
 
