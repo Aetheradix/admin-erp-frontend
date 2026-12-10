@@ -1,37 +1,38 @@
-import { lazy, Suspense, useMemo } from 'react';
+import { Suspense, useMemo } from 'react';
 import { Route, Routes, Navigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { extractUserRoles, isUserSuperadmin } from '@/utils/rbac';
+import { lazyWithRetry } from '@/utils/lazyWithRetry';
 
-const BlogsModule = lazy(() => import('@/pages/blogs'));
-const Dashboard = lazy(() => import('@/pages/dashboard/Dashboard'));
-const EventsModule = lazy(() => import('@/pages/events'));
-const GalleryModule = lazy(() => import('@/pages/gallery'));
-const CareersModule = lazy(() => import('@/pages/careers'));
-const StaffModule = lazy(() => import('@/pages/staff'));
-const CheckInModule = lazy(() => import('@/pages/checkin'));
-const AttendanceModule = lazy(() => import('@/pages/calendar'));
-const FinanceModule = lazy(() => import('@/pages/finance'));
-const GrievanceModule = lazy(() => import('@/pages/grievances'));
-const AnalyticsModule = lazy(() => import('@/pages/analytics'));
-const GuestPassModule = lazy(() => import('@/pages/guest-pass'));
-const RulebookModule = lazy(() => import('@/pages/rulebook'));
-const SettingsModule = lazy(() => import('@/pages/settings'));
-const Profile = lazy(() => import('@/pages/profile/Profile'));
-const BenefitsPerksModule = lazy(() => import('@/pages/benefits/pages/index'));
+const BlogsModule = lazyWithRetry(() => import('@/pages/blogs'));
+const Dashboard = lazyWithRetry(() => import('@/pages/dashboard/Dashboard'));
+const EventsModule = lazyWithRetry(() => import('@/pages/events'));
+const GalleryModule = lazyWithRetry(() => import('@/pages/gallery'));
+const CareersModule = lazyWithRetry(() => import('@/pages/careers'));
+const StaffModule = lazyWithRetry(() => import('@/pages/staff'));
+const CheckInModule = lazyWithRetry(() => import('@/pages/checkin'));
+const AttendanceModule = lazyWithRetry(() => import('@/pages/calendar'));
+const FinanceModule = lazyWithRetry(() => import('@/pages/finance'));
+const GrievanceModule = lazyWithRetry(() => import('@/pages/grievances'));
+const AnalyticsModule = lazyWithRetry(() => import('@/pages/analytics'));
+const GuestPassModule = lazyWithRetry(() => import('@/pages/guest-pass'));
+const RulebookModule = lazyWithRetry(() => import('@/pages/rulebook'));
+const SettingsModule = lazyWithRetry(() => import('@/pages/settings'));
+const Profile = lazyWithRetry(() => import('@/pages/profile/Profile'));
+const BenefitsPerksModule = lazyWithRetry(() => import('@/pages/benefits/pages/index'));
 // New Modules
-const OrganizationModule = lazy(() => import('@/pages/organization'));
-const TeamsModule = lazy(() => import('@/pages/teams'));
-const UsersModule = lazy(() => import('@/pages/users'));
-const TasksModule = lazy(() => import('@/pages/tasks'));
-const ProjectsModule = lazy(() => import('@/pages/projects'));
-const DepartmentsModule = lazy(() => import('@/pages/departments'));
-const InventoryModule = lazy(() => import('@/pages/inventory'));
-const ResourceBookingModule = lazy(() => import('@/pages/resourcebooking'));
-const Forbidden403Page = lazy(() => import('@/pages/error/Forbidden403Page'));
-const ChannelsModule = lazy(() => import('@/pages/channels'));
-const EmployeeProfileModule = lazy(() => import('@/pages/employee-profile'));
-const HiringTeamModule = lazy(() => import('@/pages/hiring-team'));
+const OrganizationModule = lazyWithRetry(() => import('@/pages/organization'));
+const TeamsModule = lazyWithRetry(() => import('@/pages/teams'));
+const UsersModule = lazyWithRetry(() => import('@/pages/users'));
+const TasksModule = lazyWithRetry(() => import('@/pages/tasks'));
+const ProjectsModule = lazyWithRetry(() => import('@/pages/projects'));
+const DepartmentsModule = lazyWithRetry(() => import('@/pages/departments'));
+const InventoryModule = lazyWithRetry(() => import('@/pages/inventory'));
+const ResourceBookingModule = lazyWithRetry(() => import('@/pages/resourcebooking'));
+const Forbidden403Page = lazyWithRetry(() => import('@/pages/error/Forbidden403Page'));
+const ChannelsModule = lazyWithRetry(() => import('@/pages/channels'));
+const EmployeeProfileModule = lazyWithRetry(() => import('@/pages/employee-profile'));
+const HiringTeamModule = lazyWithRetry(() => import('@/pages/hiring-team'));
 
 const ContentLoadingFallback = () => (
   <div className="w-full h-64 flex flex-col items-center justify-center gap-3 animate-in fade-in duration-200">

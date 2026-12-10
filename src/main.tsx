@@ -5,6 +5,13 @@ import App from './App.tsx';
 import MouseGlow from './components/ui/composed/MouseGlow.tsx';
 import './index.css';
 import { AppProviders } from './providers';
+import { attemptChunkRecoveryReload } from './utils/lazyWithRetry';
+
+window.addEventListener('vite:preloadError', (event) => {
+  if (attemptChunkRecoveryReload()) {
+    event.preventDefault();
+  }
+});
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

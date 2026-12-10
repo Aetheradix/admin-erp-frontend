@@ -1,6 +1,11 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/primitives/Button';
+import {
+  attemptChunkRecoveryReload,
+  isChunkLoadError,
+  reloadWithFreshDocument,
+} from '@/utils/lazyWithRetry';
 
 interface Props {
   children: ReactNode;
@@ -26,16 +31,21 @@ export class ErrorBoundary extends Component<Props, State> {
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     console.error('Unhandled React Error caught by ErrorBoundary:', error, errorInfo);
+    if (isChunkLoadError(error) && attemptChunkRecoveryReload()) {
+      return;
+    }
     this.setState({ errorInfo });
   }
 
   private handleReset = () => {
     this.setState({ hasError: false, error: null, errorInfo: null });
-    window.location.reload();
+    void reloadWithFreshDocument();
   };
 
   public render() {
     if (this.state.hasError) {
+      const chunkError = isChunkLoadError(this.state.error);
+
       return (
         <div className="min-h-[400px] w-full flex flex-col items-center justify-center p-8 text-center bg-surface-subtle/50 rounded-3xl border border-border-subtle my-6 animate-in fade-in zoom-in-95">
           <div className="w-16 h-16 rounded-full bg-red-500/10 text-red-500 flex items-center justify-center mb-6 shadow-inner">
@@ -43,12 +53,15 @@ export class ErrorBoundary extends Component<Props, State> {
           </div>
 
           <h2 className="text-xl font-black text-foreground tracking-wide mb-2">
-            {this.props.fallbackTitle || 'Something went wrong'}
+            {chunkError
+              ? 'New App Version Available'
+              : this.props.fallbackTitle || 'Something went wrong'}
           </h2>
 
           <p className="text-sm font-medium text-muted max-w-md mb-6 leading-relaxed">
-            An unexpected error occurred in this module. You can reload the page or click retry
-            below to attempt recovery.
+            {chunkError
+              ? 'A newer version of AetherERP was deployed or a page module failed to download. Reload the page to fetch the latest version.'
+              : 'An unexpected error occurred in this module. You can reload the page or click retry below to attempt recovery.'}
           </p>
 
           {this.state.error && (

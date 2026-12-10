@@ -1,17 +1,18 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { Suspense, useEffect } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { useAuth } from './hooks/useAuth';
 import { ErrorBoundary } from '@/components/ui/composed/ErrorBoundary';
 import { initGlobalSyncListener } from '@/services/syncService';
+import { lazyWithRetry } from '@/utils/lazyWithRetry';
 
-const LoginPage = lazy(() => import('@/pages/auth/LoginPage'));
-const SignupPage = lazy(() => import('@/pages/auth/SignupPage'));
-const ForgotPasswordPage = lazy(() => import('@/pages/auth/ForgotPasswordPage'));
-const AdminApproval = lazy(() => import('@/pages/auth/AdminApproval'));
-const OnboardingPage = lazy(() => import('@/pages/auth/OnboardingPage'));
-const PostLoginOnboarding = lazy(() => import('@/pages/auth/PostLoginOnboarding'));
-const AppLayout = lazy(() => import('@/components/layout/AppLayout'));
-const AppFeature = lazy(() => import('@/pages/index'));
+const LoginPage = lazyWithRetry(() => import('@/pages/auth/LoginPage'));
+const SignupPage = lazyWithRetry(() => import('@/pages/auth/SignupPage'));
+const ForgotPasswordPage = lazyWithRetry(() => import('@/pages/auth/ForgotPasswordPage'));
+const AdminApproval = lazyWithRetry(() => import('@/pages/auth/AdminApproval'));
+const OnboardingPage = lazyWithRetry(() => import('@/pages/auth/OnboardingPage'));
+const PostLoginOnboarding = lazyWithRetry(() => import('@/pages/auth/PostLoginOnboarding'));
+const AppLayout = lazyWithRetry(() => import('@/components/layout/AppLayout'));
+const AppFeature = lazyWithRetry(() => import('@/pages/index'));
 
 const LoadingScreen = () => (
   <div className="w-full h-screen flex items-center justify-center bg-background">
