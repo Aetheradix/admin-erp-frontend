@@ -141,16 +141,17 @@ export const ItemsPage: React.FC = () => {
   const [confirmDialogVisible, setConfirmDialogVisible] = useState(false);
   const [itemToDelete, setItemToDelete] = useState<InventoryItem | null>(null);
   const [bulkImport, { isLoading: isImporting }] = useBulkImportInventoryMutation();
+  const [isExporting, setIsExporting] = useState(false);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
 
   const handleDownloadImportTemplate = () => {
     const headers =
-      'asset_id,name,category,brand,model,serial_number,quantity,purchase_cost,location,condition_status\n';
+      'asset_id,name,category,brand,model,serial_number,quantity,purchase_cost,location,condition_status,is_bookable,notes\n';
     const sampleRows =
-      'AST-2026-101,MacBook Pro 16",Hardware,Apple,M3 Max,C02G1234ABCD,5,2499.00,Floor 3 IT Room,Good\n' +
-      'AST-2026-102,Dell UltraSharp 32" 4K,Peripherals,Dell,U3223QE,CN0A8921B,10,750.00,Design Studio,New\n' +
-      'AST-2026-103,Ergonomic Chair,Furniture,Herman Miller,Aeron,HM-AE-889,15,1200.00,Executive Floor,Good\n';
-    const blob = new Blob([headers + sampleRows], { type: 'text/csv;charset=utf-8;' });
+      'AST-2026-101,"MacBook Pro 16 inch",Hardware,Apple,M3 Max,C02G1234ABCD,5,2499.00,"Floor 3 IT Room",Good,NO,"Primary engineering laptop"\n' +
+      'AST-2026-102,"Dell UltraSharp 32 inch 4K",Peripherals,Dell,U3223QE,CN0A8921B,10,750.00,"Design Studio",New,NO,"Monitor stock"\n' +
+      'AST-2026-103,"Conference Projector",Equipment,Epson,EB-X51,EP-99210,2,1200.00,"Meeting Room A",Good,YES,"Bookable shared equipment"\n';
+    const blob = new Blob([`\uFEFF${headers}${sampleRows}`], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
@@ -158,6 +159,7 @@ export const ItemsPage: React.FC = () => {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
     showToast({
       severity: 'info',
       summary: 'Template Downloaded',
@@ -174,69 +176,41 @@ export const ItemsPage: React.FC = () => {
 
     try {
       const res = await bulkImport(formData).unwrap();
-      showToast({
-        severity: 'success',
-        summary: 'Bulk Import Successful',
-        detail: `Successfully imported ${res.importedCount} items.${res.errors?.length ? ` (${res.errors.length} rows skipped)` : ''}`,
-      });
-      refetchStats();
-    } catch {
-      // Client-side CSV fallback for guaranteed reliability
-      if (file.name.toLowerCase().endsWith('.csv')) {
-        try {
-          const text = await file.text();
-          const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
-          if (lines.length > 1) {
-            const dataRows = lines.slice(1);
-            let importedCount = 0;
-            for (const line of dataRows) {
-              const cols = line.split(',').map((c) => c.trim().replace(/^["']|["']$/g, ''));
-              if (cols.length >= 2 && cols[1]) {
-                const assetId = cols[0] || `AST-${Date.now().toString().slice(-4)}`;
-                const name = cols[1];
-                const category = cols[2] || 'Hardware';
-                const brand = cols[3] || 'Generic';
-                const model = cols[4] || '';
-                const serialNumber = cols[5] || '';
-                const quantity = Number(cols[6]) || 1;
-                const cost = Number(cols[7]) || 0;
-                const location = cols[8] || 'Main Office';
-                const condition = (cols[9] as InventoryCondition) || 'Good';
+      const importedCount = Number(res?.importedCount || 0);
+      const skippedErrors = Array.isArray(res?.errors) ? res.errors : [];
 
-                await createItem({
-                  asset_id: assetId,
-                  name,
-                  category,
-                  brand_model: `${brand} ${model}`.trim() || undefined,
-                  serial_number: serialNumber,
-                  quantity,
-                  purchase_cost: cost,
-                  location,
-                  condition_status: condition,
-                  status: 'Available',
-                })
-                  .unwrap()
-                  .catch(() => {});
-                importedCount++;
-              }
-            }
-            showToast({
-              severity: 'success',
-              summary: 'Bulk Import Successful',
-              detail: `Successfully processed and registered ${importedCount} items into inventory.`,
-            });
-            refetchStats();
-            return;
-          }
-        } catch (err: any) {
-          console.warn('Local parser warning:', err);
-        }
+      if (importedCount > 0) {
+        showToast({
+          severity: skippedErrors.length > 0 ? 'warn' : 'success',
+          summary: skippedErrors.length > 0 ? 'Partial Import Completed' : 'Bulk Import Successful',
+          detail: `Imported ${importedCount} item(s).${
+            skippedErrors.length > 0
+              ? ` ${skippedErrors.length} row(s) skipped (${skippedErrors[0]}).`
+              : ''
+          }`,
+          life: 6000,
+        });
+        refetchStats();
+      } else {
+        showToast({
+          severity: 'warn',
+          summary: 'No Items Imported',
+          detail:
+            skippedErrors[0] ||
+            'All rows were skipped or empty. Verify required columns (name, category) and unique asset_id.',
+          life: 6000,
+        });
       }
-
+    } catch (err: unknown) {
+      const apiErr = err as { data?: { message?: string }; message?: string };
       showToast({
         severity: 'error',
         summary: 'Import Failed',
-        detail: 'Could not process bulk inventory file. Please ensure CSV matches template format.',
+        detail:
+          apiErr?.data?.message ||
+          apiErr?.message ||
+          'Could not process bulk inventory file. Please ensure the Excel/CSV matches the template format.',
+        life: 6000,
       });
     } finally {
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -421,21 +395,75 @@ export const ItemsPage: React.FC = () => {
     }
   };
 
-  // Export CSV
-  const handleExportCsv = () => {
-    // token is passed via cookie/session; no explicit header needed here
-    const params = new URLSearchParams();
-    if (search.trim()) params.append('search', search.trim());
-    if (selectedCategory) params.append('category', selectedCategory);
-    if (selectedStatus) params.append('status', selectedStatus);
-    if (bookableFilter) params.append('is_bookable', bookableFilter === 'bookable' ? '1' : '0');
+  // Export CSV (authenticated fetch with Bearer token)
+  const handleExportCsv = async () => {
+    if (isExporting) return;
+    setIsExporting(true);
+    try {
+      const params = new URLSearchParams();
+      if (search.trim()) params.append('search', search.trim());
+      if (selectedCategory) params.append('category', selectedCategory);
+      if (selectedStatus) params.append('status', selectedStatus);
+      if (conditionFilter) params.append('condition_status', conditionFilter);
+      if (bookableFilter) params.append('is_bookable', bookableFilter === 'bookable' ? '1' : '0');
 
-    window.open(`${API_URL}/inventory/export/csv?${params.toString()}`, '_blank');
-    showToast({
-      severity: 'info',
-      summary: 'Export Started',
-      detail: 'Generating inventory audit and asset spreadsheet report.',
-    });
+      const token = (() => {
+        try {
+          return localStorage.getItem('token');
+        } catch {
+          return null;
+        }
+      })();
+
+      const queryString = params.toString();
+      const url = `${API_URL}/inventory/export/csv${queryString ? `?${queryString}` : ''}`;
+      const response = await fetch(url, {
+        method: 'GET',
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        credentials: 'include',
+      });
+
+      if (!response.ok) {
+        let errorMessage = `Export failed (HTTP ${response.status}).`;
+        try {
+          const errJson = await response.json();
+          if (errJson?.message) errorMessage = errJson.message;
+        } catch {
+          // ignore non-JSON error body
+        }
+        throw new Error(errorMessage);
+      }
+
+      const blob = await response.blob();
+      const disposition = response.headers.get('Content-Disposition') || '';
+      const filenameMatch = disposition.match(/filename="?([^";]+)"?/i);
+      const filename =
+        filenameMatch?.[1] || `inventory_report_${new Date().toISOString().slice(0, 10)}.csv`;
+
+      const downloadUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = downloadUrl;
+      link.setAttribute('download', filename);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(downloadUrl);
+
+      showToast({
+        severity: 'success',
+        summary: 'Export Completed',
+        detail: `Downloaded ${filename} successfully.`,
+      });
+    } catch (err: unknown) {
+      const errMsg = err instanceof Error ? err.message : 'Unable to export inventory report.';
+      showToast({
+        severity: 'error',
+        summary: 'Export Failed',
+        detail: errMsg,
+      });
+    } finally {
+      setIsExporting(false);
+    }
   };
 
   const clearFilters = () => {
@@ -516,9 +544,11 @@ export const ItemsPage: React.FC = () => {
 
             <Button
               variant="secondary"
-              onClick={handleExportCsv}
+              onClick={() => void handleExportCsv()}
+              disabled={isExporting}
               className="text-xs font-bold rounded-2xl h-11 px-4 shadow-xs">
-              <Download size={14} className="mr-1.5" /> Export Report (CSV)
+              <Download size={14} className="mr-1.5" />{' '}
+              {isExporting ? 'Exporting...' : 'Export Report (CSV)'}
             </Button>
 
             <Button
