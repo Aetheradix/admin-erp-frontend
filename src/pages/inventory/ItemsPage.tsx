@@ -54,14 +54,84 @@ import {
   ChevronLeft,
   ChevronRight,
   Upload,
+  Boxes,
+  Laptop,
+  LayoutGrid,
 } from 'lucide-react';
 
-import type { InventoryItem, InventoryCondition } from '@/types/inventory';
+import type {
+  InventoryItem,
+  InventoryCondition,
+  InventoryClassification,
+  InventoryTabFilter,
+} from '@/types/inventory';
+
+const resolveItemClassification = (item: InventoryItem): InventoryClassification => {
+  if (item.is_bookable || item.item_type === 'booking_resource' || item.resolved_item_type === 'booking_resource') {
+    return 'booking_resource';
+  }
+  if (
+    item.item_type === 'stock' ||
+    item.resolved_item_type === 'stock' ||
+    (!item.item_type && Number(item.quantity || 1) > 1)
+  ) {
+    return 'stock';
+  }
+  return 'asset';
+};
+
+const TAB_CONFIG: Array<{
+  key: InventoryTabFilter;
+  label: string;
+  shortLabel: string;
+  description: string;
+  importLabel: string;
+  exportLabel: string;
+  createLabel: string;
+}> = [
+  {
+    key: 'all',
+    label: 'All Inventory',
+    shortLabel: 'All',
+    description: 'Complete catalog across stocks, fixed assets, and bookable resources',
+    importLabel: 'Import (Excel/CSV)',
+    exportLabel: 'Export Report (CSV)',
+    createLabel: 'Register Item',
+  },
+  {
+    key: 'stock',
+    label: 'Stocks',
+    shortLabel: 'Stocks',
+    description: 'Bulk consumables, peripherals, and multi-unit stock quantities',
+    importLabel: 'Import Stocks',
+    exportLabel: 'Export Stocks (CSV)',
+    createLabel: 'Add Stock',
+  },
+  {
+    key: 'asset',
+    label: 'Assets',
+    shortLabel: 'Assets',
+    description: 'Tracked company equipment, laptops, and assigned individual hardware',
+    importLabel: 'Import Assets',
+    exportLabel: 'Export Assets (CSV)',
+    createLabel: 'Register Asset',
+  },
+  {
+    key: 'booking_resource',
+    label: 'Booking Resources',
+    shortLabel: 'Booking Resources',
+    description: 'Shared rooms, projectors, vehicles, and reservable equipment',
+    importLabel: 'Import Resources',
+    exportLabel: 'Export Resources (CSV)',
+    createLabel: 'Add Bookable Resource',
+  },
+];
 
 export const ItemsPage: React.FC = () => {
   const navigate = useNavigate();
 
   // Query & Filter States
+  const [activeTab, setActiveTab] = useState<InventoryTabFilter>('all');
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('');
   const [selectedStatus, setSelectedStatus] = useState<string>('');
@@ -72,12 +142,15 @@ export const ItemsPage: React.FC = () => {
   const [sortBy] = useState('created_at');
   const [sortOrder] = useState<'ASC' | 'DESC'>('DESC');
 
+  const activeTabMeta = TAB_CONFIG.find((t) => t.key === activeTab) || TAB_CONFIG[0];
+
   // RTK Query Hooks
   const queryParams = useMemo(
     () => ({
       search: search.trim() || undefined,
       category: selectedCategory || undefined,
       status: selectedStatus || undefined,
+      item_type: activeTab !== 'all' ? activeTab : undefined,
       is_bookable:
         bookableFilter === 'bookable' ? 1 : bookableFilter === 'inventory' ? 0 : undefined,
       condition_status: conditionFilter || undefined,
@@ -87,6 +160,7 @@ export const ItemsPage: React.FC = () => {
       limit,
     }),
     [
+      activeTab,
       search,
       selectedCategory,
       selectedStatus,
@@ -146,16 +220,42 @@ export const ItemsPage: React.FC = () => {
 
   const handleDownloadImportTemplate = () => {
     const headers =
-      'Asset ID,Item Name,Category,Description,Brand / Model,Serial Number,Quantity,Location,Status,Condition,Purchase Date,Purchase Cost,Currency,Bookable Resource,Assigned Email,Notes\n';
-    const sampleRows =
-      'AST-2026-101,"MacBook Pro 16 inch",Hardware,"Developer workstation laptop","Apple M3 Max",C02G1234ABCD,5,"Floor 3 IT Room",Available,Good,2026-01-15,185000.00,INR,NO,,"Primary engineering laptop"\n' +
-      'AST-2026-102,"Dell UltraSharp 32 inch 4K",Peripherals,"4K USB-C studio monitor","Dell U3223QE",CN0A8921B,10,"Design Studio",Available,New,2026-02-10,62000.00,INR,NO,,"Monitor stock"\n' +
-      'AST-2026-103,"Conference Projector",Equipment,"Shared room HD projector","Epson EB-X51",EP-99210,2,"Meeting Room A",Available,Good,2026-03-01,55000.00,INR,YES,,"Bookable shared equipment"\n';
-    const blob = new Blob([`\uFEFF${headers}${sampleRows}`], { type: 'text/csv;charset=utf-8;' });
+      'Asset ID,Item Name,Item Type,Category,Description,Brand / Model,Serial Number,Quantity,Location,Status,Condition,Purchase Date,Purchase Cost,Currency,Bookable Resource,Assigned Email,Notes\n';
+    const templateRowsByTab: Record<InventoryTabFilter, { file: string; rows: string }> = {
+      stock: {
+        file: 'Inventory_Stocks_Template.csv',
+        rows:
+          'STK-2026-101,"USB-C Multiport Adapters",Stock,Peripherals,"6-in-1 hub adapters for team desks","Anker 543",SN-ANK-101,25,"IT Store Room",Available,New,2026-01-15,3200.00,INR,NO,,"Bulk stock supply"\n' +
+          'STK-2026-102,"Wireless Mouse & Keyboard",Stock,Peripherals,"Office peripheral combo stock","Logitech MK295",SN-LOG-204,15,"Floor 2 Cabinet",Available,New,2026-02-10,2400.00,INR,NO,,"Replenished stock"\n',
+      },
+      asset: {
+        file: 'Inventory_Assets_Template.csv',
+        rows:
+          'AST-2026-101,"MacBook Pro 16 inch",Asset,Laptops,"Developer workstation laptop","Apple M3 Max",C02G1234ABCD,1,"Floor 3 IT Room",Available,Good,2026-01-15,185000.00,INR,NO,,"Primary engineering laptop"\n' +
+          'AST-2026-102,"Dell UltraSharp 32 inch 4K",Asset,Monitors,"4K USB-C studio monitor","Dell U3223QE",CN0A8921B,1,"Design Studio",Available,New,2026-02-10,62000.00,INR,NO,,"Assigned workstation display"\n',
+      },
+      booking_resource: {
+        file: 'Inventory_Booking_Resources_Template.csv',
+        rows:
+          'RES-2026-101,"Conference Projector",Booking Resource,Equipment,"Shared room HD projector","Epson EB-X51",EP-99210,1,"Meeting Room A",Available,Good,2026-03-01,55000.00,INR,YES,,"Reservable conference room equipment"\n' +
+          'RES-2026-102,"Pool Sedan Car",Booking Resource,Vehicles,"Shared client-visit company car","Honda City ZX",MH12AB9921,1,"Basement Parking B1",Available,Good,2026-03-05,1450000.00,INR,YES,,"Bookable corporate vehicle"\n',
+      },
+      all: {
+        file: 'Inventory_Import_Template.csv',
+        rows:
+          'STK-2026-101,"USB-C Multiport Adapters",Stock,Peripherals,"6-in-1 hub adapters","Anker 543",SN-ANK-101,25,"IT Store Room",Available,New,2026-01-15,3200.00,INR,NO,,"Bulk stock supply"\n' +
+          'AST-2026-102,"MacBook Pro 16 inch",Asset,Laptops,"Developer workstation laptop","Apple M3 Max",C02G1234ABCD,1,"Floor 3 IT Room",Available,Good,2026-01-15,185000.00,INR,NO,,"Engineering laptop"\n' +
+          'RES-2026-103,"Conference Projector",Booking Resource,Equipment,"Shared room HD projector","Epson EB-X51",EP-99210,1,"Meeting Room A",Available,Good,2026-03-01,55000.00,INR,YES,,"Bookable shared equipment"\n',
+      },
+    };
+    const templateCfg = templateRowsByTab[activeTab];
+    const blob = new Blob([`\uFEFF${headers}${templateCfg.rows}`], {
+      type: 'text/csv;charset=utf-8;',
+    });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.setAttribute('download', 'Inventory_Import_Template.csv');
+    link.setAttribute('download', templateCfg.file);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -163,7 +263,7 @@ export const ItemsPage: React.FC = () => {
     showToast({
       severity: 'info',
       summary: 'Template Downloaded',
-      detail: 'Fill in your assets (same columns as CSV Export) and click Import Stock.',
+      detail: `Downloaded ${templateCfg.file} formatted for the ${activeTabMeta.label} tab.`,
     });
   };
 
@@ -173,6 +273,9 @@ export const ItemsPage: React.FC = () => {
 
     const formData = new FormData();
     formData.append('file', file);
+    if (activeTab !== 'all') {
+      formData.append('item_type', activeTab);
+    }
 
     try {
       const res = await bulkImport(formData).unwrap();
@@ -401,6 +504,7 @@ export const ItemsPage: React.FC = () => {
     setIsExporting(true);
     try {
       const params = new URLSearchParams();
+      if (activeTab !== 'all') params.append('item_type', activeTab);
       if (search.trim()) params.append('search', search.trim());
       if (selectedCategory) params.append('category', selectedCategory);
       if (selectedStatus) params.append('status', selectedStatus);
@@ -524,20 +628,20 @@ export const ItemsPage: React.FC = () => {
               className="hidden"
             />
 
-            {/* New Import Button */}
+            {/* Import Button */}
             <Button
               variant="secondary"
               onClick={() => fileInputRef.current?.click()}
               disabled={isImporting}
               className="text-xs font-bold rounded-2xl h-11 px-4 shadow-xs">
               <Upload size={14} className="mr-1.5" />{' '}
-              {isImporting ? 'Importing...' : 'Import Stock (Excel/CSV)'}
+              {isImporting ? 'Importing...' : activeTabMeta.importLabel}
             </Button>
 
             <Button
               variant="ghost"
               onClick={handleDownloadImportTemplate}
-              title="Download CSV import template with sample columns"
+              title={`Download CSV import template for ${activeTabMeta.label}`}
               className="text-xs font-bold rounded-2xl h-11 px-3 shadow-xs border border-border-subtle hover:bg-surface-subtle">
               <Download size={14} className="mr-1.5" /> Template
             </Button>
@@ -548,7 +652,7 @@ export const ItemsPage: React.FC = () => {
               disabled={isExporting}
               className="text-xs font-bold rounded-2xl h-11 px-4 shadow-xs">
               <Download size={14} className="mr-1.5" />{' '}
-              {isExporting ? 'Exporting...' : 'Export Report (CSV)'}
+              {isExporting ? 'Exporting...' : activeTabMeta.exportLabel}
             </Button>
 
             <Button
@@ -558,7 +662,7 @@ export const ItemsPage: React.FC = () => {
                 setFormModalOpen(true);
               }}
               className="text-xs font-black rounded-2xl h-11 px-6 shadow-md shadow-primary/20">
-              <Plus size={16} className="mr-1.5" /> Register Asset
+              <Plus size={16} className="mr-1.5" /> {activeTabMeta.createLabel}
             </Button>
           </div>
         }
@@ -596,6 +700,64 @@ export const ItemsPage: React.FC = () => {
         }}
         selectedCategory={selectedCategory}
       />
+
+      {/* Separated Section Tabs: All Inventory | Stocks | Assets | Booking Resources */}
+      <div className="flex flex-wrap items-center justify-between gap-3 p-2 rounded-3xl bg-white border border-border-subtle shadow-xs">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {TAB_CONFIG.map((tab) => {
+            const isActive = activeTab === tab.key;
+            const TabIcon =
+              tab.key === 'stock'
+                ? Boxes
+                : tab.key === 'asset'
+                  ? Laptop
+                  : tab.key === 'booking_resource'
+                    ? CalendarCheck
+                    : LayoutGrid;
+            const tabCount =
+              tab.key === 'all'
+                ? stats?.totalItems
+                : tab.key === 'stock'
+                  ? stats?.stockItems
+                  : tab.key === 'asset'
+                    ? stats?.assetItems
+                    : stats?.bookingResourceItems ?? stats?.bookableItems;
+
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => {
+                  setActiveTab(tab.key);
+                  setPage(1);
+                  if (tab.key === 'booking_resource') {
+                    setBookableFilter('');
+                  }
+                }}
+                className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs font-black transition-all cursor-pointer ${
+                  isActive
+                    ? 'bg-primary text-white shadow-sm shadow-primary/20'
+                    : 'text-muted hover:text-foreground hover:bg-surface-subtle'
+                }`}>
+                <TabIcon size={15} />
+                <span>{tab.label}</span>
+                {tabCount !== undefined && (
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+                      isActive ? 'bg-white/20 text-white' : 'bg-surface-subtle text-foreground'
+                    }`}>
+                    {tabCount}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        <span className="text-[11px] font-semibold text-muted px-3 hidden xl:inline">
+          {activeTabMeta.description}
+        </span>
+      </div>
 
       {/* 3. Search & Filter Bar */}
       <div className="p-5 rounded-3xl bg-white backdrop-blur-xl border border-border-subtle shadow-xs flex flex-col gap-4">
@@ -674,9 +836,18 @@ export const ItemsPage: React.FC = () => {
       <div className="rounded-4xl bg-white backdrop-blur-xl border border-border-subtle shadow-soft overflow-hidden">
         <div className="p-6 border-b border-border-subtle/80 flex items-center justify-between gap-4">
           <div>
-            <h3 className="text-base font-black text-foreground">Asset Catalog & Resource Pool</h3>
+            <h3 className="text-base font-black text-foreground">
+              {activeTab === 'stock'
+                ? 'Stocks & Consumables Inventory'
+                : activeTab === 'asset'
+                  ? 'Fixed Assets & Equipment Registry'
+                  : activeTab === 'booking_resource'
+                    ? 'Bookable Company Resources'
+                    : 'Asset Catalog & Resource Pool'}
+            </h3>
             <p className="text-xs text-muted font-bold mt-0.5">
-              Showing {items.length} of {totalItems} company inventory assets
+              Showing {items.length} of {totalItems}{' '}
+              {activeTab === 'all' ? 'company inventory items' : activeTabMeta.label.toLowerCase()}
             </p>
           </div>
 
@@ -744,6 +915,13 @@ export const ItemsPage: React.FC = () => {
               ) : (
                 items.map((item) => {
                   const isBookable = Boolean(item.is_bookable);
+                  const itemClass = resolveItemClassification(item);
+                  const classBadge =
+                    itemClass === 'booking_resource'
+                      ? { label: 'Booking Resource', cls: 'bg-amber-50 text-amber-700 border-amber-200' }
+                      : itemClass === 'stock'
+                        ? { label: 'Stock', cls: 'bg-sky-50 text-sky-700 border-sky-200' }
+                        : { label: 'Asset', cls: 'bg-slate-100 text-slate-700 border-slate-200' };
 
                   const statusConfig: Record<string, { bg: string; text: string; dot: string }> = {
                     Available: {
@@ -799,9 +977,15 @@ export const ItemsPage: React.FC = () => {
                             </div>
                           )}
                           <div className="min-w-0">
-                            <span className="font-black text-foreground hover:text-primary transition-colors block truncate max-w-xs">
-                              {item.name}
-                            </span>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="font-black text-foreground hover:text-primary transition-colors truncate max-w-xs">
+                                {item.name}
+                              </span>
+                              <span
+                                className={`text-[9px] font-black uppercase px-1.5 py-0.5 rounded-md border ${classBadge.cls}`}>
+                                {classBadge.label}
+                              </span>
+                            </div>
                             <span className="text-[11px] font-bold text-muted truncate block">
                               {item.brand_model || item.condition_status + ' condition'}
                             </span>
@@ -825,7 +1009,14 @@ export const ItemsPage: React.FC = () => {
 
                       {/* 4. Quantity */}
                       <td className="py-4 px-3 text-center font-bold text-foreground">
-                        {item.quantity}
+                        <div className="inline-flex flex-col items-center gap-0.5">
+                          <span>{item.quantity}</span>
+                          {itemClass === 'stock' && Number(item.quantity || 0) <= 5 && (
+                            <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200">
+                              Low Stock
+                            </span>
+                          )}
+                        </div>
                       </td>
 
                       {/* 5. Location */}
@@ -1031,6 +1222,7 @@ export const ItemsPage: React.FC = () => {
         }}
         onSubmit={handleFormSubmit}
         initialData={editingItem}
+        defaultItemType={activeTab !== 'all' ? activeTab : 'asset'}
         isLoading={isCreating || isUpdating}
       />
 
