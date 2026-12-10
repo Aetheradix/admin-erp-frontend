@@ -146,11 +146,11 @@ export const ItemsPage: React.FC = () => {
 
   const handleDownloadImportTemplate = () => {
     const headers =
-      'asset_id,name,category,brand,model,serial_number,quantity,purchase_cost,location,condition_status,is_bookable,notes\n';
+      'Asset ID,Item Name,Category,Description,Brand / Model,Serial Number,Quantity,Location,Status,Condition,Purchase Date,Purchase Cost,Currency,Bookable Resource,Assigned Email,Notes\n';
     const sampleRows =
-      'AST-2026-101,"MacBook Pro 16 inch",Hardware,Apple,M3 Max,C02G1234ABCD,5,2499.00,"Floor 3 IT Room",Good,NO,"Primary engineering laptop"\n' +
-      'AST-2026-102,"Dell UltraSharp 32 inch 4K",Peripherals,Dell,U3223QE,CN0A8921B,10,750.00,"Design Studio",New,NO,"Monitor stock"\n' +
-      'AST-2026-103,"Conference Projector",Equipment,Epson,EB-X51,EP-99210,2,1200.00,"Meeting Room A",Good,YES,"Bookable shared equipment"\n';
+      'AST-2026-101,"MacBook Pro 16 inch",Hardware,"Developer workstation laptop","Apple M3 Max",C02G1234ABCD,5,"Floor 3 IT Room",Available,Good,2026-01-15,185000.00,INR,NO,,"Primary engineering laptop"\n' +
+      'AST-2026-102,"Dell UltraSharp 32 inch 4K",Peripherals,"4K USB-C studio monitor","Dell U3223QE",CN0A8921B,10,"Design Studio",Available,New,2026-02-10,62000.00,INR,NO,,"Monitor stock"\n' +
+      'AST-2026-103,"Conference Projector",Equipment,"Shared room HD projector","Epson EB-X51",EP-99210,2,"Meeting Room A",Available,Good,2026-03-01,55000.00,INR,YES,,"Bookable shared equipment"\n';
     const blob = new Blob([`\uFEFF${headers}${sampleRows}`], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -163,7 +163,7 @@ export const ItemsPage: React.FC = () => {
     showToast({
       severity: 'info',
       summary: 'Template Downloaded',
-      detail: 'Fill in your assets and use "Import Stock" to bulk register items.',
+      detail: 'Fill in your assets (same columns as CSV Export) and click Import Stock.',
     });
   };
 
