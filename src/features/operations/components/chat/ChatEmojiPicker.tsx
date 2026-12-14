@@ -1,7 +1,8 @@
-import { Suspense, lazy, useEffect, useRef, type RefObject } from 'react';
+import { Suspense, useEffect, useRef, type RefObject } from 'react';
 import { EmojiStyle, Theme, type EmojiClickData } from 'emoji-picker-react';
+import { lazyWithRetry } from '@/utils/lazyWithRetry';
 
-const LazyEmojiPicker = lazy(() => import('emoji-picker-react'));
+const LazyEmojiPicker = lazyWithRetry(() => import('emoji-picker-react'));
 
 interface ChatEmojiPickerProps {
   onSelect: (emoji: string) => void;

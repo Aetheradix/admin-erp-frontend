@@ -1,8 +1,8 @@
-import { lazy } from 'react';
 import { Routes, Route } from 'react-router-dom';
+import { lazyWithRetry } from '@/utils/lazyWithRetry';
 
-const DepartmentsListPage = lazy(() => import('./DepartmentsListPage'));
-const DeptHeadDashboard = lazy(() => import('./DeptHeadDashboard'));
+const DepartmentsListPage = lazyWithRetry(() => import('./DepartmentsListPage'));
+const DeptHeadDashboard = lazyWithRetry(() => import('./DeptHeadDashboard'));
 
 export default function DepartmentsModule() {
   return (

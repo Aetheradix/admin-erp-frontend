@@ -31,7 +31,12 @@ import {
   Cpu,
   FileText,
 } from 'lucide-react';
-import type { InventoryItem, InventoryCondition, InventoryStatus } from '@/types/inventory';
+import type {
+  InventoryItem,
+  InventoryCondition,
+  InventoryStatus,
+  InventoryClassification,
+} from '@/types/inventory';
 
 const CURRENCY_SELECT_OPTIONS = WORLD_CURRENCIES.map((c) => ({
   label: `${c.code} (${c.symbol}) - ${c.name.split(' - ')[1] || c.name}`,
@@ -43,8 +48,15 @@ interface InventoryFormModalProps {
   onClose: () => void;
   onSubmit: (data: Partial<InventoryItem>) => Promise<void>;
   initialData?: InventoryItem | null;
+  defaultItemType?: InventoryClassification;
   isLoading?: boolean;
 }
+
+const ITEM_TYPE_OPTIONS: Array<{ label: string; value: InventoryClassification }> = [
+  { label: 'Asset (Fixed / Assigned Item)', value: 'asset' },
+  { label: 'Stock (Consumable / Bulk Supply)', value: 'stock' },
+  { label: 'Booking Resource (Reservable Asset)', value: 'booking_resource' },
+];
 
 const CATEGORY_OPTIONS = [
   { label: 'Laptops', value: 'Laptops' },
@@ -77,6 +89,7 @@ export const InventoryFormModal: React.FC<InventoryFormModalProps> = ({
   onClose,
   onSubmit,
   initialData,
+  defaultItemType = 'asset',
   isLoading = false,
 }) => {
   const [form] = Form.useForm<Partial<InventoryItem>>();
@@ -87,8 +100,9 @@ export const InventoryFormModal: React.FC<InventoryFormModalProps> = ({
   const watchedCurrency = Form.useWatch('currency', form) || 'INR';
   const watchedPurchaseCost = Form.useWatch('purchase_cost', form) || 0;
   const watchedIsBookable = Boolean(Form.useWatch('is_bookable', form));
+  const watchedItemType = Form.useWatch('item_type', form) || defaultItemType;
 
-  const syncKey = `${isOpen}:${initialData?.id ?? 'new'}`;
+  const syncKey = `${isOpen}:${initialData?.id ?? 'new'}:${defaultItemType}`;
   if (syncKey !== prevSyncKey) {
     setPrevSyncKey(syncKey);
     if (isOpen) {
@@ -99,21 +113,40 @@ export const InventoryFormModal: React.FC<InventoryFormModalProps> = ({
   useEffect(() => {
     if (!isOpen) return;
     if (initialData) {
+      const resolvedType: InventoryClassification =
+        initialData.is_bookable ||
+        initialData.item_type === 'booking_resource' ||
+        initialData.resolved_item_type === 'booking_resource'
+          ? 'booking_resource'
+          : initialData.item_type === 'stock' ||
+              initialData.resolved_item_type === 'stock' ||
+              (!initialData.item_type && Number(initialData.quantity || 1) > 1)
+            ? 'stock'
+            : 'asset';
       form.setFieldsValue({
         ...initialData,
+        item_type: resolvedType,
         currency: initialData.currency || 'INR',
-        is_bookable: Boolean(initialData.is_bookable),
+        is_bookable: Boolean(initialData.is_bookable || resolvedType === 'booking_resource'),
       });
     } else {
       const randomSuffix = Math.floor(1000 + Math.random() * 9000);
+      const prefix =
+        defaultItemType === 'stock' ? 'STK' : defaultItemType === 'booking_resource' ? 'RES' : 'AST-LAP';
       form.setFieldsValue({
         name: '',
-        asset_id: `AST-LAP-${randomSuffix}`,
-        category: 'Laptops',
+        asset_id: `${prefix}-${randomSuffix}`,
+        item_type: defaultItemType,
+        category:
+          defaultItemType === 'booking_resource'
+            ? 'Meeting Rooms'
+            : defaultItemType === 'stock'
+              ? 'Equipment'
+              : 'Laptops',
         description: '',
         brand_model: '',
         serial_number: '',
-        quantity: 1,
+        quantity: defaultItemType === 'stock' ? 10 : 1,
         location: 'HQ - 3rd Floor',
         purchase_date: new Date().toISOString().slice(0, 10),
         purchase_cost: 0,
@@ -121,11 +154,11 @@ export const InventoryFormModal: React.FC<InventoryFormModalProps> = ({
         condition_status: 'Good',
         image_url: '',
         status: 'Available',
-        is_bookable: false,
+        is_bookable: defaultItemType === 'booking_resource',
         notes: '',
       });
     }
-  }, [initialData, isOpen, form]);
+  }, [initialData, isOpen, defaultItemType, form]);
 
   const handleGenerateAssetId = () => {
     const prefixMap: Record<string, string> = {
@@ -177,13 +210,15 @@ export const InventoryFormModal: React.FC<InventoryFormModalProps> = ({
   };
 
   const handleFinish = async (values: Partial<InventoryItem>) => {
+    const isBookableFinal = Boolean(values.is_bookable || values.item_type === 'booking_resource');
     await onSubmit({
       ...initialData,
       ...values,
+      item_type: isBookableFinal ? 'booking_resource' : values.item_type || 'asset',
       currency: values.currency || 'INR',
       purchase_cost: parseFloat(String(values.purchase_cost || 0)) || 0,
       quantity: parseInt(String(values.quantity || 1), 10) || 1,
-      is_bookable: Boolean(values.is_bookable),
+      is_bookable: isBookableFinal,
     });
   };
 
@@ -227,7 +262,9 @@ export const InventoryFormModal: React.FC<InventoryFormModalProps> = ({
             <span>
               {watchedIsBookable
                 ? 'Bookable Resource enabled'
-                : 'Registered as standard inventory asset'}
+                : watchedItemType === 'stock'
+                  ? 'Tracked under Stocks'
+                  : 'Registered as inventory asset'}
             </span>
             {Number(watchedPurchaseCost || 0) > 0 && (
               <AntTag>
@@ -293,17 +330,27 @@ export const InventoryFormModal: React.FC<InventoryFormModalProps> = ({
         </Row>
 
         <Row gutter={[12, 0]}>
-          <Col xs={24} sm={8}>
+          <Col xs={24} sm={6}>
+            <Form.Item name="item_type" label="Section / Type" rules={[{ required: true }]}>
+              <Select
+                options={ITEM_TYPE_OPTIONS}
+                onChange={(val) => {
+                  form.setFieldValue('is_bookable', val === 'booking_resource');
+                }}
+              />
+            </Form.Item>
+          </Col>
+          <Col xs={24} sm={6}>
             <Form.Item name="category" label="Category" rules={[{ required: true }]}>
               <Select options={CATEGORY_OPTIONS} />
             </Form.Item>
           </Col>
-          <Col xs={24} sm={8}>
+          <Col xs={24} sm={6}>
             <Form.Item name="condition_status" label="Condition" rules={[{ required: true }]}>
               <Select options={CONDITION_OPTIONS} />
             </Form.Item>
           </Col>
-          <Col xs={24} sm={8}>
+          <Col xs={24} sm={6}>
             <Form.Item name="status" label="Current Status" rules={[{ required: true }]}>
               <Select options={STATUS_OPTIONS} />
             </Form.Item>
@@ -332,7 +379,14 @@ export const InventoryFormModal: React.FC<InventoryFormModalProps> = ({
                 </div>
               </div>
               <Form.Item name="is_bookable" valuePropName="checked" style={{ marginBottom: 0 }}>
-                <Switch />
+                <Switch
+                  onChange={(checked) => {
+                    form.setFieldValue(
+                      'item_type',
+                      checked ? 'booking_resource' : watchedItemType === 'stock' ? 'stock' : 'asset'
+                    );
+                  }}
+                />
               </Form.Item>
             </div>
           }

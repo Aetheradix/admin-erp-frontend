@@ -1,8 +1,9 @@
-import { lazy, Suspense } from 'react';
+import { Suspense } from 'react';
 import { Route, Routes, Navigate } from 'react-router-dom';
+import { lazyWithRetry } from '@/utils/lazyWithRetry';
 
-const HiringTeamDashboard = lazy(() => import('./HiringTeamDashboard'));
-const FormBuilderPage = lazy(() => import('./FormBuilderPage'));
+const HiringTeamDashboard = lazyWithRetry(() => import('./HiringTeamDashboard'));
+const FormBuilderPage = lazyWithRetry(() => import('./FormBuilderPage'));
 
 export default function HiringTeamModule() {
   return (
