@@ -1,5 +1,5 @@
-import { store } from '@/store';
-import { apiSlice } from '@/store/api/apiSlice';
+import { store } from '@/app/store';
+import { apiSlice } from '@/app/store/api/apiSlice';
 
 export type SyncEventType =
   | 'invitations'

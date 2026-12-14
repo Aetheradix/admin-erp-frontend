@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { showConfirm } from '@/components/ui/composed/ConfirmDialog.utils';
+import { showConfirm } from '@/shared/components/ui/composed/ConfirmDialog.utils';
 
 export interface ConfirmActionOptions {
   message: string;

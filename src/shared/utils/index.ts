@@ -8,6 +8,12 @@ export {
 export { buildQueryParams, buildQueryString, type QueryParamValue } from './buildQueryParams';
 export { buildDayKey, getMonthLayout, shiftMonth, type MonthLayout } from './calendar';
 export { downloadTextFile } from './downloadFile';
+export {
+  WORLD_CURRENCIES,
+  formatPriceWithCurrency,
+  getCurrencySymbol,
+  type CurrencyOption,
+} from './currency';
 export { formatCurrency, type FormatCurrencyOptions } from './formatCurrency';
 export {
   formatDate,

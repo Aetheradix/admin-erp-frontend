@@ -3,7 +3,7 @@ import {
   showToast,
   type ToastOptions,
   type ToastSeverity,
-} from '@/components/ui/composed/Toast.utils';
+} from '@/shared/components/ui/composed/Toast.utils';
 import { getApiErrorMessage } from '../utils/apiError';
 
 function emitToast(message: string | ToastOptions, severity: ToastSeverity): void {

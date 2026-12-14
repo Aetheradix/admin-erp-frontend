@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import {
   useGetCompanyProfileQuery,
   type CompanyProfileData,
-} from '@/store/api/organizationApiSlice';
+} from '@/features/employees';
 import { resolveImageUrl } from '@/utils/imageUrl';
 
 export const FALLBACK_COMPANY_NAME = 'Aetheradix Private Limited';

@@ -1,18 +1,18 @@
-import { Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { useAuth } from './hooks/useAuth';
-import { ErrorBoundary } from '@/components/ui/composed/ErrorBoundary';
+import { ErrorBoundary } from '@/shared/components/ui/composed/ErrorBoundary';
 import { initGlobalSyncListener } from '@/services/syncService';
-import { lazyWithRetry } from '@/utils/lazyWithRetry';
+import { PageAccessGuard } from '@/app/guards/PageAccessGuard';
 
-const LoginPage = lazyWithRetry(() => import('@/pages/auth/LoginPage'));
-const SignupPage = lazyWithRetry(() => import('@/pages/auth/SignupPage'));
-const ForgotPasswordPage = lazyWithRetry(() => import('@/pages/auth/ForgotPasswordPage'));
-const AdminApproval = lazyWithRetry(() => import('@/pages/auth/AdminApproval'));
-const OnboardingPage = lazyWithRetry(() => import('@/pages/auth/OnboardingPage'));
-const PostLoginOnboarding = lazyWithRetry(() => import('@/pages/auth/PostLoginOnboarding'));
-const AppLayout = lazyWithRetry(() => import('@/components/layout/AppLayout'));
-const AppFeature = lazyWithRetry(() => import('@/pages/index'));
+const LoginPage = lazy(() => import('@/features/auth').then(m => ({ default: m.LoginPage })));
+const SignupPage = lazy(() => import('@/features/auth').then(m => ({ default: m.SignupPage })));
+const ForgotPasswordPage = lazy(() => import('@/features/auth').then(m => ({ default: m.ForgotPasswordPage })));
+const AdminApproval = lazy(() => import('@/features/auth').then(m => ({ default: m.AdminApproval })));
+const OnboardingPage = lazy(() => import('@/features/auth').then(m => ({ default: m.OnboardingPage })));
+const PostLoginOnboarding = lazy(() => import('@/features/auth').then(m => ({ default: m.PostLoginOnboarding })));
+const AppLayout = lazy(() => import('@/shared/components/layout/AppLayout'));
+const AppFeature = lazy(() => import('@/app/router/AppRouter'));
 
 const LoadingScreen = () => (
   <div className="w-full h-screen flex items-center justify-center bg-background">
@@ -46,7 +46,11 @@ const ProtectedApp = () => {
     return <Navigate to="/auth/onboarding-setup" replace />;
   }
 
-  return <AppLayout />;
+  return (
+    <PageAccessGuard>
+      <AppLayout />
+    </PageAccessGuard>
+  );
 };
 
 function App() {
@@ -63,7 +67,7 @@ function App() {
           <Route path="/auth/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/auth/approve-admin" element={<AdminApproval />} />
           <Route path="/auth/onboarding" element={<OnboardingPage />} />
-          {/* Post-login mandatory onboarding (temp password → profile) */}
+          {/* Post-login mandatory onboarding (temp password â†’ profile) */}
           <Route path="/auth/onboarding-setup" element={<PostLoginOnboarding />} />
 
           {/* Redirects for convenience */}

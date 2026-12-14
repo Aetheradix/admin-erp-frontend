@@ -1,4 +1,4 @@
-import { apiSlice } from '@/store/api/apiSlice';
+import { apiSlice } from '@/app/store/api/apiSlice';
 import { API_URL } from '@/config/env';
 import type {
   DocumentTemplateRecord,

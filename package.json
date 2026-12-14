@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "test:unit": "node --experimental-strip-types --test tests/projectProgress.test.mjs",
+    "typecheck": "tsc -b",
+    "test:unit": "node --experimental-strip-types --test \"tests/*.test.mjs\"",
+    "check:cycles": "node scripts/check-cycles.mjs",
     "lint": "eslint .",
     "preview": "vite preview",
     "format": "prettier --write .",

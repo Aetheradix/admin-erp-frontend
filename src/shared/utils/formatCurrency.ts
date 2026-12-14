@@ -1,4 +1,4 @@
-import { getCurrencySymbol } from '@/utils/currency';
+import { getCurrencySymbol } from '@/shared/utils/currency';
 import { FALLBACK } from '../constants/fallbacks';
 
 export interface FormatCurrencyOptions {

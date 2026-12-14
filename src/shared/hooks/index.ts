@@ -1,4 +1,3 @@
-export { useAttendanceToggle, type AttendanceToggleOptions } from './useAttendanceToggle';
 export { useConfirmAction, type ConfirmActionOptions } from './useConfirmAction';
 export { useCopyToClipboard, type ClipboardState } from './useCopyToClipboard';
 export { useCrudPage } from './useCrudPage';

@@ -60,3 +60,7 @@ export const formatTime = (date: Date) => {
     hour12: true,
   });
 };
+
+/** Return an ISO calendar date string (YYYY-MM-DD) offset by `offsetDays` from today. */
+export const getIsoDateOffset = (offsetDays = 0): string =>
+  new Date(Date.now() + offsetDays * 86400000).toISOString().split('T')[0];
