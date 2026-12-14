@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import { useAttendanceToggle } from '@/shared/hooks/useAttendanceToggle';
+import { useAttendanceToggle } from '@/hooks/useAttendanceToggle';
 import { cn } from '@/utils/cn';
 import { buildQuickActions } from '../utils/dashboardActions';
 

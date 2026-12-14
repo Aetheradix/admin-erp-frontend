@@ -75,8 +75,8 @@ export function FeatureControl() {
   const { isLoading: isPermissionsLoading, handleToggle, isEnabled } = useFeatureControl();
   const { data: departmentsData, isLoading: isDeptsLoading } = useGetDepartmentsQuery({});
 
-  const departments = departmentsData?.data ?? [];
-  const departmentNames = departments.map((d: any) => d.department_name);
+  const departments: { department_name: string }[] = departmentsData?.data ?? [];
+  const departmentNames = departments.map((d) => d.department_name);
 
   if (isPermissionsLoading || isDeptsLoading) {
     return (

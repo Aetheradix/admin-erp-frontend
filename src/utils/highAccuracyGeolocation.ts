@@ -111,7 +111,7 @@ export function getUltraAccuratePosition(options?: {
           maximumAge: 0, // Never use cached position!
         }
       );
-    } catch (e: any) {
+    } catch {
       clearTimeout(timer);
       cleanup();
       // Fallback to single getCurrentPosition if watchPosition fails

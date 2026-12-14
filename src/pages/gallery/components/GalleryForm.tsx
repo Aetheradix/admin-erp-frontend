@@ -1,6 +1,6 @@
 import { useUploadImageMutation } from '@/store/api/uploadSlice';
 import { resolveImageUrl, cleanUploadPath, downloadImageFile } from '@/utils/imageUrl';
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Input } from '@/components/ui/primitives/Input';
 import { Select } from '@/components/ui/primitives/Select';
 import { FormField } from '@/components/ui/composed/FormField';
@@ -17,38 +17,37 @@ interface GalleryFormProps {
 
 import { Calendar } from '@/components/ui/primitives/Calendar';
 
+const createDefaultFormData = (): Partial<GalleryItem> => ({
+  title: '',
+  category: 'Workplace',
+  image_url: '',
+  date: new Date().toLocaleDateString('en-US', {
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+  }),
+});
+
 export const GalleryForm = ({ initialData, onSubmit, onCancel }: GalleryFormProps) => {
   const [uploadImage, { isLoading: isUploadingImage }] = useUploadImageMutation();
-  const [previewUrl, setPreviewUrl] = useState<string>('');
-  const [formData, setFormData] = useState<Partial<GalleryItem>>({
-    title: '',
-    category: 'Workplace',
-    image_url: '',
-    date: new Date().toLocaleDateString('en-US', {
-      month: 'long',
-      day: 'numeric',
-      year: 'numeric',
-    }),
-  });
+  const [previewUrl, setPreviewUrl] = useState<string>(initialData?.image_url || '');
+  const [formData, setFormData] = useState<Partial<GalleryItem>>(
+    () => initialData ?? createDefaultFormData()
+  );
 
-  useEffect(() => {
+  // Re-seed the form whenever `initialData` changes (was an effect) — guarded
+  // during render so it only runs when the prop actually changes.
+  const [syncedInitialData, setSyncedInitialData] = useState(initialData);
+  if (syncedInitialData !== initialData) {
+    setSyncedInitialData(initialData);
     if (initialData) {
       setFormData(initialData);
       setPreviewUrl(initialData.image_url || '');
     } else {
-      setFormData({
-        title: '',
-        category: 'Workplace',
-        image_url: '',
-        date: new Date().toLocaleDateString('en-US', {
-          month: 'long',
-          day: 'numeric',
-          year: 'numeric',
-        }),
-      });
+      setFormData(createDefaultFormData());
       setPreviewUrl('');
     }
-  }, [initialData]);
+  }
 
   const handleFormSubmit = () => {
     if (!formData.title?.trim()) {

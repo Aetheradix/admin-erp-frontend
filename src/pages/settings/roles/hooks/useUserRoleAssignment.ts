@@ -6,7 +6,7 @@ import type { User } from '@/types/auth';
 import type { UserRole } from '@/config/navItems';
 import { useUpdateStaffMutation } from '@/store/api/userSlice';
 import { recordAuditLog } from '@/services/auditService';
-import { aggregateRolePermissions, extractUserRoles } from '@/utils/rbac';
+import { aggregateRolePermissions, extractUserRoles } from '@/domain/permissions/rbac';
 import { DEFAULT_USER_ROLE, FALLBACK_ADMIN_EMAIL, FALLBACK_ADMIN_NAME } from '../constants';
 import type { RoleAssignmentUser } from '../types';
 import {

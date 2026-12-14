@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { Avatar, Input, Select, Spin, Tag, message } from 'antd';
 import { Building2, GitBranch, UserCheck } from 'lucide-react';
 import { Dialog } from '@/components/ui/composed/Dialog';
@@ -46,13 +46,18 @@ export function CreateDepartmentDialog({
   const [parentDeptId, setParentDeptId] = useState<number | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    setDepartmentName('');
-    setSelectedHeadId(null);
-    setParentDeptId(null);
-    setNameError(null);
-  }, [open]);
+  // Reset the form every time the dialog is (re)opened — done during render so
+  // the fields are already cleared before the dialog paints.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setDepartmentName('');
+      setSelectedHeadId(null);
+      setParentDeptId(null);
+      setNameError(null);
+    }
+  }
 
   // Merge active employees from organization hierarchy and users API cleanly
   const employeeOptions: EmployeeOption[] = useMemo(() => {

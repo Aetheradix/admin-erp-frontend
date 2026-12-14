@@ -58,62 +58,8 @@ import VoidPayrollModal from './components/VoidPayrollModal';
 import { getStoredPayrollSettings } from '@/types/payrollSettings';
 import type { SalarySlipData } from './components/SalarySlipForm';
 import { PageHeader } from '@/components/ui/composed/PageHeader';
-
-export interface PayrollRecord {
-  id: number;
-  userId: number;
-  employeeCode: string;
-  department: string;
-  paymentStatus: string;
-  base: number;
-  bonus: number;
-  total: number;
-  date: string;
-  monthYear: string;
-  month_year?: string;
-  paySlipNo: string;
-  pay_slip_no?: string;
-  payPeriod: string;
-  pay_period?: string;
-  payrollType?: 'Regular' | 'Adjustment';
-  adjustmentType?: string;
-  payCycle?: string;
-  taxRegime?: string;
-  panNumber?: string;
-  pan_number?: string;
-  pan?: string;
-  totalCompensation?: number;
-  referencedPeriod?: string;
-  companyName: string;
-  company_name?: string;
-  companyAddress: string;
-  company_address?: string;
-  employeeId: string;
-  employeeName: string;
-  position: string;
-  accountNumber: string;
-  account_number?: string;
-  bankAccountNumber?: string;
-  bank_account_number?: string;
-  paidDays: number;
-  lopDays: number;
-  generatedOn: string;
-  createdBy: string;
-  created_by_username?: string;
-  earnings: Array<{ name: string; amount: number }>;
-  deductions: Array<{ name: string; amount: number }>;
-  authorizedSignatory: string;
-  signatoryRole: string;
-  hrNote: string;
-  payPeriodMonth?: number;
-  payPeriodYear?: number;
-  rawRecord?: Record<string, any>;
-  isVoid?: boolean;
-  voidReason?: string;
-  voidNotes?: string;
-  voidedAt?: string;
-  voidedBy?: string;
-}
+import type { PayrollRecord } from './payroll/types';
+export type { PayrollRecord } from './payroll/types';
 
 export const PAYROLL_STATUS_STORAGE_KEY = 'aetheradix_payroll_status_overrides';
 
@@ -257,9 +203,7 @@ const formatApiRecord = (
       item.accountNumber ||
       ''
   ).trim();
-  const fullAddress = String(
-    item.company_address || item.companyAddress || defaultCompanyAddress
-  );
+  const fullAddress = String(item.company_address || item.companyAddress || defaultCompanyAddress);
 
   const rawId = item.id || item.salary_slip_id || item.slip_id;
   const recordId =

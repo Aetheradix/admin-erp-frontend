@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Dialog } from '@/components/ui/composed/Dialog';
 import { Button } from '@/components/ui/primitives/Button';
 import { Select, message } from 'antd';
@@ -38,14 +38,26 @@ export function LeaveApproverConfigModal({ visible, onClose }: LeaveApproverConf
   const [specificUserId, setSpecificUserId] = useState<number | null>(null);
   const [description, setDescription] = useState<string>('');
 
-  useEffect(() => {
+  // Re-seed the local draft whenever the server config arrives or the dialog is
+  // shown again (this used to be an effect); guarded during render so it only
+  // runs when the config or visibility actually changed.
+  const [prevConfigSync, setPrevConfigSync] = useState<{
+    config: typeof currentConfig;
+    visible: boolean;
+  } | null>(null);
+  if (
+    prevConfigSync === null ||
+    prevConfigSync.config !== currentConfig ||
+    prevConfigSync.visible !== visible
+  ) {
+    setPrevConfigSync({ config: currentConfig, visible });
     if (currentConfig) {
       setRuleType(currentConfig.rule_type || 'default_founder');
       setTargetRoleId(currentConfig.target_role_id || null);
       setSpecificUserId(currentConfig.specific_user_id || null);
       setDescription(currentConfig.description || '');
     }
-  }, [currentConfig, visible]);
+  }
 
   const roles = rolesData?.data || [];
   const users = usersData || [];
@@ -71,8 +83,9 @@ export function LeaveApproverConfigModal({ visible, onClose }: LeaveApproverConf
       message.success('Leave approver workflow updated successfully!');
       refetch();
       onClose();
-    } catch (err: any) {
-      message.error(err?.data?.message || 'Failed to update leave approver configuration.');
+    } catch (err: unknown) {
+      const apiError = err as { data?: { message?: string } } | undefined;
+      message.error(apiError?.data?.message || 'Failed to update leave approver configuration.');
     }
   };
 
@@ -178,7 +191,7 @@ export function LeaveApproverConfigModal({ visible, onClose }: LeaveApproverConf
               filterOption={(input, option) =>
                 (option?.label ?? '').toLowerCase().includes(input.toLowerCase())
               }
-              options={users.map((u: any) => ({
+              options={users.map((u) => ({
                 value: u.id,
                 label: `${u.name || u.username} (${u.email}) -- ${u.role || 'Staff'}`,
               }))}

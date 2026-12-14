@@ -164,7 +164,7 @@ function renderInlineWithIcons(text: string, isUser?: boolean): React.ReactNode[
   if (emojiKeys.length === 0) return [text];
 
   const regex = new RegExp(
-    `(${emojiKeys.map((k) => k.replace(/[\-\[\]\/\{\}\(\)\*\+\?\.\\\^\$\|]/g, '\\$&')).join('|')})`,
+    `(${emojiKeys.map((k) => k.replace(/[-[\]/{}()*+?.\\^$|]/g, '\\$&')).join('|')})`,
     'g'
   );
   const parts = text.split(regex);

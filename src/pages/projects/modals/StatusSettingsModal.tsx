@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import type { TaskStatus, TaskStatusCategory } from '@/types/taskStatus';
 import { projectService } from '@/services/projectService';
 import { Plus, Trash2, ArrowUpDown, SlidersHorizontal } from 'lucide-react';
@@ -37,7 +37,9 @@ export function StatusSettingsModal({
   onClose,
   onStatusUpdated,
 }: StatusSettingsModalProps) {
-  const [statuses, setStatuses] = useState<TaskStatus[]>([]);
+  const [statuses, setStatuses] = useState<TaskStatus[]>(() =>
+    isOpen ? projectService.getTaskStatuses(projectId) : []
+  );
   const [isCreating, setIsCreating] = useState(false);
   const [form] = Form.useForm();
 
@@ -45,11 +47,17 @@ export function StatusSettingsModal({
     setStatuses(projectService.getTaskStatuses(projectId));
   };
 
-  useEffect(() => {
+  // Reload statuses whenever the modal opens or the project changes (this used
+  // to live in an effect); guarded during render so it only runs on a change.
+  const [syncedOpen, setSyncedOpen] = useState(isOpen);
+  const [syncedProjectId, setSyncedProjectId] = useState(projectId);
+  if (syncedOpen !== isOpen || syncedProjectId !== projectId) {
+    setSyncedOpen(isOpen);
+    setSyncedProjectId(projectId);
     if (isOpen) {
       loadStatuses();
     }
-  }, [isOpen, projectId]);
+  }
 
   const handleCreateStatus = (values: {
     name: string;

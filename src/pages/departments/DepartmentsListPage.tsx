@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Card, Row, Col, Typography, Tag, Button, Empty, Avatar, Space } from 'antd';
 import {
   ApartmentOutlined,
@@ -13,12 +13,8 @@ import type { Department } from '@/types/department';
 const { Title, Text, Paragraph } = Typography;
 
 export default function DepartmentsListPage() {
-  const [departments, setDepartments] = useState<Department[]>([]);
+  const [departments] = useState<Department[]>(() => departmentService.getDepartments());
   const navigate = useNavigate();
-
-  useEffect(() => {
-    setDepartments(departmentService.getDepartments());
-  }, []);
 
   return (
     <div style={{ padding: 24, maxWidth: 1200, margin: '0 auto' }}>

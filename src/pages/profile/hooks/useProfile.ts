@@ -6,59 +6,21 @@ import { useGetAutoApproveQuery, useUpdateAutoApproveMutation } from '@/store/ap
 import { useGetUsersQuery, useUpdateStaffMutation } from '@/store/api/userSlice';
 import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../../../hooks/useAuth';
-import { isSuperAdmin, getUserRoles } from '@/utils/pagePermissions';
+import { isSuperAdmin, getUserRoles } from '@/domain/permissions';
+import type { User } from '@/types/auth';
+import type { StaffMember } from '@/types/models';
+import type { ManagerInfo, ProfileUserData, TeamMemberInfo } from '../types';
 
-export interface ManagerInfo {
-  name: string;
-  role: string;
-  code: string;
-  reportsCount: number;
-  image?: string;
-}
+export type { ProfileUserData } from '../types';
 
-export interface TeamMemberInfo {
-  id: string;
-  name: string;
-  role: string;
-  initials: string;
-  image?: string;
-}
+/** Shape of role entries as they arrive from the API / auth storage. */
+type RawRole = string | { id?: number | string; name: string; is_system?: boolean };
 
-export interface ProfileUserData {
-  id?: number | string;
-  name: string;
-  designation: string;
-  employeeId: string;
-  employeeCode: string;
-  email: string;
-  contactNo: string;
-  department: string;
-  joinDate: string;
-  image: string;
-  workLocation: string;
-  company: string;
-  country: string;
-  employeeType: string;
-  tNumber: string;
-  costCenter: string;
-  subOrganization: string;
-  statusText: string;
-  lastSeen: string;
-  workHours: string;
-  autoApprove: boolean;
-  address?: string;
-  roles: Array<{
-    id: string;
-    name: string;
-    color?: string;
-  }>;
-  manager: ManagerInfo | null;
-  lineLeader: ManagerInfo | null;
-  teamMembers: TeamMemberInfo[];
-}
+/** Normalized role entries stored on `ProfileUserData`. */
+type NormalizedRole = ProfileUserData['roles'][number];
 
 const resolveEmployeeCode = (
-  auth: any,
+  auth: User | null,
   record?: Record<string, unknown> | null,
   fallbackStaff?: { employee_code?: string; employee_id?: string; id?: string | number } | null
 ): string => {
@@ -78,7 +40,7 @@ const resolveEmployeeCode = (
 };
 
 const resolveEmployeeId = (
-  auth: any,
+  auth: User | null,
   record?: Record<string, unknown> | null,
   fallbackStaff?: { employee_id?: string; employee_code?: string; id?: string | number } | null
 ): string => {
@@ -93,6 +55,75 @@ const resolveEmployeeId = (
     (fallbackStaff?.id ? String(fallbackStaff.id) : undefined) ||
     'N/A';
   return String(idVal);
+};
+
+/**
+ * Deduplicate role entries by lowercased name, assigning the
+ * admin/founder colour. Used when syncing roles from the DB.
+ */
+const normalizeRoleList = (roles: RawRole[]): NormalizedRole[] => {
+  const seen = new Set<string>();
+  const list: NormalizedRole[] = [];
+  for (const r of roles) {
+    const name = typeof r === 'string' ? r : r.name;
+    const id = typeof r === 'string' ? r : r.id;
+    const k = (name || '').trim().toLowerCase();
+    if (k && !seen.has(k)) {
+      seen.add(k);
+      list.push({
+        id: String(id || k),
+        name,
+        color:
+          name?.toLowerCase().includes('admin') || name?.toLowerCase().includes('founder')
+            ? 'red'
+            : 'blue',
+      });
+    }
+  }
+  return list;
+};
+
+/**
+ * Resolve the effective role list when syncing authenticated user data.
+ *
+ * Priority: fresh DB roles → existing multi-role in-memory state →
+ * auth context roles → keep previous roles.
+ */
+const pickRoles = (
+  prevRoles: ProfileUserData['roles'],
+  dbRoles: RawRole[] | undefined,
+  authRoles: RawRole[] | undefined
+): ProfileUserData['roles'] => {
+  // Priority 1: matchedStaff.roles from database (Single source of truth!)
+  if (dbRoles && dbRoles.length > 0) {
+    const list = normalizeRoleList(dbRoles);
+    if (list.length > 0) return list;
+  }
+
+  // Priority 2: Check if in-memory user already has multiple assigned roles
+  if (prevRoles && prevRoles.length > 1) {
+    return prevRoles;
+  }
+
+  // Priority 3: authUser.roles from AuthContext / localStorage
+  if (authRoles && authRoles.length > 0) {
+    const list = normalizeRoleList(authRoles);
+    if (list.length > 0) return list;
+  }
+
+  return prevRoles;
+};
+
+/** Read the employee profile for a user, if one has been stored. */
+const readEmployeeProfile = (authUser: User | null) =>
+  authUser ? getEmployeeProfile(authUser.id) || getEmployeeProfile(authUser.email) || null : null;
+
+/** Inputs that, when changed, trigger a re-sync of `user` from auth data. */
+type AuthSyncSources = {
+  authUser: User | null;
+  matchedStaff: StaffMember | undefined;
+  isAdmin: boolean;
+  updateUser: (partial: Partial<User>, newToken?: string) => void;
 };
 
 export const useProfile = () => {
@@ -151,26 +182,22 @@ export const useProfile = () => {
     );
   }, [authUser, dbUsers]);
 
-  const emp = useMemo(() => {
-    if (!authUser) return null;
-    return getEmployeeProfile(authUser.id) || getEmployeeProfile(authUser.email) || null;
-  }, [authUser, dbUsers]);
-
   const authUserRecord = authUser as unknown as Record<string, unknown> | null;
 
   const [user, setUser] = useState<ProfileUserData>(() => {
+    const emp = readEmployeeProfile(authUser);
     const name = authUser?.username || '';
     const email = authUser?.email || '';
 
     const userRole = authUser?.role || 'User';
-    const dbRoles = (matchedStaff?.roles as any[]) || (currentDbUser?.roles as any);
+    const dbRoles = matchedStaff?.roles || currentDbUser?.roles;
     const initialRoles = (Array.isArray(dbRoles) && dbRoles.length > 0
-      ? dbRoles.map((r: any) => ({
+      ? dbRoles.map((r) => ({
           id: String(r.id || r.name),
           name: typeof r === 'string' ? r : r.name,
           color:
-            (r.name || r)?.toLowerCase().includes('admin') ||
-            (r.name || r)?.toLowerCase().includes('founder')
+            ((r.name || r) as string)?.toLowerCase().includes('admin') ||
+            ((r.name || r) as string)?.toLowerCase().includes('founder')
               ? 'red'
               : 'blue',
         }))
@@ -267,27 +294,48 @@ export const useProfile = () => {
 
   /**
    * Sync Auto Approve value from backend.
+   *
+   * Derived during render with the prev-value pattern instead of an effect
+   * so the value lands in the same render pass (no cascading effect render).
    */
-  useEffect(() => {
+  const [prevAutoApprove, setPrevAutoApprove] = useState<boolean | undefined>(undefined);
+  if (autoApproveFromApi !== prevAutoApprove) {
+    setPrevAutoApprove(autoApproveFromApi);
     if (typeof autoApproveFromApi === 'boolean') {
       setUser((prev) => ({
         ...prev,
         autoApprove: autoApproveFromApi,
       }));
     }
-  }, [autoApproveFromApi]);
+  }
 
   /**
    * Sync authenticated user data.
+   *
+   * The `user` state merge is derived during render with the prev-value
+   * pattern; the AuthContext write-backs stay in an effect because they
+   * mutate an external store (context + localStorage).
    */
-  useEffect(() => {
-    if (!authUser) return;
+  const [authSync, setAuthSync] = useState<AuthSyncSources | null>(null);
+  const authSyncNeeded =
+    authSync === null ||
+    authSync.authUser !== authUser ||
+    authSync.matchedStaff !== matchedStaff ||
+    authSync.isAdmin !== isAdmin ||
+    authSync.updateUser !== updateUser;
 
-    const record = authUser as unknown as Record<string, unknown>;
-    const code = resolveEmployeeCode(authUser, record, matchedStaff);
-    const id = resolveEmployeeId(authUser, record, matchedStaff);
+  if (authSyncNeeded) {
+    setAuthSync({ authUser, matchedStaff, isAdmin, updateUser });
 
-    setUser((prev) => ({
+    if (authUser) {
+      const record = authUser as unknown as Record<string, unknown>;
+      const code = resolveEmployeeCode(authUser, record, matchedStaff);
+      const id = resolveEmployeeId(authUser, record, matchedStaff);
+      const emp = readEmployeeProfile(authUser);
+      const authRoles: RawRole[] | undefined =
+        (authUserRecord?.roles as RawRole[] | undefined) || authUser?.roles;
+
+      setUser((prev) => ({
       ...prev,
 
       id: authUser.id ?? prev.id,
@@ -349,66 +397,24 @@ export const useProfile = () => {
           }
         : ((record.manager as ManagerInfo) ?? prev.manager),
 
-      roles: (() => {
-        // Priority 1: matchedStaff.roles from database (Single source of truth!)
-        if (matchedStaff?.roles && matchedStaff.roles.length > 0) {
-          const seen = new Set<string>();
-          const list: any[] = [];
-          for (const r of matchedStaff.roles as any[]) {
-            const name = typeof r === 'string' ? r : r.name;
-            const id = typeof r === 'string' ? r : r.id;
-            const k = (name || '').trim().toLowerCase();
-            if (k && !seen.has(k)) {
-              seen.add(k);
-              list.push({
-                id: String(id || k),
-                name,
-                color:
-                  name?.toLowerCase().includes('admin') || name?.toLowerCase().includes('founder')
-                    ? 'red'
-                    : 'blue',
-              });
-            }
-          }
-          if (list.length > 0) return list;
-        }
-
-        // Priority 2: Check if in-memory user already has multiple assigned roles
-        if (prev.roles && prev.roles.length > 1) {
-          return prev.roles;
-        }
-
-        // Priority 3: authUser.roles from AuthContext / localStorage
-        const authRoles = (authUserRecord?.roles as any[]) || (authUser as any)?.roles;
-        if (Array.isArray(authRoles) && authRoles.length > 0) {
-          const seen = new Set<string>();
-          const list: any[] = [];
-          for (const r of authRoles) {
-            const name = typeof r === 'string' ? r : r.name;
-            const id = typeof r === 'string' ? r : r.id;
-            const k = (name || '').trim().toLowerCase();
-            if (k && !seen.has(k)) {
-              seen.add(k);
-              list.push({
-                id: String(id || k),
-                name,
-                color:
-                  name?.toLowerCase().includes('admin') || name?.toLowerCase().includes('founder')
-                    ? 'red'
-                    : 'blue',
-              });
-            }
-          }
-          if (list.length > 0) return list;
-        }
-
-        return prev.roles;
-      })(),
+      roles: pickRoles(prev.roles, matchedStaff?.roles, authRoles),
 
       lineLeader: (record.line_leader as ManagerInfo) ?? prev.lineLeader,
 
       teamMembers: (record.team_members as TeamMemberInfo[]) ?? prev.teamMembers,
     }));
+    }
+  }
+
+  /**
+   * Write auth data back to AuthContext + localStorage when the
+   * authenticated user or their staff record changes.
+   */
+  useEffect(() => {
+    if (!authUser) return;
+
+    const record = authUser as unknown as Record<string, unknown>;
+    const code = resolveEmployeeCode(authUser, record, matchedStaff);
 
     // If authUser does not yet have employee_code, populate it into AuthContext + localStorage
     if (code && code !== 'N/A' && !authUser.employee_code) {
@@ -419,10 +425,10 @@ export const useProfile = () => {
     if (matchedStaff?.roles && matchedStaff.roles.length > 0) {
       const authRoleCount = Array.isArray(authUser.roles) ? authUser.roles.length : 1;
       if (matchedStaff.roles.length !== authRoleCount) {
-        updateUser({ roles: matchedStaff.roles as any });
+        updateUser({ roles: matchedStaff.roles });
       }
     }
-  }, [authUser, matchedStaff, isAdmin, updateUser]);
+  }, [authUser, matchedStaff, updateUser]);
 
   /**
    * Toggle Auto Approve.
@@ -526,7 +532,7 @@ export const useProfile = () => {
         id: user.id,
         roles: updatedRoles,
         ...(validRoleIds.length > 0 ? { roleIds: validRoleIds } : {}),
-      } as any)
+      })
         .unwrap()
         .catch(() => {});
     }
@@ -571,7 +577,7 @@ export const useProfile = () => {
         id: user.id,
         roles: updatedRoles,
         ...(validRoleIds.length > 0 ? { roleIds: validRoleIds } : {}),
-      } as any)
+      })
         .unwrap()
         .catch(() => {});
     }
@@ -603,7 +609,7 @@ export const useProfile = () => {
   }) => {
     try {
       // Calculate field diffs for audit log
-      const changedFields: Array<{ field: string; from: any; to: any }> = [];
+      const changedFields: Array<{ field: string; from: unknown; to: unknown }> = [];
       if (user.name !== updatedData.name) {
         changedFields.push({ field: 'name', from: user.name, to: updatedData.name });
       }
@@ -762,7 +768,7 @@ export const useProfile = () => {
       roles: formatted,
     }));
     updateUser({
-      roles: formatted as any,
+      roles: formatted,
     });
     try {
       const stored = JSON.parse(localStorage.getItem('user') || '{}');
@@ -772,7 +778,10 @@ export const useProfile = () => {
           detail: { ...stored, roles: formatted },
         })
       );
-    } catch {}
+    } catch {
+      // A corrupted/unavailable localStorage entry must not break the
+      // in-memory role update — the context sync above already succeeded.
+    }
   };
 
   return {

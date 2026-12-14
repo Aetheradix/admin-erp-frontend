@@ -1,6 +1,6 @@
 import { PageHeader } from '@/components/ui/composed/PageHeader';
 import { CalloutBanner } from '@/components/ui/composed/CalloutBanner';
-import { EmptySlate } from '@/components/ui/composed/EmptySlate';
+import { EmptyState } from '@/components/ui/composed/EmptyState';
 import { ExplorerBar } from '@/components/ui/composed/ExplorerBar';
 import { Dialog } from '@/components/ui/composed/Dialog';
 import { FinanceStats } from './components/FinanceStats';
@@ -79,7 +79,7 @@ export function FinancePage() {
           ))}
 
           {filteredRequests.length === 0 && (
-            <EmptySlate
+            <EmptyState
               icon={Receipt}
               title="No Requests Found"
               message="We couldn't find any reimbursement requests matching your criteria. Ready to file a new expense?"

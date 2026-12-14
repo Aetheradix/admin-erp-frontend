@@ -4,13 +4,9 @@ import { motion } from 'framer-motion';
 import { ShieldAlert, ArrowLeft, LayoutDashboard } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { usePermission } from '@/hooks/usePermission';
-import { Forbidden403Page } from '@/pages/error/Forbidden403Page';
-import {
-  canAccessPage,
-  isSuperAdmin,
-  AVAILABLE_ROLES,
-  normalizeRole,
-} from '@/utils/pagePermissions';
+import { Forbidden403Page } from '@/components/error/Forbidden403Page';
+import { canAccessPage, isSuperAdmin, AVAILABLE_ROLES, normalizeRole } from '@/domain/permissions';
+import { getStoredPagePermissions } from '@/infrastructure/permissions/permissionStorage';
 import { navItems } from '@/config/navItems';
 
 interface PageAccessGuardProps {
@@ -119,7 +115,7 @@ export function PageAccessGuard({ children }: PageAccessGuardProps) {
   }
 
   // Check access
-  const hasAccess = canAccessPage(currentPath, user, defaultRoles);
+  const hasAccess = canAccessPage(currentPath, user, getStoredPagePermissions(), defaultRoles);
 
   if (!hasAccess) {
     const userRoleLabel =

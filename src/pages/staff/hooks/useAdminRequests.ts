@@ -4,17 +4,20 @@ import {
   useProcessAdminElevationMutation,
 } from '@/store/api/authApiSlice';
 import { showToast } from '@/components/ui/composed/Toast.utils';
+import type { ElevationRequest } from '../types';
 
 export const useAdminRequests = () => {
-  const { data: requests = [], isLoading, refetch } = useGetAdminElevationRequestsQuery();
+  const { data: rawRequests = [], isLoading, refetch } = useGetAdminElevationRequestsQuery();
   const [processRequest] = useProcessAdminElevationMutation();
 
-  const [selectedRequest, setSelectedRequest] = useState<any>(null);
+  const requests: ElevationRequest[] = rawRequests;
+
+  const [selectedRequest, setSelectedRequest] = useState<ElevationRequest | null>(null);
   const [comment, setComment] = useState('');
   const [isApprove, setIsApprove] = useState(true);
   const [showDialog, setShowDialog] = useState(false);
 
-  const handleAction = (request: any, approve: boolean) => {
+  const handleAction = (request: ElevationRequest, approve: boolean) => {
     setSelectedRequest(request);
     setIsApprove(approve);
     setShowDialog(true);
@@ -23,7 +26,7 @@ export const useAdminRequests = () => {
   const handleSubmit = async () => {
     try {
       await processRequest({
-        requestId: selectedRequest.id,
+        requestId: selectedRequest?.id,
         status: isApprove ? 'Approved' : 'Rejected',
         adminComment: comment,
       }).unwrap();
@@ -36,12 +39,13 @@ export const useAdminRequests = () => {
       setShowDialog(false);
       setComment('');
       refetch();
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Failed to process request:', error);
+      const apiError = error as { data?: { message?: string } } | undefined;
       showToast({
         severity: 'error',
         summary: 'Error',
-        detail: error.data?.message || 'Failed to process request.',
+        detail: apiError?.data?.message || 'Failed to process request.',
         life: 3000,
       });
     }

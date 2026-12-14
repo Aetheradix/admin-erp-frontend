@@ -17,12 +17,13 @@ export const useFeatureControl = () => {
         detail: `Feature ${is_enabled ? 'enabled' : 'disabled'} for ${department}.`,
         life: 3000,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Failed to toggle feature:', err);
+      const apiError = err as { data?: { message?: string } } | undefined;
       showToast({
         severity: 'error',
         summary: 'Error',
-        detail: err.data?.message || 'Failed to toggle feature.',
+        detail: apiError?.data?.message || 'Failed to toggle feature.',
         life: 3000,
       });
     }

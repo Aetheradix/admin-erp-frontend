@@ -10,7 +10,8 @@ import {
   matchesPermission,
   isUserSuperadmin,
   extractUserRoles,
-} from '@/utils/rbac';
+} from '@/domain/permissions/rbac';
+import { getStoredRoleDefinitions } from '@/infrastructure/permissions/permissionStorage';
 
 import { AuthContext } from './AuthContext.base';
 
@@ -41,7 +42,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       const directPerms = saved ? JSON.parse(saved) : [];
       if (savedUser) {
         const userRoles = extractUserRoles(savedUser);
-        return aggregateRolePermissions(userRoles, undefined, directPerms);
+        return aggregateRolePermissions(userRoles, getStoredRoleDefinitions(), directPerms);
       }
       return directPerms;
     } catch {
@@ -111,7 +112,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         );
 
         // Aggregate permissions across all assigned roles into a union
-        const effectivePerms = aggregateRolePermissions(combinedRoles, undefined, rawPerms);
+        const effectivePerms = aggregateRolePermissions(combinedRoles, getStoredRoleDefinitions(), rawPerms);
         const superadmin =
           Boolean(result.data.isSuperadmin) ||
           isUserSuperadmin(result.data.user || user, combinedRoles);
@@ -215,7 +216,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         );
         const effectivePerms = aggregateRolePermissions(
           assignedRoleList,
-          undefined,
+          getStoredRoleDefinitions(),
           partial.permissions || updated.permissions || []
         );
         const superadmin = isUserSuperadmin(updated, combinedRoles);

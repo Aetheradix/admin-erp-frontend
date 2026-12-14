@@ -35,7 +35,7 @@ import {
   type BackendProject,
   type BackendTask,
 } from '@/store/api/projectApiSlice';
-import { calculateProjectProgress } from '@/utils/projectProgress';
+import { calculateProjectProgress } from '@/domain/projects/projectProgress';
 import { StatusTag } from '@/components/projects/StatusTag';
 
 const { Title, Paragraph } = Typography;

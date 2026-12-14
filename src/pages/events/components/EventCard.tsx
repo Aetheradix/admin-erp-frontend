@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { resolveImageUrl } from '@/utils/imageUrl';
 import { Badge } from '@/components/ui/primitives/Badge';
 import { Button } from '@/components/ui/primitives/Button';
@@ -66,10 +66,17 @@ export const EventCard = ({
   const [imageSrc, setImageSrc] = useState(initialImage);
   const [imageError, setImageError] = useState(false);
 
-  useEffect(() => {
+  // Re-derive the cover whenever the source image or category changes (was an effect).
+  // Guarded during render so state only resets when the props actually change.
+  const [syncedImageProps, setSyncedImageProps] = useState<[string, string]>([
+    event.image,
+    event.category,
+  ]);
+  if (syncedImageProps[0] !== event.image || syncedImageProps[1] !== event.category) {
+    setSyncedImageProps([event.image, event.category]);
     setImageSrc(resolveImageUrl(event.image) || CATEGORY_IMAGES[event.category] || DEFAULT_IMAGE);
     setImageError(false);
-  }, [event.image, event.category]);
+  }
 
   const handleImageError = () => {
     const fallback = CATEGORY_IMAGES[event.category] || DEFAULT_IMAGE;

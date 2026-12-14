@@ -90,7 +90,9 @@ export function IntegrationsPage() {
     if (saved) {
       try {
         return JSON.parse(saved);
-      } catch {}
+      } catch {
+        // Corrupt saved config is intentionally ignored: fall back to defaults.
+      }
     }
     return {
       hostUrl: '',
@@ -111,7 +113,9 @@ export function IntegrationsPage() {
     if (savedJiraActive !== null) {
       try {
         base[6] = JSON.parse(savedJiraActive); // Jira is ID 6
-      } catch {}
+      } catch {
+        // Corrupt saved flag is intentionally ignored: keep the default state.
+      }
     }
     return base;
   });

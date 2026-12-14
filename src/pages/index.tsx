@@ -1,7 +1,7 @@
-import { lazy, Suspense, useMemo } from 'react';
+import { lazy, Suspense } from 'react';
 import { Route, Routes, Navigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
-import { extractUserRoles, isUserSuperadmin } from '@/utils/rbac';
+import { useSectionAccess } from '@/hooks/useSectionAccess';
 
 const BlogsModule = lazy(() => import('@/pages/blogs'));
 const Dashboard = lazy(() => import('@/pages/dashboard/Dashboard'));
@@ -17,7 +17,7 @@ const AnalyticsModule = lazy(() => import('@/pages/analytics'));
 const GuestPassModule = lazy(() => import('@/pages/guest-pass'));
 const RulebookModule = lazy(() => import('@/pages/rulebook'));
 const SettingsModule = lazy(() => import('@/pages/settings'));
-const Profile = lazy(() => import('@/pages/profile/Profile'));
+const Profile = lazy(() => import('@/pages/profile'));
 const BenefitsPerksModule = lazy(() => import('@/pages/benefits/pages/index'));
 // New Modules
 const OrganizationModule = lazy(() => import('@/pages/organization'));
@@ -28,7 +28,7 @@ const ProjectsModule = lazy(() => import('@/pages/projects'));
 const DepartmentsModule = lazy(() => import('@/pages/departments'));
 const InventoryModule = lazy(() => import('@/pages/inventory'));
 const ResourceBookingModule = lazy(() => import('@/pages/resourcebooking'));
-const Forbidden403Page = lazy(() => import('@/pages/error/Forbidden403Page'));
+const Forbidden403Page = lazy(() => import('@/components/error/Forbidden403Page'));
 const ChannelsModule = lazy(() => import('@/pages/channels'));
 const EmployeeProfileModule = lazy(() => import('@/pages/employee-profile'));
 const HiringTeamModule = lazy(() => import('@/pages/hiring-team'));
@@ -47,98 +47,8 @@ const ContentLoadingFallback = () => (
 const AppFeature = () => {
   const { user } = useAuth();
 
-  // Memoize permissions check to prevent blocking synchronous JSON.parse on every navigation
-  const allowedMap = useMemo(() => {
-    const map: Record<string, boolean> = {};
-
-    let visibleSections: Record<string, boolean> = {};
-    const savedConfig = localStorage.getItem('erp_sections_config');
-    if (savedConfig) {
-      try {
-        visibleSections = JSON.parse(savedConfig).visibleSections || {};
-      } catch {
-        // ignore
-      }
-    }
-
-    let erpRoles: any[] = [];
-    const savedRoles = localStorage.getItem('erp_roles');
-    if (savedRoles) {
-      try {
-        erpRoles = JSON.parse(savedRoles);
-      } catch {
-        // ignore
-      }
-    }
-
-    if (isUserSuperadmin(user)) {
-      const features = [
-        'Blogs',
-        'Gallery',
-        'Events',
-        'Careers',
-        'Attendance',
-        'Finance',
-        'Grievances',
-        'Guest Pass',
-        'Resource Booking',
-        'Inventory',
-      ];
-      for (const f of features) map[f] = true;
-      return map;
-    }
-
-    const assignedRoles = extractUserRoles(user).map((r) => r.name);
-    const assignedRoleObjs = erpRoles.filter((r) =>
-      assignedRoles.some((ar) => ar.toLowerCase() === r.name?.toLowerCase())
-    );
-
-    const check = (feature: string) => {
-      if (visibleSections[feature] === false) return false;
-
-      const lower = feature.toLowerCase();
-      let permKey: string | null = null;
-      if (lower === 'resource booking') permKey = 'resource_booking';
-      if (lower === 'organization' || lower === 'teams' || lower === 'team') permKey = 'users';
-      else if (lower === 'tasks') permKey = 'projects';
-      else if (lower === 'finance') permKey = 'finance';
-      else if (lower === 'inventory') permKey = 'inventory';
-      else if (lower === 'settings') permKey = 'settings';
-      else if (lower === 'analytics') permKey = 'reports';
-
-      // If user has multiple roles, access is granted if ANY assigned role allows it
-      if (permKey && assignedRoleObjs.length > 0) {
-        const hasExplicitGrant = assignedRoleObjs.some(
-          (roleObj) => roleObj.permissions && roleObj.permissions[permKey] === true
-        );
-        if (hasExplicitGrant) return true;
-
-        const allDeny = assignedRoleObjs.every(
-          (roleObj) => roleObj.permissions && roleObj.permissions[permKey] === false
-        );
-        if (allDeny) return false;
-      }
-      return true;
-    };
-
-    const features = [
-      'Blogs',
-      'Gallery',
-      'Events',
-      'Careers',
-      'Attendance',
-      'Finance',
-      'Grievances',
-      'Guest Pass',
-      'Resource Booking',
-      'Inventory',
-    ];
-    for (const f of features) {
-      map[f] = check(f);
-    }
-
-    return map;
-  }, [user]);
+  // Feature-section access resolved once per user (see docs/CLEAN_ARCHITECTURE.md).
+  const allowedMap = useSectionAccess();
 
   return (
     <Suspense fallback={<ContentLoadingFallback />}>

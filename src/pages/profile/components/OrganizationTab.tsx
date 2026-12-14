@@ -15,7 +15,7 @@ import { Tag, Tooltip } from 'antd';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Dialog } from '@/components/ui/composed/Dialog';
 import { Button } from '@/components/ui/primitives/Button';
-import type { ProfileUserData } from '../hooks/useProfile';
+import type { ProfileUserData } from '../types';
 import { useGetOrganizationHierarchyQuery } from '@/store/api/organizationApiSlice';
 import { useGetLeaveApproverForUserQuery } from '@/store/api/leaveSlice';
 import { useGetPermissionsQuery } from '@/store/api/roleApiSlice';

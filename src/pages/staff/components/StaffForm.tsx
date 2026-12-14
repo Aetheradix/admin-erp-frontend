@@ -21,6 +21,26 @@ interface StaffFormProps {
   onCancel: () => void;
 }
 
+/** Compensation split returned by the preview endpoint (or the local fallback). */
+interface CompensationBreakdown {
+  annual?: number;
+  monthly?: number;
+}
+
+interface CompensationPreview {
+  ctcAnnual?: number;
+  components?: {
+    basicSalary?: CompensationBreakdown;
+    houseRentAllowance?: CompensationBreakdown;
+    specialAllowance?: CompensationBreakdown;
+  };
+  employerContributions?: {
+    employerPf?: CompensationBreakdown;
+  };
+}
+
+const DEFAULT_AVATAR_BASE = 'https://api.dicebear.com/7.x/avataaars/svg?seed=';
+
 const STATUS_OPTIONS = [
   { label: 'Active', value: 'Active' },
   { label: 'On Leave', value: 'On Leave' },
@@ -54,7 +74,7 @@ export const StaffForm = ({ initialData, onSubmit, onCancel }: StaffFormProps) =
     usePreviewEmployeeCompensationMutation();
   const [fetchCompensation] = useLazyGetEmployeeCompensationQuery();
 
-  const [calculatedPreview, setCalculatedPreview] = useState<any | null>(null);
+  const [calculatedPreview, setCalculatedPreview] = useState<CompensationPreview | null>(null);
 
   const [formData, setFormData] = useState<Partial<StaffMember>>({
     name: '',
@@ -66,7 +86,7 @@ export const StaffForm = ({ initialData, onSubmit, onCancel }: StaffFormProps) =
     joinDate: new Date().toISOString().split('T')[0],
     effectiveDate: new Date().toISOString().split('T')[0],
     skills: [],
-    image: 'https://api.dicebear.com/7.x/avataaars/svg?seed=' + Math.random(),
+    image: '',
     totalCompensation: '',
     taxRegime: companyPayrollSettings.defaultTaxRegime || 'New Regime',
     payFrequency: companyPayrollSettings.defaultPayPeriod || 'monthly',
@@ -86,6 +106,17 @@ export const StaffForm = ({ initialData, onSubmit, onCancel }: StaffFormProps) =
   });
 
   const [skillsString, setSkillsString] = useState('');
+
+  // Give brand-new records a random default avatar. The seed cannot be created
+  // during render (impure), so it is applied right after mount — before the
+  // `initialData` sync below, which overwrites it when the record has an image.
+  useEffect(() => {
+    queueMicrotask(() => {
+      setFormData((prev) =>
+        prev.image ? prev : { ...prev, image: DEFAULT_AVATAR_BASE + Math.random() }
+      );
+    });
+  }, []);
 
   // Fetch existing compensation if editing
   useEffect(() => {
@@ -158,7 +189,7 @@ export const StaffForm = ({ initialData, onSubmit, onCancel }: StaffFormProps) =
           taxRegime: (initialData.taxRegime ||
             initialData.tax_regime ||
             prev.taxRegime ||
-            'New Regime') as any,
+            'New Regime') as StaffMember['taxRegime'],
           payFrequency:
             initialData.payFrequency || initialData.pay_frequency || prev.payFrequency || 'monthly',
           isMidYearJoiner: Boolean(

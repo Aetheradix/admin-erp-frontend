@@ -12,7 +12,7 @@ import type {
   PerkMutationResponse,
   PerkTypeMutationResponse,
   UserPerkMutationResponse,
-} from '../../pages/benefits/types/perks.types';
+} from '@/types/perks';
 
 export interface AssignPerkRequest extends BaseAssignPerkRequest {
   createExpense?: boolean;
@@ -249,7 +249,7 @@ export type {
   CreatePerkTypeRequest,
   UpdatePerkTypeRequest,
   UpdateUserPerkRequest,
-} from '@/pages/benefits/types/perks.types';
+} from '@/types/perks';
 
 export const {
   // Perks

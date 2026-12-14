@@ -1,1 +1,1 @@
-export { default } from './EmployeeProfileCompletion';
+﻿export { default } from '@/components/employee-profile/EmployeeProfileCompletion';

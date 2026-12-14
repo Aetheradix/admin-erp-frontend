@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { PageHeader } from '@/components/ui/composed/PageHeader';
 import { CalloutBanner } from '@/components/ui/composed/CalloutBanner';
-import { EmptySlate } from '@/components/ui/composed/EmptySlate';
+import { EmptyState } from '@/components/ui/composed/EmptyState';
 import { Dialog } from '@/components/ui/composed/Dialog';
 import { CareerCard } from './components/CareerCard';
 import { CareerTableToolbar } from './components/CareerTableToolbar';
@@ -90,7 +90,7 @@ export function CareerList() {
           ))}
 
           {filteredCareers.length === 0 && (
-            <EmptySlate
+            <EmptyState
               icon={Briefcase}
               title="No Matching Roles"
               message={

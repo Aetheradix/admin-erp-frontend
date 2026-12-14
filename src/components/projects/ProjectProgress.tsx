@@ -1,6 +1,6 @@
 import React from 'react';
 import { Progress, Tooltip } from 'antd';
-import { calculateProjectProgress, projectProgressColor } from '@/utils/projectProgress';
+import { calculateProjectProgress, projectProgressColor } from '@/domain/projects/projectProgress';
 
 interface ProjectProgressProps {
   project?: {

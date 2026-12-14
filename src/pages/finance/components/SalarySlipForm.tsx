@@ -1,4 +1,44 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { SectionTitle } from '../payroll/components/SectionTitle';
+import { PayrollTypeSection } from '../payroll/components/PayrollTypeSection';
+import { useSalarySlipPeriod } from '../payroll/hooks/useSalarySlipPeriod';
+import { useSalaryBreakdown } from '../payroll/hooks/useSalaryBreakdown';
+import { calculatePayPeriod } from '../payroll/utils/payPeriods';
+import { extractUserArray, getEmployeeName } from '../payroll/utils/users';
+import { getInitialForm } from '../payroll/utils/initialSalarySlip';
+import { getPayCycleOptions } from '../payroll/constants';
+import {
+  isIncomeTaxTdsName,
+  isProfessionalTaxName,
+  isProvidentFundName,
+} from '../payroll/utils/deductions';
+import {
+  extractSlipDeductions,
+  extractSlipEarnings,
+  getCycleMultiplier,
+  normalizePayCycle,
+  pickLatestValidSlip,
+} from '../payroll/utils/slipMapping';
+import type {
+  SalarySlipFormProps,
+  SalarySlipData,
+  EarningsItem,
+  DeductionItem,
+  PayCycleOption,
+} from '../payroll/types';
+export type {
+  SalarySlipData,
+  EarningsItem,
+  DeductionItem,
+  PayCycleOption,
+  PayrollTypeOption,
+} from '../payroll/types';
+export {
+  isProfessionalTaxName,
+  isIncomeTaxTdsName,
+  isProvidentFundName,
+} from '../payroll/utils/deductions';
+
 import {
   Plus,
   Trash2,
@@ -29,11 +69,9 @@ import {
   InputNumber,
   Modal,
   Row,
-  Segmented,
   Select,
   Space,
   Tag,
-  Typography,
 } from 'antd';
 import { useGetUsersQuery } from '@/store/api/userSlice';
 import {
@@ -50,10 +88,8 @@ import {
   getCompanyShortName,
   useCompanyDefaults,
 } from '@/hooks/useCompanyDefaults';
-import type { CompanyProfileData } from '@/store/api/organizationApiSlice';
-import type { PayrollRecord } from '../PayrollPage';
 import { getStoredPayrollSettings } from '@/types/payrollSettings';
-import { calculateTaxForEmployee, type TaxCalculationResult } from '@/utils/taxCalculation';
+import { calculateTaxForEmployee, type TaxCalculationResult } from '@/domain/payroll/taxCalculation';
 import { TaxProjectionModal } from './TaxProjectionModal';
 
 import { showToast } from '@/components/ui/composed/Toast.utils';
@@ -74,347 +110,6 @@ export {
   normalizeToDashedSlipNumber,
   setPayrollSlipNoOverride,
 } from '@/utils/payroll';
-export interface EarningsItem {
-  name: string;
-  amount: number;
-}
-
-export interface DeductionItem {
-  name: string;
-  amount: number;
-}
-
-export type PayCycleOption = 'Monthly' | 'Semi-Monthly' | 'Bi-Weekly' | 'Weekly' | 'Custom';
-export type PayrollTypeOption = 'Regular' | 'Adjustment';
-
-export interface SalarySlipData {
-  monthYear: string;
-  paySlipNo: string;
-  payPeriod: string;
-  payCycle?: PayCycleOption;
-  payrollType?: PayrollTypeOption;
-  adjustmentType?: string;
-  adjustmentAmount?: number;
-  adjustmentReason?: string;
-  referencedPeriod?: string;
-  referencePeriod?: string;
-  referenceSalarySlipId?: number | string;
-  adjustmentNotes?: string;
-  cyclePart?: number;
-  customStartDate?: string;
-  customEndDate?: string;
-
-  companyName: string;
-  companyAddress: string;
-  department?: string | null;
-
-  userId: number | string; // ID of logged-in user creating the slip
-  employeeId: number | string; // ID of selected employee
-  employeeName: string;
-  position: string;
-  accountNumber: string;
-  baseSalary?: number | string;
-  totalCompensation?: number | string;
-  taxRegime?: 'New Regime' | 'Old Regime';
-  panNumber?: string;
-  total?: number;
-  netSalary?: number;
-
-  paidDays: number;
-  lopDays: number;
-
-  generatedOn: string;
-
-  earnings: EarningsItem[];
-  deductions: DeductionItem[];
-
-  authorizedSignatory: string;
-  signatoryRole: string;
-
-  hrNote: string;
-  paymentStatus?: string;
-}
-
-interface SalarySlipFormProps {
-  initialValues?: Record<string, any> | PayrollRecord;
-  isEditing?: boolean;
-  onClose: () => void;
-  onCreate: (data: any) => Promise<void>;
-  fetchUsers?: (query?: string) => Promise<any[]>;
-}
-
-interface SectionTitleProps {
-  icon: React.ReactNode;
-  title: string;
-  description: string;
-}
-
-const { Text, Title } = Typography;
-
-const SectionTitle: React.FC<SectionTitleProps> = ({ icon, title, description }) => (
-  <div className="flex items-center gap-2.5 pb-2 border-b border-border-subtle">
-    <div className="p-2 bg-primary/10 text-primary rounded-xl">{icon}</div>
-    <div>
-      <Title level={5} style={{ margin: 0, fontSize: 15 }}>
-        {title}
-      </Title>
-      <Text type="secondary" style={{ fontSize: 12 }}>
-        {description}
-      </Text>
-    </div>
-  </div>
-);
-
-const getEmployeeName = (user: any): string => {
-  if (!user) return '';
-  if (typeof user === 'string') return user;
-
-  if (user.employeeName) return String(user.employeeName);
-  if (user.name) return String(user.name);
-  if (user.fullName) return String(user.fullName);
-  if (user.displayName) return String(user.displayName);
-
-  if (user.firstName || user.lastName) {
-    return `${user.firstName || ''} ${user.lastName || ''}`.trim();
-  }
-
-  if (user.user && typeof user.user === 'object') {
-    const nestedName = getEmployeeName(user.user);
-    if (nestedName) return nestedName;
-  }
-
-  if (user.username) return String(user.username);
-  if (user.email) return String(user.email).split('@')[0];
-
-  const fallbackId = user.employeeId ?? user.id ?? user._id;
-  return fallbackId !== undefined && fallbackId !== null ? String(fallbackId) : 'Employee';
-};
-
-const extractUserArray = (data: any): any[] => {
-  if (Array.isArray(data)) return data;
-  if (data && Array.isArray(data.users)) return data.users;
-  if (data && Array.isArray(data.data)) return data.data;
-  if (data && Array.isArray(data.results)) return data.results;
-  if (data && Array.isArray(data.employees)) return data.employees;
-  return [];
-};
-
-const getLocalSystemDate = (): string => {
-  const today = new Date();
-  const year = today.getFullYear();
-  const month = String(today.getMonth() + 1).padStart(2, '0');
-  const day = String(today.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-};
-
-// Helper to get total days in a given month and year
-const getDaysInMonth = (year: number, monthIndex: number): number => {
-  return new Date(year, monthIndex + 1, 0).getDate();
-};
-
-// Helper to format date as DD Month YYYY (e.g., "01 October 2026")
-const formatDateFormatted = (date: Date): string => {
-  const day = String(date.getDate()).padStart(2, '0');
-  const monthName = date.toLocaleString('en-US', { month: 'long' });
-  const year = date.getFullYear();
-  return `${day} ${monthName} ${year}`;
-};
-
-// Helper to calculate pay period dates based on cycle
-const calculatePayPeriod = (
-  monthName: string,
-  yearStr: string,
-  cycle: PayCycleOption = 'Monthly',
-  periodPart: number = 1,
-  customStart?: string,
-  customEnd?: string
-): string => {
-  if (cycle === 'Custom') {
-    if (customStart && customEnd) {
-      const s = new Date(customStart);
-      const e = new Date(customEnd);
-      return `${formatDateFormatted(s)} - ${formatDateFormatted(e)}`;
-    }
-    return 'Custom Pay Period';
-  }
-
-  const months = [
-    'JANUARY',
-    'FEBRUARY',
-    'MARCH',
-    'APRIL',
-    'MAY',
-    'JUNE',
-    'JULY',
-    'AUGUST',
-    'SEPTEMBER',
-    'OCTOBER',
-    'NOVEMBER',
-    'DECEMBER',
-  ];
-  const monthIndex = months.indexOf(monthName.toUpperCase());
-  if (monthIndex === -1) return '';
-
-  const year = parseInt(yearStr, 10);
-  const totalDays = getDaysInMonth(year, monthIndex);
-
-  if (cycle === 'Weekly') {
-    const part = Math.max(1, Math.min(5, periodPart));
-    const startDay = (part - 1) * 7 + 1;
-    const endDay = part === 5 ? totalDays : Math.min(totalDays, part * 7);
-    const startDate = new Date(year, monthIndex, startDay);
-    const endDate = new Date(year, monthIndex, endDay);
-    return `Week ${part}: ${formatDateFormatted(startDate)} - ${formatDateFormatted(endDate)}`;
-  }
-
-  if (cycle === 'Bi-Weekly') {
-    if (periodPart === 1) {
-      const startDate = new Date(year, monthIndex, 1);
-      const endDate = new Date(year, monthIndex, 14);
-      return `${formatDateFormatted(startDate)} - ${formatDateFormatted(endDate)}`;
-    } else {
-      const startDate = new Date(year, monthIndex, 15);
-      const endDate = new Date(year, monthIndex, totalDays);
-      return `${formatDateFormatted(startDate)} - ${formatDateFormatted(endDate)}`;
-    }
-  }
-
-  if (cycle === 'Semi-Monthly') {
-    if (periodPart === 1) {
-      const startDate = new Date(year, monthIndex, 1);
-      const endDate = new Date(year, monthIndex, 15);
-      return `1st Half: ${formatDateFormatted(startDate)} - ${formatDateFormatted(endDate)}`;
-    } else {
-      const startDate = new Date(year, monthIndex, 16);
-      const endDate = new Date(year, monthIndex, totalDays);
-      return `2nd Half: ${formatDateFormatted(startDate)} - ${formatDateFormatted(endDate)}`;
-    }
-  }
-
-  // Monthly
-  const startDate = new Date(year, monthIndex, 1);
-  const endDate = new Date(year, monthIndex, totalDays);
-  return `${formatDateFormatted(startDate)} - ${formatDateFormatted(endDate)}`;
-};
-
-export const isProfessionalTaxName = (name: string): boolean => {
-  const n = (name || '').toLowerCase().trim();
-  return (
-    n.includes('professional tax') ||
-    n.includes('prof tax') ||
-    n.includes('prof. tax') ||
-    n === 'pt' ||
-    n.startsWith('pt ') ||
-    n.endsWith(' pt') ||
-    n.includes('(pt)')
-  );
-};
-
-export const isIncomeTaxTdsName = (name: string): boolean => {
-  const n = (name || '').toLowerCase().trim();
-  if (isProfessionalTaxName(n)) return false;
-  return (
-    n.includes('tds') ||
-    n.includes('income tax') ||
-    n.includes('tax deducted') ||
-    n === 'tax' ||
-    n === 'income_tax_tds' ||
-    n === 'incometax'
-  );
-};
-
-export const isProvidentFundName = (name: string): boolean => {
-  const n = (name || '').toLowerCase().trim();
-  return n.includes('pf') || n.includes('provident');
-};
-
-const getInitialForm = (companyProfile?: CompanyProfileData | null): SalarySlipData => {
-  const storedSettings = getStoredPayrollSettings();
-  const today = new Date();
-  const year = today.getFullYear();
-  const monthIndex = today.getMonth(); // 0 - 11
-  const monthNameUpper = today.toLocaleString('en-US', { month: 'long' }).toUpperCase();
-  const totalDays = getDaysInMonth(year, monthIndex);
-
-  // Default Pay Cycle from Master Settings
-  const defaultCycle: PayCycleOption =
-    storedSettings.defaultPayPeriod === 'semi-monthly'
-      ? 'Semi-Monthly'
-      : storedSettings.defaultPayPeriod === 'biweekly'
-        ? 'Bi-Weekly'
-        : storedSettings.defaultPayPeriod === 'weekly'
-          ? 'Weekly'
-          : storedSettings.defaultPayPeriod === 'custom'
-            ? 'Custom'
-            : 'Monthly';
-
-  const monthYear = `${monthNameUpper} ${year}`;
-  const payPeriod = calculatePayPeriod(monthNameUpper, String(year), defaultCycle, 1);
-  const paySlipNo = ''; // Will only be generated after employee selection and proper form filling
-
-  const defaultPaidDays =
-    defaultCycle === 'Weekly'
-      ? 7
-      : defaultCycle === 'Semi-Monthly' || defaultCycle === 'Bi-Weekly'
-        ? 15
-        : totalDays;
-
-  return {
-    monthYear,
-    paySlipNo,
-    payPeriod,
-    payCycle: defaultCycle,
-    payrollType: 'Regular',
-    adjustmentType: 'wrong_rate',
-    adjustmentAmount: '' as any,
-    adjustmentReason: '',
-    referencedPeriod: '',
-    referencePeriod: '',
-    referenceSalarySlipId: '',
-    adjustmentNotes: '',
-    cyclePart: 1,
-
-    companyName: getCompanyShortName(companyProfile),
-    companyAddress: getCompanyFullAddress(companyProfile),
-
-    userId: '',
-    employeeId: '',
-    employeeName: '',
-    position: '',
-    accountNumber: '',
-    baseSalary: '',
-    totalCompensation: '',
-    taxRegime: storedSettings.defaultTaxRegime,
-    panNumber: '',
-
-    paidDays: defaultPaidDays,
-    lopDays: 0,
-
-    paymentStatus: 'pending',
-
-    generatedOn: getLocalSystemDate(),
-
-    earnings: [
-      { name: 'Basic Pay', amount: 0 },
-      { name: 'House Rent Allowance (HRA)', amount: 0 },
-      { name: 'Special Allowance', amount: 0 },
-      { name: 'Bonus', amount: 0 },
-    ],
-
-    deductions: [
-      { name: 'Provident Fund (PF)', amount: 0 },
-      { name: 'Professional Tax', amount: 200 },
-      { name: 'Income Tax (TDS)', amount: 0 },
-      { name: 'Other Deductions', amount: 0 },
-    ],
-
-    authorizedSignatory: 'Seema Srivastava',
-    signatoryRole: '(Director)',
-
-    hrNote: 'For any discrepancies, please contact the HR department within 3 working days.',
-  };
-};
-
 const SalarySlipForm = ({
   onClose,
   onCreate,
@@ -713,10 +408,7 @@ const SalarySlipForm = ({
       paySlipNo: detectedInitialSlipNo || (isEditing && generatedSlipNo ? generatedSlipNo : ''),
       companyName: String(initialValues.companyName || companyShortName),
       companyAddress: String(
-        initialValues.companyAddress ||
-          raw.company_address ||
-          raw.companyAddress ||
-          companyAddress
+        initialValues.companyAddress || raw.company_address || raw.companyAddress || companyAddress
       ),
       paidDays: Number(raw.days_worked ?? raw.paid_days ?? initialValues.paidDays ?? 30),
       lopDays: Number(raw.leave_days ?? raw.lop_days ?? initialValues.lopDays ?? 0),
@@ -758,25 +450,6 @@ const SalarySlipForm = ({
       );
     setDeductIncomeTax(hasTds);
   }, [initialValues, isEditing, companyShortName, companyAddress]);
-
-  const months: string[] = [
-    'JANUARY',
-    'FEBRUARY',
-    'MARCH',
-    'APRIL',
-    'MAY',
-    'JUNE',
-    'JULY',
-    'AUGUST',
-    'SEPTEMBER',
-    'OCTOBER',
-    'NOVEMBER',
-    'DECEMBER',
-  ];
-
-  // Generate years (e.g., current year ± 5 years)
-  const currentYear = new Date().getFullYear();
-  const years = Array.from({ length: 11 }, (_, i) => currentYear - 5 + i);
 
   const updateField = (field: keyof SalarySlipData, value: any) => {
     if (field === 'companyName' || field === 'companyAddress') {
@@ -871,6 +544,21 @@ const SalarySlipForm = ({
     return null;
   };
 
+  const period = useSalarySlipPeriod({
+    formData,
+    setFormData,
+    cyclePeriodPart,
+    setCyclePeriodPart,
+    biWeeklyPeriod,
+    setBiWeeklyPeriod,
+    customStart,
+    setCustomStart,
+    customEnd,
+    setCustomEnd,
+    selectedEmployee: Boolean(formData.employeeId || selectedEmployeeObj),
+    loadNextUniqueSlipNo,
+  });
+  const { currentYear, years, months, selectedMonth, selectedYear } = period;
   const handleSlipSequenceInputChange = (val: string) => {
     setSlipSeqInput(val);
     const parsed = parseInt(val, 10);
@@ -969,144 +657,6 @@ const SalarySlipForm = ({
       return;
     }
     loadNextUniqueSlipNo(empCode, formData.userId || selectedEmployeeObj?.id);
-  };
-
-  // Helper to update month or year and reflect back into formData.monthYear & payPeriod
-  const handleMonthChange = (selectedMonth: string) => {
-    const currentYearVal = formData.monthYear?.split(' ')[1] || String(currentYear);
-    const updatedMonthYear = `${selectedMonth} ${currentYearVal}`;
-    const newPayPeriod = calculatePayPeriod(
-      selectedMonth,
-      currentYearVal,
-      formData.payCycle,
-      biWeeklyPeriod
-    );
-    setFormData((prev) => ({
-      ...prev,
-      monthYear: updatedMonthYear,
-      payPeriod: newPayPeriod,
-    }));
-    if (formData.employeeId || selectedEmployeeObj) {
-      loadNextUniqueSlipNo(undefined, undefined, updatedMonthYear);
-    }
-  };
-
-  const handleYearChange = (selectedYear: string) => {
-    const currentMonthVal = formData.monthYear?.split(' ')[0] || months[new Date().getMonth()];
-    const updatedMonthYear = `${currentMonthVal} ${selectedYear}`;
-    const newPayPeriod = calculatePayPeriod(
-      currentMonthVal,
-      selectedYear,
-      formData.payCycle,
-      cyclePeriodPart,
-      customStart,
-      customEnd
-    );
-    setFormData((prev) => ({
-      ...prev,
-      monthYear: updatedMonthYear,
-      payPeriod: newPayPeriod,
-    }));
-    if (formData.employeeId || selectedEmployeeObj) {
-      loadNextUniqueSlipNo(undefined, undefined, updatedMonthYear);
-    }
-  };
-
-  const handleCycleChange = (cycle: PayCycleOption) => {
-    const currentMonthVal = formData.monthYear?.split(' ')[0] || months[new Date().getMonth()];
-    const currentYearVal = formData.monthYear?.split(' ')[1] || String(currentYear);
-    const monthIndex = months.indexOf(currentMonthVal.toUpperCase());
-    const totalDays = getDaysInMonth(parseInt(currentYearVal, 10), monthIndex);
-
-    const newPayPeriod = calculatePayPeriod(
-      currentMonthVal,
-      currentYearVal,
-      cycle,
-      cyclePeriodPart,
-      customStart,
-      customEnd
-    );
-    let defaultPaidDays = totalDays;
-    if (cycle === 'Weekly') {
-      defaultPaidDays = cyclePeriodPart === 5 ? Math.max(1, totalDays - 28) : 7;
-    } else if (cycle === 'Bi-Weekly') {
-      defaultPaidDays = cyclePeriodPart === 1 ? 14 : Math.max(1, totalDays - 14);
-    } else if (cycle === 'Semi-Monthly') {
-      defaultPaidDays = cyclePeriodPart === 1 ? 15 : Math.max(1, totalDays - 15);
-    }
-
-    setFormData((prev) => ({
-      ...prev,
-      payCycle: cycle,
-      payPeriod: newPayPeriod,
-      paidDays: defaultPaidDays,
-    }));
-  };
-
-  const handlePeriodPartChange = (part: number) => {
-    setCyclePeriodPart(part);
-    if (part === 1 || part === 2) {
-      setBiWeeklyPeriod(part as 1 | 2);
-    }
-    const currentMonthVal = formData.monthYear?.split(' ')[0] || months[new Date().getMonth()];
-    const currentYearVal = formData.monthYear?.split(' ')[1] || String(currentYear);
-    const monthIndex = months.indexOf(currentMonthVal.toUpperCase());
-    const totalDays = getDaysInMonth(parseInt(currentYearVal, 10), monthIndex);
-
-    const newPayPeriod = calculatePayPeriod(
-      currentMonthVal,
-      currentYearVal,
-      formData.payCycle || 'Monthly',
-      part,
-      customStart,
-      customEnd
-    );
-    let defaultPaidDays = totalDays;
-    if (formData.payCycle === 'Weekly') {
-      defaultPaidDays = part === 5 ? Math.max(1, totalDays - 28) : 7;
-    } else if (formData.payCycle === 'Bi-Weekly') {
-      defaultPaidDays = part === 1 ? 14 : Math.max(1, totalDays - 14);
-    } else if (formData.payCycle === 'Semi-Monthly') {
-      defaultPaidDays = part === 1 ? 15 : Math.max(1, totalDays - 15);
-    }
-
-    setFormData((prev) => ({
-      ...prev,
-      cyclePart: part,
-      payPeriod: newPayPeriod,
-      paidDays: defaultPaidDays,
-    }));
-  };
-
-  const handleCustomDatesChange = (start: string, end: string) => {
-    setCustomStart(start);
-    setCustomEnd(end);
-    const currentMonthVal = formData.monthYear?.split(' ')[0] || months[new Date().getMonth()];
-    const currentYearVal = formData.monthYear?.split(' ')[1] || String(currentYear);
-
-    const newPayPeriod = calculatePayPeriod(
-      currentMonthVal,
-      currentYearVal,
-      'Custom',
-      1,
-      start,
-      end
-    );
-    let calculatedDays = 15;
-    if (start && end) {
-      const s = new Date(start);
-      const e = new Date(end);
-      const diffTime = Math.abs(e.getTime() - s.getTime());
-      calculatedDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
-    }
-
-    setFormData((prev) => ({
-      ...prev,
-      customStartDate: start,
-      customEndDate: end,
-      payPeriod: newPayPeriod,
-      paidDays: calculatedDays,
-    }));
   };
 
   // Live annual gross estimate for statutory tax calculation
@@ -1217,11 +767,6 @@ const SalarySlipForm = ({
     });
   };
 
-  // Extracted current month/year for select values
-  const selectedMonth = formData.monthYear?.split(' ')[0] || months[new Date().getMonth()];
-  let currentYearVal = formData.monthYear?.split(' ')[1] || String(currentYear);
-  const selectedYear = currentYearVal;
-
   const rawUsersList = useMemo(() => {
     return fetchUsers ? customUsersList : extractUserArray(rtkUsersData);
   }, [fetchUsers, customUsersList, rtkUsersData]);
@@ -1252,7 +797,12 @@ const SalarySlipForm = ({
 
       const name = getEmployeeName(empUser);
       const empId = String(
-        empUser.employee_code ?? empUser.employee_id ?? empUser.employeeId ?? empUser.id ?? empUser._id ?? 'N/A'
+        empUser.employee_code ??
+          empUser.employee_id ??
+          empUser.employeeId ??
+          empUser.id ??
+          empUser._id ??
+          'N/A'
       );
       const role = String(empUser.position || empUser.designation || empUser.role || '');
       const account = String(
@@ -1264,11 +814,7 @@ const SalarySlipForm = ({
           ''
       );
       const salary =
-        empUser.base_salary ||
-        empUser.basic_salary ||
-        empUser.baseSalary ||
-        empUser.salary ||
-        '';
+        empUser.base_salary || empUser.basic_salary || empUser.baseSalary || empUser.salary || '';
 
       options.push({
         value: uniqueValue,
@@ -1306,7 +852,9 @@ const SalarySlipForm = ({
     }
 
     const activeUserId = formData.userId ? String(formData.userId).trim() : '';
-    const activeEmpCode = formData.employeeId ? String(formData.employeeId).trim().toLowerCase() : '';
+    const activeEmpCode = formData.employeeId
+      ? String(formData.employeeId).trim().toLowerCase()
+      : '';
     if (activeUserId || activeEmpCode) {
       const match = employeeSelectOptions.find((opt) => {
         const optUser = opt.user;
@@ -1323,7 +871,13 @@ const SalarySlipForm = ({
     }
 
     return formData.employeeName ? formData.employeeName : undefined;
-  }, [selectedEmployeeObj, employeeSelectOptions, formData.userId, formData.employeeId, formData.employeeName]);
+  }, [
+    selectedEmployeeObj,
+    employeeSelectOptions,
+    formData.userId,
+    formData.employeeId,
+    formData.employeeName,
+  ]);
 
   // Filter only Admin, SuperAdmin, FinanceAdmin, HrAdmin for Authorized Signatories
   const authorizedSignatories = useMemo(() => {
@@ -1385,148 +939,6 @@ const SalarySlipForm = ({
 
     return list;
   }, [rawUsersList]);
-
-  const normalizePayCycle = (
-    rawCycle: unknown,
-    fallback: PayCycleOption = 'Monthly'
-  ): PayCycleOption => {
-    const val = String(rawCycle || '')
-      .toLowerCase()
-      .trim();
-    if (!val) return fallback;
-    if (val.includes('bi')) return 'Bi-Weekly';
-    if (val.includes('semi')) return 'Semi-Monthly';
-    if (val.includes('week')) return 'Weekly';
-    if (val.includes('month')) return 'Monthly';
-    if (val.includes('custom')) return 'Custom';
-    return fallback;
-  };
-
-  const getCycleMultiplier = (cycle?: string) =>
-    cycle === 'Weekly' ? 52 : cycle === 'Bi-Weekly' ? 26 : cycle === 'Semi-Monthly' ? 24 : 12;
-
-  const pickLatestValidSlip = (slipsList: any[]): any | null => {
-    if (!Array.isArray(slipsList) || slipsList.length === 0) return null;
-
-    const nonVoid = slipsList.filter((s) => {
-      const status = String(s?.payment_status || s?.paymentStatus || s?.status || '').toLowerCase();
-      return !(s?.is_void === true || s?.is_void === 1 || s?.isVoid === true || status === 'void');
-    });
-    const poolA = nonVoid.length > 0 ? nonVoid : slipsList;
-
-    const regularOnly = poolA.filter(
-      (s) => String(s?.payroll_type || s?.payrollType || 'regular').toLowerCase() !== 'adjustment'
-    );
-    const candidates = regularOnly.length > 0 ? regularOnly : poolA;
-
-    const sorted = [...candidates].sort((a, b) => {
-      const yA = Number(a?.pay_period_year || a?.payPeriodYear || 0);
-      const yB = Number(b?.pay_period_year || b?.payPeriodYear || 0);
-      if (yB !== yA) return yB - yA;
-      const mA = Number(a?.pay_period_month || a?.payPeriodMonth || 0);
-      const mB = Number(b?.pay_period_month || b?.payPeriodMonth || 0);
-      if (mB !== mA) return mB - mA;
-      return Number(b?.id || 0) - Number(a?.id || 0);
-    });
-
-    return sorted[0] || null;
-  };
-
-  const extractSlipEarnings = (slip: any): EarningsItem[] => {
-    const rawList: EarningsItem[] = Array.isArray(slip?.earnings)
-      ? slip.earnings.map((e: any) => ({
-          name: String(e?.name || '').trim(),
-          amount: Number(e?.amount || 0),
-        }))
-      : [
-          { name: 'Basic Pay', amount: Number(slip?.basic_salary ?? slip?.basicSalary ?? 0) },
-          {
-            name: 'House Rent Allowance (HRA)',
-            amount: Number(
-              slip?.house_rent_allowance ?? slip?.houseRentAllowance ?? slip?.hra ?? 0
-            ),
-          },
-          {
-            name: 'Special Allowance',
-            amount: Number(slip?.special_allowance ?? slip?.specialAllowance ?? 0),
-          },
-          {
-            name: 'Conveyance Allowance',
-            amount: Number(slip?.conveyance_allowance ?? slip?.conveyanceAllowance ?? 0),
-          },
-          { name: 'Bonus', amount: Number(slip?.bonus ?? 0) },
-          {
-            name: 'Other Earnings',
-            amount: Number(slip?.other_earnings ?? slip?.otherEarnings ?? 0),
-          },
-        ];
-
-    const filtered = rawList.filter((item) => {
-      if (!item.name) return false;
-      const lower = item.name.toLowerCase();
-      const isCore =
-        lower.includes('basic') ||
-        lower.includes('base') ||
-        lower.includes('hra') ||
-        lower.includes('house rent') ||
-        lower.includes('special') ||
-        lower.includes('bonus');
-      return item.amount > 0 || isCore;
-    });
-
-    return filtered.length > 0
-      ? filtered
-      : [
-          { name: 'Basic Pay', amount: 0 },
-          { name: 'House Rent Allowance (HRA)', amount: 0 },
-          { name: 'Special Allowance', amount: 0 },
-          { name: 'Bonus', amount: 0 },
-        ];
-  };
-
-  const extractSlipDeductions = (slip: any): DeductionItem[] => {
-    const rawList: DeductionItem[] = Array.isArray(slip?.deductions)
-      ? slip.deductions.map((d: any) => ({
-          name: String(d?.name || '').trim(),
-          amount: Number(d?.amount || 0),
-        }))
-      : [
-          {
-            name: 'Provident Fund (PF)',
-            amount: Number(slip?.provident_fund ?? slip?.providentFund ?? slip?.pf ?? 0),
-          },
-          {
-            name: 'Professional Tax',
-            amount: Number(slip?.professional_tax ?? slip?.professionalTax ?? slip?.pt ?? 0),
-          },
-          {
-            name: 'Income Tax (TDS)',
-            amount: Number(slip?.income_tax_tds ?? slip?.incomeTaxTds ?? slip?.tds ?? 0),
-          },
-          {
-            name: 'Other Deductions',
-            amount: Number(slip?.other_deductions ?? slip?.otherDeductions ?? 0),
-          },
-        ];
-
-    const filtered = rawList.filter((item) => {
-      if (!item.name) return false;
-      const isCore =
-        isProvidentFundName(item.name) ||
-        isProfessionalTaxName(item.name) ||
-        isIncomeTaxTdsName(item.name);
-      return item.amount > 0 || isCore;
-    });
-
-    return filtered.length > 0
-      ? filtered
-      : [
-          { name: 'Provident Fund (PF)', amount: 0 },
-          { name: 'Professional Tax', amount: 200 },
-          { name: 'Income Tax (TDS)', amount: 0 },
-          { name: 'Other Deductions', amount: 0 },
-        ];
-  };
 
   const applyLastPayrollDetailsToForm = (
     user: any,
@@ -2007,93 +1419,12 @@ const SalarySlipForm = ({
     setSlipSequence(1);
   };
 
-  const updateEarning = (index: number, field: keyof EarningsItem, value: string | number) => {
-    const updatedValue = field === 'amount' ? (value === '' ? 0 : Number(value)) : value;
-    setFormData((prev) => {
-      const updatedEarnings = prev.earnings.map((item, i) =>
-        i === index ? { ...item, [field]: updatedValue } : item
-      );
-      let updatedBaseSalary = prev.baseSalary;
-      const isBasicItem =
-        prev.earnings[index]?.name.toLowerCase().includes('basic') ||
-        prev.earnings[index]?.name.toLowerCase().includes('base') ||
-        index === 0;
-
-      if (isBasicItem && field === 'amount') {
-        updatedBaseSalary = updatedValue === 0 ? '' : Number(updatedValue);
-        // PAY-08: Auto calculate HRA (50% of Basic Pay)
-        const hraIndex = updatedEarnings.findIndex(
-          (e) => e.name.toLowerCase().includes('hra') || e.name.toLowerCase().includes('house rent')
-        );
-        const calculatedHra = Number(updatedValue) > 0 ? Math.round(Number(updatedValue) * 0.5) : 0;
-        if (hraIndex !== -1) {
-          updatedEarnings[hraIndex] = { ...updatedEarnings[hraIndex], amount: calculatedHra };
-        } else if (calculatedHra > 0) {
-          updatedEarnings.push({ name: 'House Rent Allowance (HRA)', amount: calculatedHra });
-        }
-      }
-
-      // PAY-06: Auto-calculate Annual CTC from earnings
-      const sumEarn = updatedEarnings.reduce((s, it) => s + (Number(it.amount) || 0), 0);
-      const mult =
-        prev.payCycle === 'Weekly'
-          ? 52
-          : prev.payCycle === 'Bi-Weekly'
-            ? 26
-            : prev.payCycle === 'Semi-Monthly'
-              ? 24
-              : 12;
-      const newCtc = !isCtcManualOverride && sumEarn > 0 ? sumEarn * mult : prev.totalCompensation;
-
-      return {
-        ...prev,
-        baseSalary: updatedBaseSalary,
-        earnings: updatedEarnings,
-        totalCompensation: newCtc,
-      };
-    });
-  };
-
-  const updateDeduction = (index: number, field: keyof DeductionItem, value: string | number) => {
-    const updatedValue = field === 'amount' ? (value === '' ? 0 : Number(value)) : value;
-    const targetItem = formData.deductions[index];
-    if (targetItem && isIncomeTaxTdsName(targetItem.name)) {
-      if (field === 'amount') {
-        setDeductIncomeTax(Number(updatedValue) > 0);
-      }
-    }
-    setFormData((prev) => ({
-      ...prev,
-      deductions: prev.deductions.map((item, i) =>
-        i === index ? { ...item, [field]: updatedValue } : item
-      ),
-    }));
-  };
-
-  const addEarning = () => {
-    setFormData((prev) => ({ ...prev, earnings: [...prev.earnings, { name: '', amount: 0 }] }));
-  };
-
-  const removeEarning = (index: number) => {
-    setFormData((prev) => ({ ...prev, earnings: prev.earnings.filter((_, i) => i !== index) }));
-  };
-
-  const addDeduction = () => {
-    setFormData((prev) => ({ ...prev, deductions: [...prev.deductions, { name: '', amount: 0 }] }));
-  };
-
-  const removeDeduction = (index: number) => {
-    setFormData((prev) => ({ ...prev, deductions: prev.deductions.filter((_, i) => i !== index) }));
-  };
-
-  // Calculate totals dynamically
-  const totalEarnings = formData.earnings.reduce((sum, item) => sum + Number(item.amount || 0), 0);
-  const totalDeductions = formData.deductions.reduce(
-    (sum, item) => sum + Number(item.amount || 0),
-    0
-  );
-  const netSalary = totalEarnings - totalDeductions;
-
+  const breakdown = useSalaryBreakdown({
+    formData,
+    setFormData,
+    isCtcManualOverride,
+    setDeductIncomeTax,
+  });
   const handleSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
 
@@ -2526,23 +1857,7 @@ const SalarySlipForm = ({
   const hasCompanyErrors = Boolean(errors.companyName || errors.companyAddress);
   const effectiveCompanyExpanded = isCompanyExpanded || hasCompanyErrors;
 
-  const payCycleOptions = [
-    ...(companyPayrollSettings.enabledPayPeriods.monthly
-      ? [{ value: 'Monthly', label: 'Monthly' }]
-      : []),
-    ...(companyPayrollSettings.enabledPayPeriods.semiMonthly
-      ? [{ value: 'Semi-Monthly', label: 'Semi-Monthly (Twice/Mo)' }]
-      : []),
-    ...(companyPayrollSettings.enabledPayPeriods.biweekly
-      ? [{ value: 'Bi-Weekly', label: 'Bi-Weekly (14-Day Cycle)' }]
-      : []),
-    ...(companyPayrollSettings.enabledPayPeriods.weekly
-      ? [{ value: 'Weekly', label: 'Weekly (7-Day Cycle)' }]
-      : []),
-    ...(companyPayrollSettings.enabledPayPeriods.custom
-      ? [{ value: 'Custom', label: 'Custom Date Range' }]
-      : []),
-  ];
+  const payCycleOptions = getPayCycleOptions(companyPayrollSettings.enabledPayPeriods);
 
   return (
     <>
@@ -2606,1201 +1921,1067 @@ const SalarySlipForm = ({
           <div className="max-h-[70vh] overflow-y-auto overscroll-contain pr-2">
             <Form layout="vertical" component="form" onFinish={() => void handleSubmit()}>
               <div className="space-y-6 pb-2">
-            {Object.keys(errors).length > 0 && (
-              <Alert
-                type="error"
-                showIcon
-                icon={<AlertCircle size={18} />}
-                message="Proper form filling required to generate salary slip:"
-                description={
-                  <ul className="list-disc list-inside mt-1 space-y-0.5 text-xs">
-                    {errors.employeeId && <li>{errors.employeeId}</li>}
-                    {errors.monthYear && <li>{errors.monthYear}</li>}
-                    {errors.baseSalary && <li>{errors.baseSalary}</li>}
-                    {errors.paidDays && <li>{errors.paidDays}</li>}
-                    {errors.paySlipNo && <li>{errors.paySlipNo}</li>}
-                    {errors.payPeriod && <li>{errors.payPeriod}</li>}
-                    {errors.companyName && <li>{errors.companyName}</li>}
-                    {errors.companyAddress && <li>{errors.companyAddress}</li>}
-                    {errors.adjustmentType && <li>{errors.adjustmentType}</li>}
-                    {errors.adjustmentAmount && <li>{errors.adjustmentAmount}</li>}
-                    {errors.adjustmentReason && <li>{errors.adjustmentReason}</li>}
-                    {errors.earnings && <li>{errors.earnings}</li>}
-                  </ul>
-                }
-              />
-            )}
-
-            {/* Expandable Company Details Section */}
-            <Collapse
-              activeKey={effectiveCompanyExpanded ? ['company'] : []}
-              onChange={(keys) =>
-                setIsCompanyExpanded(Array.isArray(keys) ? keys.includes('company') : keys === 'company')
-              }
-              items={[
-                {
-                  key: 'company',
-                  label: (
-                    <div className="flex items-center gap-3">
-                      <div className="p-1.5 bg-primary/10 text-primary rounded-lg">
-                        <Building2 size={16} />
-                      </div>
-                      <div>
-                        <Space size={6}>
-                          <span className="text-sm font-bold text-foreground">Company Details</span>
-                          <Tag>{formData.companyName || companyShortName}</Tag>
-                        </Space>
-                        <div className="text-xs text-muted line-clamp-1 max-w-xl">
-                          {formData.companyAddress || companyAddress}
-                        </div>
-                      </div>
-                    </div>
-                  ),
-                  children: (
-                    <Row gutter={[16, 4]}>
-                      <Col xs={24} md={12}>
-                        <Form.Item
-                          label="Company Name"
-                          required
-                          validateStatus={errors.companyName ? 'error' : ''}
-                          help={errors.companyName}>
-                          <AntInput
-                            data-field="companyName"
-                            value={formData.companyName}
-                            onChange={(e) => updateField('companyName', e.target.value)}
-                            placeholder={`e.g. ${companyShortName}`}
-                          />
-                        </Form.Item>
-                      </Col>
-                      <Col xs={24} md={12}>
-                        <Form.Item
-                          label="Company Address"
-                          required
-                          validateStatus={errors.companyAddress ? 'error' : ''}
-                          help={errors.companyAddress}>
-                          <AntInput
-                            data-field="companyAddress"
-                            value={formData.companyAddress}
-                            onChange={(e) => updateField('companyAddress', e.target.value)}
-                            placeholder={`e.g. ${companyAddress}`}
-                          />
-                        </Form.Item>
-                      </Col>
-                    </Row>
-                  ),
-                },
-              ]}
-            />
-
-            {/* Payroll Type Banner */}
-            <Card size="small" style={{ borderRadius: 12, background: '#F8FAFC' }}>
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <span className="text-xs font-bold uppercase tracking-wider text-slate-700 block">
-                    Payroll Type
-                  </span>
-                  <span className="text-xs text-slate-500">
-                    Choose standard recurring cycle payroll or an adjustment to rectify past
-                    mistakes.
-                  </span>
-                </div>
-
-                <Segmented
-                  value={formData.payrollType || 'Regular'}
-                  options={[
-                    { label: 'Regular Payroll', value: 'Regular' },
-                    { label: 'Payroll with Adjustments', value: 'Adjustment' },
-                  ]}
-                  onChange={(val) => {
-                    const nextType = val as PayrollTypeOption;
-                    updateField('payrollType', nextType);
-                    if (nextType === 'Adjustment' && !formData.adjustmentType) {
-                      updateField('adjustmentType', 'Salary Rate Discrepancy');
+                {Object.keys(errors).length > 0 && (
+                  <Alert
+                    type="error"
+                    showIcon
+                    icon={<AlertCircle size={18} />}
+                    message="Proper form filling required to generate salary slip:"
+                    description={
+                      <ul className="list-disc list-inside mt-1 space-y-0.5 text-xs">
+                        {errors.employeeId && <li>{errors.employeeId}</li>}
+                        {errors.monthYear && <li>{errors.monthYear}</li>}
+                        {errors.baseSalary && <li>{errors.baseSalary}</li>}
+                        {errors.paidDays && <li>{errors.paidDays}</li>}
+                        {errors.paySlipNo && <li>{errors.paySlipNo}</li>}
+                        {errors.payPeriod && <li>{errors.payPeriod}</li>}
+                        {errors.companyName && <li>{errors.companyName}</li>}
+                        {errors.companyAddress && <li>{errors.companyAddress}</li>}
+                        {errors.adjustmentType && <li>{errors.adjustmentType}</li>}
+                        {errors.adjustmentAmount && <li>{errors.adjustmentAmount}</li>}
+                        {errors.adjustmentReason && <li>{errors.adjustmentReason}</li>}
+                        {errors.earnings && <li>{errors.earnings}</li>}
+                      </ul>
                     }
-                  }}
+                  />
+                )}
+
+                {/* Expandable Company Details Section */}
+                <Collapse
+                  activeKey={effectiveCompanyExpanded ? ['company'] : []}
+                  onChange={(keys) =>
+                    setIsCompanyExpanded(
+                      Array.isArray(keys) ? keys.includes('company') : keys === 'company'
+                    )
+                  }
+                  items={[
+                    {
+                      key: 'company',
+                      label: (
+                        <div className="flex items-center gap-3">
+                          <div className="p-1.5 bg-primary/10 text-primary rounded-lg">
+                            <Building2 size={16} />
+                          </div>
+                          <div>
+                            <Space size={6}>
+                              <span className="text-sm font-bold text-foreground">
+                                Company Details
+                              </span>
+                              <Tag>{formData.companyName || companyShortName}</Tag>
+                            </Space>
+                            <div className="text-xs text-muted line-clamp-1 max-w-xl">
+                              {formData.companyAddress || companyAddress}
+                            </div>
+                          </div>
+                        </div>
+                      ),
+                      children: (
+                        <Row gutter={[16, 4]}>
+                          <Col xs={24} md={12}>
+                            <Form.Item
+                              label="Company Name"
+                              required
+                              validateStatus={errors.companyName ? 'error' : ''}
+                              help={errors.companyName}>
+                              <AntInput
+                                data-field="companyName"
+                                value={formData.companyName}
+                                onChange={(e) => updateField('companyName', e.target.value)}
+                                placeholder={`e.g. ${companyShortName}`}
+                              />
+                            </Form.Item>
+                          </Col>
+                          <Col xs={24} md={12}>
+                            <Form.Item
+                              label="Company Address"
+                              required
+                              validateStatus={errors.companyAddress ? 'error' : ''}
+                              help={errors.companyAddress}>
+                              <AntInput
+                                data-field="companyAddress"
+                                value={formData.companyAddress}
+                                onChange={(e) => updateField('companyAddress', e.target.value)}
+                                placeholder={`e.g. ${companyAddress}`}
+                              />
+                            </Form.Item>
+                          </Col>
+                        </Row>
+                      ),
+                    },
+                  ]}
                 />
-              </div>
 
-              {formData.payrollType === 'Adjustment' && (
-                <div className="mt-4 pt-4 border-t border-slate-200/80">
-                  <Row gutter={[12, 4]}>
-                    <Col xs={24} md={8}>
-                      <Form.Item label="Adjustment Type" required>
+                <PayrollTypeSection
+                  formData={formData}
+                  updateField={updateField}
+                  setFormData={setFormData}
+                />
+
+                {/* Slip Details */}
+                <section>
+                  <SectionTitle
+                    icon={<FileText size={18} />}
+                    title="Salary Slip Details"
+                    description="General period details."
+                  />
+
+                  <Row gutter={[12, 4]} className="mt-4">
+                    <Col xs={24} sm={12} md={4}>
+                      <Form.Item label="Pay Cycle" required>
                         <Select
-                          value={formData.adjustmentType || 'wrong_rate'}
-                          onChange={(val) => updateField('adjustmentType', val)}
-                          options={[
-                            { value: 'wrong_rate', label: 'Wrong Rate / Arrears (wrong_rate)' },
-                            {
-                              value: 'tax_correction',
-                              label: 'Tax Deducted Discrepancy / Refund (tax_correction)',
-                            },
-                            {
-                              value: 'overpayment',
-                              label: 'Clawback / Overpayment Recovery (overpayment)',
-                            },
-                            { value: 'underpayment', label: 'Underpayment (underpayment)' },
-                            { value: 'arrears', label: 'Arrears Payment (arrears)' },
-                            { value: 'other', label: 'Other Past Correction (other)' },
-                          ]}
+                          value={formData.payCycle || 'Monthly'}
+                          onChange={(val) => period.handleCycleChange(val as PayCycleOption)}
+                          options={payCycleOptions}
                         />
                       </Form.Item>
                     </Col>
 
-                    <Col xs={24} md={8}>
+                    {formData.payCycle === 'Weekly' && (
+                      <Col xs={24} sm={12} md={4}>
+                        <Form.Item label="Week Period" required>
+                          <Select
+                            value={cyclePeriodPart}
+                            onChange={(val) => period.handlePeriodPartChange(Number(val))}
+                            options={[
+                              { value: 1, label: 'Week 1 (01 - 07)' },
+                              { value: 2, label: 'Week 2 (08 - 14)' },
+                              { value: 3, label: 'Week 3 (15 - 21)' },
+                              { value: 4, label: 'Week 4 (22 - 28)' },
+                              { value: 5, label: 'Week 5 (29 - End)' },
+                            ]}
+                          />
+                        </Form.Item>
+                      </Col>
+                    )}
+
+                    {formData.payCycle === 'Bi-Weekly' && (
+                      <Col xs={24} sm={12} md={4}>
+                        <Form.Item label="Pay Period Half" required>
+                          <Select
+                            value={cyclePeriodPart}
+                            onChange={(val) => period.handlePeriodPartChange(Number(val))}
+                            options={[
+                              { value: 1, label: '1st Half (01 - 14)' },
+                              { value: 2, label: '2nd Half (15 - End)' },
+                            ]}
+                          />
+                        </Form.Item>
+                      </Col>
+                    )}
+
+                    {formData.payCycle === 'Semi-Monthly' && (
+                      <Col xs={24} sm={12} md={4}>
+                        <Form.Item label="Semi-Monthly Half" required>
+                          <Select
+                            value={cyclePeriodPart}
+                            onChange={(val) => period.handlePeriodPartChange(Number(val))}
+                            options={[
+                              { value: 1, label: '1st Half (01 - 15)' },
+                              { value: 2, label: '2nd Half (16 - End)' },
+                            ]}
+                          />
+                        </Form.Item>
+                      </Col>
+                    )}
+
+                    {formData.payCycle === 'Custom' && (
+                      <>
+                        <Col xs={12} md={4}>
+                          <Form.Item label="Start Date">
+                            <AntInput
+                              type="date"
+                              value={customStart}
+                              onChange={(e) =>
+                                period.handleCustomDatesChange(e.target.value, customEnd)
+                              }
+                            />
+                          </Form.Item>
+                        </Col>
+                        <Col xs={12} md={4}>
+                          <Form.Item label="End Date">
+                            <AntInput
+                              type="date"
+                              value={customEnd}
+                              onChange={(e) =>
+                                period.handleCustomDatesChange(customStart, e.target.value)
+                              }
+                            />
+                          </Form.Item>
+                        </Col>
+                      </>
+                    )}
+
+                    <Col xs={24} sm={12} md={5}>
                       <Form.Item
-                        label="Adjustment Amount (₹)"
+                        label="Month"
                         required
-                        extra="Positive adds to gross, negative recovers overpayment.">
-                        <InputNumber
-                          style={{ width: '100%' }}
-                          prefix="₹"
-                          value={formData.adjustmentAmount ?? null}
-                          onChange={(val) => updateField('adjustmentAmount', Number(val || 0))}
-                          placeholder="e.g. 10000 or -5000"
+                        validateStatus={errors.monthYear ? 'error' : ''}>
+                        <Select
+                          data-field="monthYear"
+                          value={selectedMonth}
+                          onChange={(val) => period.handleMonthChange(val)}
+                          options={months.map((m) => ({ value: m, label: m }))}
                         />
                       </Form.Item>
                     </Col>
 
-                    <Col xs={24} md={8}>
-                      <Form.Item label="Reference Period">
-                        <AntInput
-                          value={formData.referencePeriod || formData.referencedPeriod || ''}
-                          onChange={(e) => {
-                            updateField('referencePeriod', e.target.value);
-                            updateField('referencedPeriod', e.target.value);
-                          }}
-                          placeholder="e.g. April 2026 or Cycle #1"
+                    <Col xs={12} sm={6} md={4}>
+                      <Form.Item
+                        label="Year"
+                        required
+                        validateStatus={errors.monthYear ? 'error' : ''}>
+                        <Select
+                          data-field="monthYear"
+                          value={Number(selectedYear)}
+                          onChange={(val) => period.handleYearChange(String(val))}
+                          options={years.map((y) => ({ value: y, label: String(y) }))}
                         />
                       </Form.Item>
                     </Col>
 
-                    <Col xs={24} md={16}>
-                      <Form.Item label="Adjustment Reason (Audit Log)" required>
+                    <Col xs={12} sm={6} md={4}>
+                      <Form.Item label={`Slip Seq. (${String(slipSequence).padStart(3, '0')})`}>
                         <AntInput
-                          value={formData.adjustmentReason || formData.adjustmentNotes || ''}
-                          onChange={(e) => {
-                            updateField('adjustmentReason', e.target.value);
-                            updateField('adjustmentNotes', e.target.value);
-                          }}
-                          placeholder="e.g. Corrected past basic salary underpayment from April cycle"
+                          inputMode="numeric"
+                          value={slipSeqInput}
+                          onChange={(e) => handleSlipSequenceInputChange(e.target.value)}
+                          onBlur={handleSlipSequenceBlur}
+                          placeholder="001"
+                          className="font-mono font-bold"
+                          suffix={
+                            <Tag className="font-mono" style={{ marginInlineEnd: 0 }}>
+                              #{String(slipSequence).padStart(3, '0')}
+                            </Tag>
+                          }
                         />
                       </Form.Item>
                     </Col>
 
-                    <Col xs={24} md={8}>
-                      <Form.Item label="Reference Slip ID (Optional)">
-                        <AntInput
-                          type="number"
-                          value={formData.referenceSalarySlipId || ''}
-                          onChange={(e) => updateField('referenceSalarySlipId', e.target.value)}
-                          placeholder="e.g. 32"
-                          className="font-mono"
+                    <Col xs={24} sm={12} md={4}>
+                      <Form.Item label="Payment Status">
+                        <Select
+                          value={formData.paymentStatus || 'pending'}
+                          onChange={(val) => updateField('paymentStatus', val)}
+                          options={[
+                            { value: 'pending', label: 'Pending' },
+                            { value: 'paid', label: 'Paid' },
+                          ]}
                         />
                       </Form.Item>
                     </Col>
                   </Row>
 
-                  <Space size={8} wrap className="pt-1">
-                    <span className="text-slate-500 font-semibold text-[11px]">
-                      Quick Apply to Slip Breakdown:
-                    </span>
-                    <Button
-                      size="small"
-                      onClick={() => {
-                        const amt = Math.abs(formData.adjustmentAmount || 10000);
-                        updateField('adjustmentAmount', amt);
-                        updateField('adjustmentType', 'wrong_rate');
-                        setFormData((prev) => ({
-                          ...prev,
-                          earnings: [
-                            ...prev.earnings,
-                            {
-                              name: `Arrears Adjustment (${prev.referencePeriod || prev.referencedPeriod || 'Past Cycle'})`,
-                              amount: amt,
-                            },
-                          ],
-                        }));
-                      }}>
-                      + Add Arrears Earning (+₹
-                      {Math.abs(formData.adjustmentAmount || 10000).toLocaleString('en-IN')})
-                    </Button>
-                    <Button
-                      size="small"
-                      onClick={() => {
-                        const amt = Math.abs(formData.adjustmentAmount || 1500);
-                        updateField('adjustmentType', 'tax_correction');
-                        setFormData((prev) => ({
-                          ...prev,
-                          deductions: [
-                            ...prev.deductions,
-                            {
-                              name: `TDS Correction (${prev.referencePeriod || prev.referencedPeriod || 'Past Cycle'})`,
-                              amount: amt,
-                            },
-                          ],
-                        }));
-                      }}>
-                      + Add Tax Correction
-                    </Button>
-                    <Button
-                      size="small"
-                      onClick={() => {
-                        const amt = Math.abs(formData.adjustmentAmount || 5000);
-                        updateField('adjustmentAmount', -amt);
-                        updateField('adjustmentType', 'overpayment');
-                        setFormData((prev) => ({
-                          ...prev,
-                          deductions: [
-                            ...prev.deductions,
-                            {
-                              name: `Overpayment Clawback (${prev.referencePeriod || prev.referencedPeriod || 'Past Cycle'})`,
-                              amount: amt,
-                            },
-                          ],
-                        }));
-                      }}>
-                      + Add Clawback Recovery (-₹
-                      {Math.abs(formData.adjustmentAmount || 5000).toLocaleString('en-IN')})
-                    </Button>
-                  </Space>
-                </div>
-              )}
-            </Card>
-
-            {/* Slip Details */}
-            <section>
-              <SectionTitle
-                icon={<FileText size={18} />}
-                title="Salary Slip Details"
-                description="General period details."
-              />
-
-              <Row gutter={[12, 4]} className="mt-4">
-                <Col xs={24} sm={12} md={4}>
-                  <Form.Item label="Pay Cycle" required>
-                    <Select
-                      value={formData.payCycle || 'Monthly'}
-                      onChange={(val) => handleCycleChange(val as PayCycleOption)}
-                      options={payCycleOptions}
-                    />
-                  </Form.Item>
-                </Col>
-
-                {formData.payCycle === 'Weekly' && (
-                  <Col xs={24} sm={12} md={4}>
-                    <Form.Item label="Week Period" required>
-                      <Select
-                        value={cyclePeriodPart}
-                        onChange={(val) => handlePeriodPartChange(Number(val))}
-                        options={[
-                          { value: 1, label: 'Week 1 (01 - 07)' },
-                          { value: 2, label: 'Week 2 (08 - 14)' },
-                          { value: 3, label: 'Week 3 (15 - 21)' },
-                          { value: 4, label: 'Week 4 (22 - 28)' },
-                          { value: 5, label: 'Week 5 (29 - End)' },
-                        ]}
-                      />
-                    </Form.Item>
-                  </Col>
-                )}
-
-                {formData.payCycle === 'Bi-Weekly' && (
-                  <Col xs={24} sm={12} md={4}>
-                    <Form.Item label="Pay Period Half" required>
-                      <Select
-                        value={cyclePeriodPart}
-                        onChange={(val) => handlePeriodPartChange(Number(val))}
-                        options={[
-                          { value: 1, label: '1st Half (01 - 14)' },
-                          { value: 2, label: '2nd Half (15 - End)' },
-                        ]}
-                      />
-                    </Form.Item>
-                  </Col>
-                )}
-
-                {formData.payCycle === 'Semi-Monthly' && (
-                  <Col xs={24} sm={12} md={4}>
-                    <Form.Item label="Semi-Monthly Half" required>
-                      <Select
-                        value={cyclePeriodPart}
-                        onChange={(val) => handlePeriodPartChange(Number(val))}
-                        options={[
-                          { value: 1, label: '1st Half (01 - 15)' },
-                          { value: 2, label: '2nd Half (16 - End)' },
-                        ]}
-                      />
-                    </Form.Item>
-                  </Col>
-                )}
-
-                {formData.payCycle === 'Custom' && (
-                  <>
-                    <Col xs={12} md={4}>
-                      <Form.Item label="Start Date">
-                        <AntInput
-                          type="date"
-                          value={customStart}
-                          onChange={(e) => handleCustomDatesChange(e.target.value, customEnd)}
-                        />
-                      </Form.Item>
-                    </Col>
-                    <Col xs={12} md={4}>
-                      <Form.Item label="End Date">
-                        <AntInput
-                          type="date"
-                          value={customEnd}
-                          onChange={(e) => handleCustomDatesChange(customStart, e.target.value)}
-                        />
-                      </Form.Item>
-                    </Col>
-                  </>
-                )}
-
-                <Col xs={24} sm={12} md={5}>
-                  <Form.Item
-                    label="Month"
-                    required
-                    validateStatus={errors.monthYear ? 'error' : ''}>
-                    <Select
-                      data-field="monthYear"
-                      value={selectedMonth}
-                      onChange={(val) => handleMonthChange(val)}
-                      options={months.map((m) => ({ value: m, label: m }))}
-                    />
-                  </Form.Item>
-                </Col>
-
-                <Col xs={12} sm={6} md={4}>
-                  <Form.Item
-                    label="Year"
-                    required
-                    validateStatus={errors.monthYear ? 'error' : ''}>
-                    <Select
-                      data-field="monthYear"
-                      value={Number(selectedYear)}
-                      onChange={(val) => handleYearChange(String(val))}
-                      options={years.map((y) => ({ value: y, label: String(y) }))}
-                    />
-                  </Form.Item>
-                </Col>
-
-                <Col xs={12} sm={6} md={4}>
-                  <Form.Item label={`Slip Seq. (${String(slipSequence).padStart(3, '0')})`}>
-                    <AntInput
-                      inputMode="numeric"
-                      value={slipSeqInput}
-                      onChange={(e) => handleSlipSequenceInputChange(e.target.value)}
-                      onBlur={handleSlipSequenceBlur}
-                      placeholder="001"
-                      className="font-mono font-bold"
-                      suffix={
-                        <Tag className="font-mono" style={{ marginInlineEnd: 0 }}>
-                          #{String(slipSequence).padStart(3, '0')}
-                        </Tag>
-                      }
-                    />
-                  </Form.Item>
-                </Col>
-
-                <Col xs={24} sm={12} md={4}>
-                  <Form.Item label="Payment Status">
-                    <Select
-                      value={formData.paymentStatus || 'pending'}
-                      onChange={(val) => updateField('paymentStatus', val)}
-                      options={[
-                        { value: 'pending', label: 'Pending' },
-                        { value: 'paid', label: 'Paid' },
-                      ]}
-                    />
-                  </Form.Item>
-                </Col>
-              </Row>
-
-              <Row gutter={[16, 4]}>
-                <Col xs={24} md={12}>
-                  <Form.Item
-                    label={
-                      <div className="flex items-center justify-between w-full gap-2">
-                        <span>Pay Slip Number</span>
-                        <Tag style={{ fontSize: 11 }} className="font-mono">
-                          Format: E[Emp]-[MM][YY][SlipNo]
-                        </Tag>
-                      </div>
-                    }
-                    required
-                    validateStatus={errors.paySlipNo ? 'error' : ''}
-                    help={
-                      errors.paySlipNo ? (
-                        errors.paySlipNo
-                      ) : !formData.employeeId ? (
-                        <span className="text-[11px] text-amber-600 flex items-center gap-1">
-                          <AlertCircle size={12} /> Slip number is generated automatically once
-                          employee is selected.
-                        </span>
-                      ) : (
-                        <span className="text-[11px] text-emerald-600">
-                          Generated in format {formatEmployeeCode(formData.employeeId) || 'EMP1'}-
-                          {selectedMonth
-                            ? String(months.indexOf(selectedMonth.toUpperCase()) + 1).padStart(
-                                2,
-                                '0'
-                              )
-                            : '09'}
-                          {String(selectedYear).slice(-2)}
-                          {String(slipSequence).padStart(3, '0')}
-                        </span>
-                      )
-                    }>
-                    <AntInput
-                      data-field="paySlipNo"
-                      value={formData.paySlipNo}
-                      placeholder={
-                        formData.employeeId
-                          ? `e.g. ${formatEmployeeCode(formData.employeeId)}-0926001`
-                          : 'Select employee to generate (e.g. EMP1-0926001)'
-                      }
-                      onChange={(e) => handlePaySlipNoDirectChange(e.target.value)}
-                      className="font-mono font-bold"
-                      suffix={
-                        formData.employeeId ? (
-                          <Button
-                            size="small"
-                            type="text"
-                            loading={isFetchingNextSlipNo}
-                            icon={!isFetchingNextSlipNo ? <Sparkles size={13} /> : undefined}
-                            onClick={handleRegenerateSlipNumber}>
-                            {isFetchingNextSlipNo ? 'Fetching...' : 'Regenerate'}
-                          </Button>
-                        ) : undefined
-                      }
-                    />
-                  </Form.Item>
-                </Col>
-
-                <Col xs={24} md={12}>
-                  <Form.Item
-                    label="Pay Period Range"
-                    required
-                    validateStatus={errors.payPeriod ? 'error' : ''}
-                    help={errors.payPeriod}>
-                    <AntInput
-                      data-field="payPeriod"
-                      value={
-                        formData.payPeriod ||
-                        calculatePayPeriod(
-                          selectedMonth,
-                          selectedYear,
-                          formData.payCycle,
-                          biWeeklyPeriod
-                        )
-                      }
-                      onChange={(e) => updateField('payPeriod', e.target.value)}
-                    />
-                  </Form.Item>
-                </Col>
-              </Row>
-            </section>
-
-            {errors.monthYear && (
-              <Alert type="error" showIcon message={errors.monthYear} />
-            )}
-
-            {/* Employee Details with Auto-Filling Dropdown */}
-            <section>
-              <SectionTitle
-                icon={<User size={18} />}
-                title="Employee Details"
-                description="Select employee to auto-fill details."
-              />
-
-              <div className="mt-4">
-                <Form.Item
-                  label={
-                    <span className="flex items-center gap-1.5 font-semibold">
-                      <UserCheck size={16} className="text-primary" /> Search &amp; Select Employee
-                    </span>
-                  }
-                  validateStatus={errors.employeeId ? 'error' : ''}
-                  help={errors.employeeId}>
-                  <Select
-                    id="employeeId"
-                    data-field="employeeId"
-                    showSearch
-                    allowClear
-                    loading={isLoadingUsers}
-                    listHeight={280}
-                    style={{ width: '100%' }}
-                    placeholder="Type employee name, code, or role to search..."
-                    value={selectedEmployeeSelectValue}
-                    getPopupContainer={() => document.body}
-                    optionFilterProp="searchText"
-                    filterOption={(input, option) =>
-                      String((option as { searchText?: string })?.searchText || '')
-                        .toLowerCase()
-                        .includes(input.toLowerCase().trim())
-                    }
-                    onSearch={(val) => {
-                      if (fetchUsers) setSearchTerm(val);
-                    }}
-                    onSelect={(val) => {
-                      const matched = employeeSelectOptions.find((opt) => opt.value === val);
-                      if (matched) {
-                        void handleSelectEmployee(matched.user);
-                      }
-                    }}
-                    onClear={clearEmployeeSearch}
-                    notFoundContent={
-                      isLoadingUsers ? 'Loading employees...' : 'No matching employees found'
-                    }
-                    options={employeeSelectOptions}
-                    optionRender={(option) => {
-                      const data = option.data as (typeof employeeSelectOptions)[number];
-                      return (
-                        <div className="flex items-center justify-between gap-3 py-1">
-                          <div className="min-w-0">
-                            <div className="text-sm font-semibold text-foreground truncate">
-                              {data.name}
-                            </div>
-                            <div className="text-xs text-muted truncate">
-                              {data.role || 'Employee'}
-                              {data.account ? ` • Acc: ${data.account}` : ''}
-                              {data.salary ? ` • ₹${Number(data.salary).toLocaleString('en-IN')}` : ''}
-                            </div>
+                  <Row gutter={[16, 4]}>
+                    <Col xs={24} md={12}>
+                      <Form.Item
+                        label={
+                          <div className="flex items-center justify-between w-full gap-2">
+                            <span>Pay Slip Number</span>
+                            <Tag style={{ fontSize: 11 }} className="font-mono">
+                              Format: E[Emp]-[MM][YY][SlipNo]
+                            </Tag>
                           </div>
-                          <Tag className="font-mono shrink-0">{data.empId}</Tag>
-                        </div>
-                      );
-                    }}
-                  />
-                </Form.Item>
-
-                {formData.employeeId && (
-                  <Card
-                    size="small"
-                    className="bg-surface-subtle border-border-subtle mb-3"
-                    styles={{ body: { padding: '8px 12px' } }}>
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <Space size={8}>
-                        <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" />
-                        <span className="font-semibold text-foreground">
-                          {formData.employeeName}
-                        </span>
-                        <Tag className="font-mono">
-                          Code: {formatEmployeeCode(formData.employeeId)}
-                        </Tag>
-                      </Space>
-                      <Space size={6}>
-                        <span className="text-muted">Generated Slip No:</span>
-                        <Tag color="default" className="font-mono font-bold">
-                          {formData.paySlipNo || 'Pending generation'}
-                        </Tag>
-                      </Space>
-                    </div>
-                  </Card>
-                )}
-              </div>
-
-              {/* Mapped Employee Fields */}
-              <Row gutter={[12, 4]}>
-                <Col xs={24} sm={12} md={5}>
-                  <Form.Item
-                    label="Employee Name"
-                    required
-                    validateStatus={errors.employeeName ? 'error' : ''}
-                    help={errors.employeeName}>
-                    <AntInput
-                      value={formData.employeeName}
-                      onChange={(e) => updateField('employeeName', e.target.value)}
-                    />
-                  </Form.Item>
-                </Col>
-                <Col xs={24} sm={12} md={5}>
-                  <Form.Item
-                    label="Employee ID / Code"
-                    required
-                    validateStatus={errors.employeeId ? 'error' : ''}
-                    help={errors.employeeId}>
-                    <AntInput
-                      value={formData.employeeId}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        updateField('employeeId', val);
-                        if (val.trim() && formData.monthYear) {
-                          const regenerated = generateSlipNumber(
-                            val,
-                            formData.monthYear,
-                            slipSequence
-                          );
-                          updateField('paySlipNo', regenerated);
                         }
-                      }}
-                    />
-                  </Form.Item>
-                </Col>
-                <Col xs={24} sm={12} md={4}>
-                  <Form.Item label="Designation / Role">
-                    <AntInput
-                      value={formData.position}
-                      onChange={(e) => updateField('position', e.target.value)}
-                    />
-                  </Form.Item>
-                </Col>
-                <Col xs={24} sm={12} md={5}>
-                  <Form.Item label="Bank Account Number">
-                    <AntInput
-                      value={formData.accountNumber}
-                      onChange={(e) => updateField('accountNumber', e.target.value)}
-                      placeholder="e.g. 123456789012"
-                    />
-                  </Form.Item>
-                </Col>
-                <Col xs={24} sm={12} md={5}>
-                  <Form.Item
-                    label="Base Salary (₹)"
-                    required
-                    validateStatus={errors.baseSalary ? 'error' : ''}
-                    help={errors.baseSalary}>
-                    <InputNumber
-                      data-field="baseSalary"
-                      style={{ width: '100%' }}
-                      prefix="₹"
-                      min={0}
-                      value={formData.baseSalary === '' ? null : Number(formData.baseSalary)}
-                      onChange={(rawVal) => {
-                        const val = rawVal === null ? '' : Number(rawVal);
-                        updateField('baseSalary', val);
-                        setFormData((prev) => {
-                          const updated = [...prev.earnings];
-                          const bIdx = updated.findIndex(
-                            (item) =>
-                              item.name.toLowerCase().includes('basic') ||
-                              item.name.toLowerCase().includes('base')
-                          );
-                          const numVal = Number(val || 0);
-                          if (bIdx !== -1) {
-                            updated[bIdx] = { ...updated[bIdx], amount: numVal };
-                          } else if (updated.length > 0) {
-                            updated[0] = { ...updated[0], amount: numVal };
-                          } else {
-                            updated.push({ name: 'Basic Pay', amount: numVal });
+                        required
+                        validateStatus={errors.paySlipNo ? 'error' : ''}
+                        help={
+                          errors.paySlipNo ? (
+                            errors.paySlipNo
+                          ) : !formData.employeeId ? (
+                            <span className="text-[11px] text-amber-600 flex items-center gap-1">
+                              <AlertCircle size={12} /> Slip number is generated automatically once
+                              employee is selected.
+                            </span>
+                          ) : (
+                            <span className="text-[11px] text-emerald-600">
+                              Generated in format{' '}
+                              {formatEmployeeCode(formData.employeeId) || 'EMP1'}-
+                              {selectedMonth
+                                ? String(months.indexOf(selectedMonth.toUpperCase()) + 1).padStart(
+                                    2,
+                                    '0'
+                                  )
+                                : '09'}
+                              {String(selectedYear).slice(-2)}
+                              {String(slipSequence).padStart(3, '0')}
+                            </span>
+                          )
+                        }>
+                        <AntInput
+                          data-field="paySlipNo"
+                          value={formData.paySlipNo}
+                          placeholder={
+                            formData.employeeId
+                              ? `e.g. ${formatEmployeeCode(formData.employeeId)}-0926001`
+                              : 'Select employee to generate (e.g. EMP1-0926001)'
                           }
-
-                          const hraIdx = updated.findIndex(
-                            (item) =>
-                              item.name.toLowerCase().includes('hra') ||
-                              item.name.toLowerCase().includes('house rent')
-                          );
-                          const calculatedHra = numVal > 0 ? Math.round(numVal * 0.5) : 0;
-                          if (hraIdx !== -1) {
-                            updated[hraIdx] = { ...updated[hraIdx], amount: calculatedHra };
-                          } else if (calculatedHra > 0) {
-                            updated.push({
-                              name: 'House Rent Allowance (HRA)',
-                              amount: calculatedHra,
-                            });
-                          }
-
-                          const sumEarn = updated.reduce((s, it) => s + (Number(it.amount) || 0), 0);
-                          const mult =
-                            prev.payCycle === 'Weekly'
-                              ? 52
-                              : prev.payCycle === 'Bi-Weekly'
-                                ? 26
-                                : prev.payCycle === 'Semi-Monthly'
-                                  ? 24
-                                  : 12;
-                          const newCtc =
-                            !isCtcManualOverride && sumEarn > 0
-                              ? sumEarn * mult
-                              : prev.totalCompensation;
-
-                          return {
-                            ...prev,
-                            baseSalary: val,
-                            earnings: updated,
-                            totalCompensation: newCtc,
-                          };
-                        });
-                      }}
-                      placeholder="50000"
-                    />
-                  </Form.Item>
-                </Col>
-              </Row>
-
-              {/* Statutory Tax & Total Compensation Details */}
-              <Card size="small" className="bg-surface-subtle border-border-subtle rounded-xl">
-                <Row gutter={[16, 4]}>
-                  <Col xs={24} md={8}>
-                    <Form.Item label="Annual Total Comp / CTC (₹)" style={{ marginBottom: 4 }}>
-                      <InputNumber
-                        style={{ width: '100%' }}
-                        prefix="₹"
-                        min={0}
-                        value={
-                          formData.totalCompensation === '' ||
-                          formData.totalCompensation === undefined
-                            ? null
-                            : Number(formData.totalCompensation)
-                        }
-                        onChange={(val) => {
-                          const next = val === null ? '' : val;
-                          updateField('totalCompensation', next);
-                          setIsCtcManualOverride(val !== null);
-                        }}
-                        placeholder="1200000"
-                      />
-                    </Form.Item>
-                  </Col>
-                  <Col xs={24} md={8}>
-                    <Form.Item label="Tax Regime" style={{ marginBottom: 4 }}>
-                      <Select
-                        value={formData.taxRegime || 'New Regime'}
-                        onChange={(val) =>
-                          updateField('taxRegime', val as 'New Regime' | 'Old Regime')
-                        }
-                        options={[
-                          {
-                            value: 'New Regime',
-                            label: 'New Regime (Standard ₹75k, Nil up to ₹12L)',
-                          },
-                          {
-                            value: 'Old Regime',
-                            label: 'Old Regime (Exemptions 80C/80D/HRA, Nil up to ₹5L)',
-                          },
-                        ]}
-                      />
-                    </Form.Item>
-                  </Col>
-                  <Col xs={24} md={8}>
-                    <Form.Item label="PAN Number" style={{ marginBottom: 4 }}>
-                      <AntInput
-                        value={formData.panNumber || ''}
-                        onChange={(e) => updateField('panNumber', e.target.value.toUpperCase())}
-                        placeholder="e.g. ABCDE1234F"
-                        className="font-mono"
-                      />
-                    </Form.Item>
-                  </Col>
-                </Row>
-              </Card>
-
-              {Boolean(
-                selectedEmployeeObj?.isMidYearJoiner ?? selectedEmployeeObj?.is_mid_year_joiner
-              ) && (
-                <Alert
-                  type="warning"
-                  showIcon
-                  className="mt-3"
-                  message={
-                    <span className="text-xs">
-                      <strong>Mid-Year Joiner Detected:</strong> Previous Employer YTD Gross: ₹
-                      {Number(
-                        selectedEmployeeObj?.previousEmployerYtd?.grossSalary ||
-                          selectedEmployeeObj?.previous_employer_ytd?.grossSalary ||
-                          0
-                      ).toLocaleString('en-IN')}
-                      , TDS Credited: ₹
-                      {Number(
-                        selectedEmployeeObj?.previousEmployerYtd?.tdsDeducted ||
-                          selectedEmployeeObj?.previous_employer_ytd?.tdsDeducted ||
-                          0
-                      ).toLocaleString('en-IN')}
-                      . Cumulative tax slabs and credits are active.
-                    </span>
-                  }
-                />
-              )}
-            </section>
-
-            {/* Attendance & Working Days */}
-            <section>
-              <SectionTitle
-                icon={<Calendar size={18} />}
-                title="Attendance & Working Days"
-                description="Paid vs unpaid days for the cycle."
-              />
-              <Row gutter={[16, 4]} className="mt-4">
-                <Col xs={24} md={12}>
-                  <Form.Item
-                    label="Paid Days"
-                    required
-                    validateStatus={errors.paidDays ? 'error' : ''}
-                    help={errors.paidDays}>
-                    <InputNumber
-                      data-field="paidDays"
-                      style={{ width: '100%' }}
-                      min={0}
-                      value={formData.paidDays}
-                      onChange={(val) => updateField('paidDays', Number(val || 0))}
-                    />
-                  </Form.Item>
-                </Col>
-                <Col xs={24} md={12}>
-                  <Form.Item label="LOP (Loss of Pay) Days">
-                    <InputNumber
-                      style={{ width: '100%' }}
-                      min={0}
-                      value={formData.lopDays}
-                      onChange={(val) => updateField('lopDays', Number(val || 0))}
-                    />
-                  </Form.Item>
-                </Col>
-              </Row>
-            </section>
-
-            {/* Earnings & Deductions Breakdown */}
-            <section>
-              {errors.earnings && (
-                <Alert type="error" showIcon message={errors.earnings} className="mb-3" />
-              )}
-              <Row gutter={[16, 16]}>
-                <Col xs={24} md={12}>
-                  <Card
-                    size="small"
-                    className="bg-surface-subtle border-border-subtle rounded-xl h-full"
-                    title={
-                      <Space size={8}>
-                        <span className="font-bold text-foreground text-sm flex items-center gap-1.5">
-                          <IndianRupee size={16} className="text-emerald-600" /> Earnings
-                        </span>
-                        <Button
-                          size="small"
-                          loading={isFetchingCompensation || isPreviewingCompensation}
-                          icon={
-                            !(isFetchingCompensation || isPreviewingCompensation) ? (
-                              <Sparkles size={12} className="text-emerald-600" />
+                          onChange={(e) => handlePaySlipNoDirectChange(e.target.value)}
+                          className="font-mono font-bold"
+                          suffix={
+                            formData.employeeId ? (
+                              <Button
+                                size="small"
+                                type="text"
+                                loading={isFetchingNextSlipNo}
+                                icon={!isFetchingNextSlipNo ? <Sparkles size={13} /> : undefined}
+                                onClick={handleRegenerateSlipNumber}>
+                                {isFetchingNextSlipNo ? 'Fetching...' : 'Regenerate'}
+                              </Button>
                             ) : undefined
                           }
-                          onClick={handleAutoPopulateCompensation}>
-                          Auto-Populate
-                        </Button>
-                      </Space>
-                    }
-                    extra={
-                      <Button size="small" icon={<Plus size={13} />} onClick={addEarning}>
-                        Add Line
-                      </Button>
-                    }>
-                    <div className="space-y-2.5">
-                      {formData.earnings.map((earning, idx) => (
-                        <div key={idx} className="flex gap-2 items-center">
-                          <AntInput
-                            placeholder="Earning Name"
-                            value={earning.name}
-                            onChange={(e) => updateEarning(idx, 'name', e.target.value)}
-                          />
-                          <InputNumber
-                            style={{ width: 130 }}
-                            min={0}
-                            prefix="₹"
-                            placeholder="Amount"
-                            value={earning.amount}
-                            onChange={(val) => updateEarning(idx, 'amount', Number(val || 0))}
-                          />
-                          {formData.earnings.length > 1 && (
-                            <Button
-                              type="text"
-                              danger
-                              size="small"
-                              icon={<Trash2 size={14} />}
-                              onClick={() => removeEarning(idx)}
-                            />
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                    <Divider style={{ margin: '12px 0' }} />
-                    <div className="flex justify-between font-bold text-xs text-gray-900">
-                      <span>Total Earnings</span>
-                      <span className="font-mono">₹{totalEarnings.toLocaleString('en-IN')}</span>
-                    </div>
-                  </Card>
-                </Col>
+                        />
+                      </Form.Item>
+                    </Col>
 
-                <Col xs={24} md={12}>
+                    <Col xs={24} md={12}>
+                      <Form.Item
+                        label="Pay Period Range"
+                        required
+                        validateStatus={errors.payPeriod ? 'error' : ''}
+                        help={errors.payPeriod}>
+                        <AntInput
+                          data-field="payPeriod"
+                          value={
+                            formData.payPeriod ||
+                            calculatePayPeriod(
+                              selectedMonth,
+                              selectedYear,
+                              formData.payCycle,
+                              biWeeklyPeriod
+                            )
+                          }
+                          onChange={(e) => updateField('payPeriod', e.target.value)}
+                        />
+                      </Form.Item>
+                    </Col>
+                  </Row>
+                </section>
+
+                {errors.monthYear && <Alert type="error" showIcon message={errors.monthYear} />}
+
+                {/* Employee Details with Auto-Filling Dropdown */}
+                <section>
+                  <SectionTitle
+                    icon={<User size={18} />}
+                    title="Employee Details"
+                    description="Select employee to auto-fill details."
+                  />
+
+                  <div className="mt-4">
+                    <Form.Item
+                      label={
+                        <span className="flex items-center gap-1.5 font-semibold">
+                          <UserCheck size={16} className="text-primary" /> Search &amp; Select
+                          Employee
+                        </span>
+                      }
+                      validateStatus={errors.employeeId ? 'error' : ''}
+                      help={errors.employeeId}>
+                      <Select
+                        id="employeeId"
+                        data-field="employeeId"
+                        showSearch
+                        allowClear
+                        loading={isLoadingUsers}
+                        listHeight={280}
+                        style={{ width: '100%' }}
+                        placeholder="Type employee name, code, or role to search..."
+                        value={selectedEmployeeSelectValue}
+                        getPopupContainer={() => document.body}
+                        optionFilterProp="searchText"
+                        filterOption={(input, option) =>
+                          String((option as { searchText?: string })?.searchText || '')
+                            .toLowerCase()
+                            .includes(input.toLowerCase().trim())
+                        }
+                        onSearch={(val) => {
+                          if (fetchUsers) setSearchTerm(val);
+                        }}
+                        onSelect={(val) => {
+                          const matched = employeeSelectOptions.find((opt) => opt.value === val);
+                          if (matched) {
+                            void handleSelectEmployee(matched.user);
+                          }
+                        }}
+                        onClear={clearEmployeeSearch}
+                        notFoundContent={
+                          isLoadingUsers ? 'Loading employees...' : 'No matching employees found'
+                        }
+                        options={employeeSelectOptions}
+                        optionRender={(option) => {
+                          const data = option.data as (typeof employeeSelectOptions)[number];
+                          return (
+                            <div className="flex items-center justify-between gap-3 py-1">
+                              <div className="min-w-0">
+                                <div className="text-sm font-semibold text-foreground truncate">
+                                  {data.name}
+                                </div>
+                                <div className="text-xs text-muted truncate">
+                                  {data.role || 'Employee'}
+                                  {data.account ? ` • Acc: ${data.account}` : ''}
+                                  {data.salary
+                                    ? ` • ₹${Number(data.salary).toLocaleString('en-IN')}`
+                                    : ''}
+                                </div>
+                              </div>
+                              <Tag className="font-mono shrink-0">{data.empId}</Tag>
+                            </div>
+                          );
+                        }}
+                      />
+                    </Form.Item>
+
+                    {formData.employeeId && (
+                      <Card
+                        size="small"
+                        className="bg-surface-subtle border-border-subtle mb-3"
+                        styles={{ body: { padding: '8px 12px' } }}>
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                          <Space size={8}>
+                            <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" />
+                            <span className="font-semibold text-foreground">
+                              {formData.employeeName}
+                            </span>
+                            <Tag className="font-mono">
+                              Code: {formatEmployeeCode(formData.employeeId)}
+                            </Tag>
+                          </Space>
+                          <Space size={6}>
+                            <span className="text-muted">Generated Slip No:</span>
+                            <Tag color="default" className="font-mono font-bold">
+                              {formData.paySlipNo || 'Pending generation'}
+                            </Tag>
+                          </Space>
+                        </div>
+                      </Card>
+                    )}
+                  </div>
+
+                  {/* Mapped Employee Fields */}
+                  <Row gutter={[12, 4]}>
+                    <Col xs={24} sm={12} md={5}>
+                      <Form.Item
+                        label="Employee Name"
+                        required
+                        validateStatus={errors.employeeName ? 'error' : ''}
+                        help={errors.employeeName}>
+                        <AntInput
+                          value={formData.employeeName}
+                          onChange={(e) => updateField('employeeName', e.target.value)}
+                        />
+                      </Form.Item>
+                    </Col>
+                    <Col xs={24} sm={12} md={5}>
+                      <Form.Item
+                        label="Employee ID / Code"
+                        required
+                        validateStatus={errors.employeeId ? 'error' : ''}
+                        help={errors.employeeId}>
+                        <AntInput
+                          value={formData.employeeId}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            updateField('employeeId', val);
+                            if (val.trim() && formData.monthYear) {
+                              const regenerated = generateSlipNumber(
+                                val,
+                                formData.monthYear,
+                                slipSequence
+                              );
+                              updateField('paySlipNo', regenerated);
+                            }
+                          }}
+                        />
+                      </Form.Item>
+                    </Col>
+                    <Col xs={24} sm={12} md={4}>
+                      <Form.Item label="Designation / Role">
+                        <AntInput
+                          value={formData.position}
+                          onChange={(e) => updateField('position', e.target.value)}
+                        />
+                      </Form.Item>
+                    </Col>
+                    <Col xs={24} sm={12} md={5}>
+                      <Form.Item label="Bank Account Number">
+                        <AntInput
+                          value={formData.accountNumber}
+                          onChange={(e) => updateField('accountNumber', e.target.value)}
+                          placeholder="e.g. 123456789012"
+                        />
+                      </Form.Item>
+                    </Col>
+                    <Col xs={24} sm={12} md={5}>
+                      <Form.Item
+                        label="Base Salary (₹)"
+                        required
+                        validateStatus={errors.baseSalary ? 'error' : ''}
+                        help={errors.baseSalary}>
+                        <InputNumber
+                          data-field="baseSalary"
+                          style={{ width: '100%' }}
+                          prefix="₹"
+                          min={0}
+                          value={formData.baseSalary === '' ? null : Number(formData.baseSalary)}
+                          onChange={(rawVal) => {
+                            const val = rawVal === null ? '' : Number(rawVal);
+                            updateField('baseSalary', val);
+                            setFormData((prev) => {
+                              const updated = [...prev.earnings];
+                              const bIdx = updated.findIndex(
+                                (item) =>
+                                  item.name.toLowerCase().includes('basic') ||
+                                  item.name.toLowerCase().includes('base')
+                              );
+                              const numVal = Number(val || 0);
+                              if (bIdx !== -1) {
+                                updated[bIdx] = { ...updated[bIdx], amount: numVal };
+                              } else if (updated.length > 0) {
+                                updated[0] = { ...updated[0], amount: numVal };
+                              } else {
+                                updated.push({ name: 'Basic Pay', amount: numVal });
+                              }
+
+                              const hraIdx = updated.findIndex(
+                                (item) =>
+                                  item.name.toLowerCase().includes('hra') ||
+                                  item.name.toLowerCase().includes('house rent')
+                              );
+                              const calculatedHra = numVal > 0 ? Math.round(numVal * 0.5) : 0;
+                              if (hraIdx !== -1) {
+                                updated[hraIdx] = { ...updated[hraIdx], amount: calculatedHra };
+                              } else if (calculatedHra > 0) {
+                                updated.push({
+                                  name: 'House Rent Allowance (HRA)',
+                                  amount: calculatedHra,
+                                });
+                              }
+
+                              const sumEarn = updated.reduce(
+                                (s, it) => s + (Number(it.amount) || 0),
+                                0
+                              );
+                              const mult =
+                                prev.payCycle === 'Weekly'
+                                  ? 52
+                                  : prev.payCycle === 'Bi-Weekly'
+                                    ? 26
+                                    : prev.payCycle === 'Semi-Monthly'
+                                      ? 24
+                                      : 12;
+                              const newCtc =
+                                !isCtcManualOverride && sumEarn > 0
+                                  ? sumEarn * mult
+                                  : prev.totalCompensation;
+
+                              return {
+                                ...prev,
+                                baseSalary: val,
+                                earnings: updated,
+                                totalCompensation: newCtc,
+                              };
+                            });
+                          }}
+                          placeholder="50000"
+                        />
+                      </Form.Item>
+                    </Col>
+                  </Row>
+
+                  {/* Statutory Tax & Total Compensation Details */}
+                  <Card size="small" className="bg-surface-subtle border-border-subtle rounded-xl">
+                    <Row gutter={[16, 4]}>
+                      <Col xs={24} md={8}>
+                        <Form.Item label="Annual Total Comp / CTC (₹)" style={{ marginBottom: 4 }}>
+                          <InputNumber
+                            style={{ width: '100%' }}
+                            prefix="₹"
+                            min={0}
+                            value={
+                              formData.totalCompensation === '' ||
+                              formData.totalCompensation === undefined
+                                ? null
+                                : Number(formData.totalCompensation)
+                            }
+                            onChange={(val) => {
+                              const next = val === null ? '' : val;
+                              updateField('totalCompensation', next);
+                              setIsCtcManualOverride(val !== null);
+                            }}
+                            placeholder="1200000"
+                          />
+                        </Form.Item>
+                      </Col>
+                      <Col xs={24} md={8}>
+                        <Form.Item label="Tax Regime" style={{ marginBottom: 4 }}>
+                          <Select
+                            value={formData.taxRegime || 'New Regime'}
+                            onChange={(val) =>
+                              updateField('taxRegime', val as 'New Regime' | 'Old Regime')
+                            }
+                            options={[
+                              {
+                                value: 'New Regime',
+                                label: 'New Regime (Standard ₹75k, Nil up to ₹12L)',
+                              },
+                              {
+                                value: 'Old Regime',
+                                label: 'Old Regime (Exemptions 80C/80D/HRA, Nil up to ₹5L)',
+                              },
+                            ]}
+                          />
+                        </Form.Item>
+                      </Col>
+                      <Col xs={24} md={8}>
+                        <Form.Item label="PAN Number" style={{ marginBottom: 4 }}>
+                          <AntInput
+                            value={formData.panNumber || ''}
+                            onChange={(e) => updateField('panNumber', e.target.value.toUpperCase())}
+                            placeholder="e.g. ABCDE1234F"
+                            className="font-mono"
+                          />
+                        </Form.Item>
+                      </Col>
+                    </Row>
+                  </Card>
+
+                  {Boolean(
+                    selectedEmployeeObj?.isMidYearJoiner ?? selectedEmployeeObj?.is_mid_year_joiner
+                  ) && (
+                    <Alert
+                      type="warning"
+                      showIcon
+                      className="mt-3"
+                      message={
+                        <span className="text-xs">
+                          <strong>Mid-Year Joiner Detected:</strong> Previous Employer YTD Gross: ₹
+                          {Number(
+                            selectedEmployeeObj?.previousEmployerYtd?.grossSalary ||
+                              selectedEmployeeObj?.previous_employer_ytd?.grossSalary ||
+                              0
+                          ).toLocaleString('en-IN')}
+                          , TDS Credited: ₹
+                          {Number(
+                            selectedEmployeeObj?.previousEmployerYtd?.tdsDeducted ||
+                              selectedEmployeeObj?.previous_employer_ytd?.tdsDeducted ||
+                              0
+                          ).toLocaleString('en-IN')}
+                          . Cumulative tax slabs and credits are active.
+                        </span>
+                      }
+                    />
+                  )}
+                </section>
+
+                {/* Attendance & Working Days */}
+                <section>
+                  <SectionTitle
+                    icon={<Calendar size={18} />}
+                    title="Attendance & Working Days"
+                    description="Paid vs unpaid days for the cycle."
+                  />
+                  <Row gutter={[16, 4]} className="mt-4">
+                    <Col xs={24} md={12}>
+                      <Form.Item
+                        label="Paid Days"
+                        required
+                        validateStatus={errors.paidDays ? 'error' : ''}
+                        help={errors.paidDays}>
+                        <InputNumber
+                          data-field="paidDays"
+                          style={{ width: '100%' }}
+                          min={0}
+                          value={formData.paidDays}
+                          onChange={(val) => updateField('paidDays', Number(val || 0))}
+                        />
+                      </Form.Item>
+                    </Col>
+                    <Col xs={24} md={12}>
+                      <Form.Item label="LOP (Loss of Pay) Days">
+                        <InputNumber
+                          style={{ width: '100%' }}
+                          min={0}
+                          value={formData.lopDays}
+                          onChange={(val) => updateField('lopDays', Number(val || 0))}
+                        />
+                      </Form.Item>
+                    </Col>
+                  </Row>
+                </section>
+
+                {/* Earnings & Deductions Breakdown */}
+                <section>
+                  {errors.earnings && (
+                    <Alert type="error" showIcon message={errors.earnings} className="mb-3" />
+                  )}
+                  <Row gutter={[16, 16]}>
+                    <Col xs={24} md={12}>
+                      <Card
+                        size="small"
+                        className="bg-surface-subtle border-border-subtle rounded-xl h-full"
+                        title={
+                          <Space size={8}>
+                            <span className="font-bold text-foreground text-sm flex items-center gap-1.5">
+                              <IndianRupee size={16} className="text-emerald-600" /> Earnings
+                            </span>
+                            <Button
+                              size="small"
+                              loading={isFetchingCompensation || isPreviewingCompensation}
+                              icon={
+                                !(isFetchingCompensation || isPreviewingCompensation) ? (
+                                  <Sparkles size={12} className="text-emerald-600" />
+                                ) : undefined
+                              }
+                              onClick={handleAutoPopulateCompensation}>
+                              Auto-Populate
+                            </Button>
+                          </Space>
+                        }
+                        extra={
+                          <Button
+                            size="small"
+                            icon={<Plus size={13} />}
+                            onClick={breakdown.addEarning}>
+                            Add Line
+                          </Button>
+                        }>
+                        <div className="space-y-2.5">
+                          {formData.earnings.map((earning, idx) => (
+                            <div key={idx} className="flex gap-2 items-center">
+                              <AntInput
+                                placeholder="Earning Name"
+                                value={earning.name}
+                                onChange={(e) =>
+                                  breakdown.updateEarning(idx, 'name', e.target.value)
+                                }
+                              />
+                              <InputNumber
+                                style={{ width: 130 }}
+                                min={0}
+                                prefix="₹"
+                                placeholder="Amount"
+                                value={earning.amount}
+                                onChange={(val) =>
+                                  breakdown.updateEarning(idx, 'amount', Number(val || 0))
+                                }
+                              />
+                              {formData.earnings.length > 1 && (
+                                <Button
+                                  type="text"
+                                  danger
+                                  size="small"
+                                  icon={<Trash2 size={14} />}
+                                  onClick={() => breakdown.removeEarning(idx)}
+                                />
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                        <Divider style={{ margin: '12px 0' }} />
+                        <div className="flex justify-between font-bold text-xs text-gray-900">
+                          <span>Total Earnings</span>
+                          <span className="font-mono">
+                            ₹{breakdown.totalEarnings.toLocaleString('en-IN')}
+                          </span>
+                        </div>
+                      </Card>
+                    </Col>
+
+                    <Col xs={24} md={12}>
+                      <Card
+                        size="small"
+                        className="bg-surface-subtle border-border-subtle rounded-xl h-full"
+                        title={
+                          <span className="font-bold text-foreground text-sm flex items-center gap-1.5">
+                            <IndianRupee size={16} className="text-red-600" /> Deductions
+                          </span>
+                        }
+                        extra={
+                          <Space size={8}>
+                            <Checkbox
+                              checked={deductIncomeTax}
+                              onChange={(e) => handleToggleDeductIncomeTax(e.target.checked)}>
+                              <span className="text-xs font-medium">Deduct TDS</span>
+                            </Checkbox>
+                            <Button
+                              size="small"
+                              icon={<Plus size={13} />}
+                              onClick={breakdown.addDeduction}>
+                              Add Line
+                            </Button>
+                          </Space>
+                        }>
+                        <div className="space-y-2.5">
+                          {formData.deductions.map((deduction, idx) => (
+                            <div key={idx} className="flex gap-2 items-center">
+                              <AntInput
+                                placeholder="Deduction Name"
+                                value={deduction.name}
+                                onChange={(e) =>
+                                  breakdown.updateDeduction(idx, 'name', e.target.value)
+                                }
+                              />
+                              <InputNumber
+                                style={{ width: 130 }}
+                                min={0}
+                                prefix="₹"
+                                placeholder="Amount"
+                                value={deduction.amount}
+                                onChange={(val) =>
+                                  breakdown.updateDeduction(idx, 'amount', Number(val || 0))
+                                }
+                              />
+                              {formData.deductions.length > 1 && (
+                                <Button
+                                  type="text"
+                                  danger
+                                  size="small"
+                                  icon={<Trash2 size={14} />}
+                                  onClick={() => breakdown.removeDeduction(idx)}
+                                />
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                        <Divider style={{ margin: '12px 0' }} />
+                        <div className="flex justify-between font-bold text-xs text-gray-900">
+                          <span>Total Deductions</span>
+                          <span className="font-mono">
+                            ₹{breakdown.totalDeductions.toLocaleString('en-IN')}
+                          </span>
+                        </div>
+                      </Card>
+                    </Col>
+                  </Row>
+
+                  {/* Statutory Tax & Projected TDS Widget */}
                   <Card
                     size="small"
-                    className="bg-surface-subtle border-border-subtle rounded-xl h-full"
+                    style={{
+                      marginTop: 16,
+                      borderRadius: 12,
+                      borderColor: '#FCD34D',
+                      background: '#FFFBEB',
+                    }}
                     title={
-                      <span className="font-bold text-foreground text-sm flex items-center gap-1.5">
-                        <IndianRupee size={16} className="text-red-600" /> Deductions
-                      </span>
+                      <div className="flex items-center gap-2.5 py-1">
+                        <div className="p-1.5 bg-amber-500 text-white rounded-lg">
+                          <Calculator size={16} />
+                        </div>
+                        <div>
+                          <Space size={6} wrap>
+                            <span className="text-sm font-bold text-gray-900">
+                              Statutory Tax & TDS Computation ({formData.taxRegime || 'New Regime'})
+                            </span>
+                            {Boolean(
+                              selectedEmployeeObj?.isMidYearJoiner ??
+                              selectedEmployeeObj?.is_mid_year_joiner
+                            ) && <Tag color="gold">Mid-Year Joiner</Tag>}
+                            <Tag color={deductIncomeTax ? 'success' : 'default'}>
+                              {deductIncomeTax ? 'TDS Deducted' : 'TDS Not Deducted'}
+                            </Tag>
+                          </Space>
+                          <div className="text-xs font-normal text-gray-600">
+                            Est. Annual CTC: ₹{Number(estimatedAnnualGross).toLocaleString('en-IN')}{' '}
+                            • Taxable: ₹
+                            {Number(liveTaxResult?.netTaxableIncome || 0).toLocaleString('en-IN')}
+                          </div>
+                        </div>
+                      </div>
                     }
                     extra={
-                      <Space size={8}>
-                        <Checkbox
-                          checked={deductIncomeTax}
-                          onChange={(e) => handleToggleDeductIncomeTax(e.target.checked)}>
-                          <span className="text-xs font-medium">Deduct TDS</span>
-                        </Checkbox>
-                        <Button size="small" icon={<Plus size={13} />} onClick={addDeduction}>
-                          Add Line
+                      <Space size={8} wrap>
+                        <Button
+                          size="small"
+                          icon={<FileSpreadsheet size={13} className="text-emerald-600" />}
+                          onClick={() => setShowTaxProjectionModal(true)}>
+                          Tax Projection Sheet
                         </Button>
+                        <Button
+                          type="primary"
+                          size="small"
+                          icon={<Sparkles size={13} />}
+                          disabled={!liveTaxResult || liveTaxResult.projectedMonthlyTds === 0}
+                          onClick={handleApplyTds}
+                          style={{ backgroundColor: '#D97706', borderColor: '#D97706' }}>
+                          Apply TDS (₹
+                          {Number(liveTaxResult?.projectedMonthlyTds || 0).toLocaleString('en-IN')})
+                        </Button>
+                        <Button
+                          size="small"
+                          type="text"
+                          icon={
+                            showTaxCalculator ? <ChevronUp size={15} /> : <ChevronDown size={15} />
+                          }
+                          onClick={() => setShowTaxCalculator(!showTaxCalculator)}
+                        />
                       </Space>
                     }>
-                    <div className="space-y-2.5">
-                      {formData.deductions.map((deduction, idx) => (
-                        <div key={idx} className="flex gap-2 items-center">
-                          <AntInput
-                            placeholder="Deduction Name"
-                            value={deduction.name}
-                            onChange={(e) => updateDeduction(idx, 'name', e.target.value)}
-                          />
-                          <InputNumber
-                            style={{ width: 130 }}
-                            min={0}
-                            prefix="₹"
-                            placeholder="Amount"
-                            value={deduction.amount}
-                            onChange={(val) => updateDeduction(idx, 'amount', Number(val || 0))}
-                          />
-                          {formData.deductions.length > 1 && (
-                            <Button
-                              type="text"
-                              danger
+                    {showTaxCalculator && liveTaxResult && (
+                      <div className="space-y-3">
+                        <Row gutter={[12, 12]}>
+                          <Col xs={12} md={6}>
+                            <Card size="small">
+                              <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400">
+                                Standard Deduction
+                              </span>
+                              <p className="text-sm font-bold text-gray-800 mt-0.5 mb-0">
+                                ₹{liveTaxResult.standardDeduction.toLocaleString('en-IN')}
+                              </p>
+                            </Card>
+                          </Col>
+                          <Col xs={12} md={6}>
+                            <Card size="small">
+                              <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400">
+                                Total Annual Tax
+                              </span>
+                              <p className="text-sm font-bold text-gray-800 mt-0.5 mb-0">
+                                ₹{liveTaxResult.totalAnnualTax.toLocaleString('en-IN')}
+                              </p>
+                            </Card>
+                          </Col>
+                          <Col xs={12} md={6}>
+                            <Card size="small">
+                              <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400">
+                                Cess (4%)
+                              </span>
+                              <p className="text-sm font-bold text-gray-800 mt-0.5 mb-0">
+                                ₹{liveTaxResult.healthAndEducationCess.toLocaleString('en-IN')}
+                              </p>
+                            </Card>
+                          </Col>
+                          <Col xs={12} md={6}>
+                            <Card
                               size="small"
-                              icon={<Trash2 size={14} />}
-                              onClick={() => removeDeduction(idx)}
-                            />
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                    <Divider style={{ margin: '12px 0' }} />
-                    <div className="flex justify-between font-bold text-xs text-gray-900">
-                      <span>Total Deductions</span>
-                      <span className="font-mono">₹{totalDeductions.toLocaleString('en-IN')}</span>
-                    </div>
-                  </Card>
-                </Col>
-              </Row>
+                              style={{ background: '#FEF3C7', borderColor: '#FDE68A' }}>
+                              <span className="text-[10px] uppercase font-bold tracking-wider text-amber-900">
+                                Projected Monthly TDS
+                              </span>
+                              <p className="text-sm font-extrabold text-amber-700 font-mono mt-0.5 mb-0">
+                                ₹{liveTaxResult.projectedMonthlyTds.toLocaleString('en-IN')}/mo
+                              </p>
+                            </Card>
+                          </Col>
+                        </Row>
 
-              {/* Statutory Tax & Projected TDS Widget */}
-              <Card
-                size="small"
-                style={{
-                  marginTop: 16,
-                  borderRadius: 12,
-                  borderColor: '#FCD34D',
-                  background: '#FFFBEB',
-                }}
-                title={
-                  <div className="flex items-center gap-2.5 py-1">
-                    <div className="p-1.5 bg-amber-500 text-white rounded-lg">
-                      <Calculator size={16} />
-                    </div>
-                    <div>
-                      <Space size={6} wrap>
-                        <span className="text-sm font-bold text-gray-900">
-                          Statutory Tax & TDS Computation ({formData.taxRegime || 'New Regime'})
-                        </span>
-                        {Boolean(
-                          selectedEmployeeObj?.isMidYearJoiner ??
-                            selectedEmployeeObj?.is_mid_year_joiner
-                        ) && <Tag color="gold">Mid-Year Joiner</Tag>}
-                        <Tag color={deductIncomeTax ? 'success' : 'default'}>
-                          {deductIncomeTax ? 'TDS Deducted' : 'TDS Not Deducted'}
-                        </Tag>
-                      </Space>
-                      <div className="text-xs font-normal text-gray-600">
-                        Est. Annual CTC: ₹{Number(estimatedAnnualGross).toLocaleString('en-IN')} •
-                        Taxable: ₹
-                        {Number(liveTaxResult?.netTaxableIncome || 0).toLocaleString('en-IN')}
+                        {liveTaxResult.rebate87A > 0 && (
+                          <Alert
+                            type="success"
+                            showIcon
+                            icon={<Sparkles size={14} />}
+                            message={
+                              <span className="text-xs">
+                                <strong>Section 87A Zero-Tax Rebate Applied:</strong> Taxable income
+                                is within the ₹
+                                {formData.taxRegime === 'Old Regime' ? '5,00,000' : '12,00,000'}{' '}
+                                statutory threshold. Net tax payable is ₹0.
+                              </span>
+                            }
+                          />
+                        )}
                       </div>
-                    </div>
-                  </div>
-                }
-                extra={
-                  <Space size={8} wrap>
-                    <Button
-                      size="small"
-                      icon={<FileSpreadsheet size={13} className="text-emerald-600" />}
-                      onClick={() => setShowTaxProjectionModal(true)}>
-                      Tax Projection Sheet
-                    </Button>
-                    <Button
-                      type="primary"
-                      size="small"
-                      icon={<Sparkles size={13} />}
-                      disabled={!liveTaxResult || liveTaxResult.projectedMonthlyTds === 0}
-                      onClick={handleApplyTds}
-                      style={{ backgroundColor: '#D97706', borderColor: '#D97706' }}>
-                      Apply TDS (₹
-                      {Number(liveTaxResult?.projectedMonthlyTds || 0).toLocaleString('en-IN')})
-                    </Button>
-                    <Button
-                      size="small"
-                      type="text"
-                      icon={showTaxCalculator ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
-                      onClick={() => setShowTaxCalculator(!showTaxCalculator)}
-                    />
-                  </Space>
-                }>
-                {showTaxCalculator && liveTaxResult && (
-                  <div className="space-y-3">
-                    <Row gutter={[12, 12]}>
-                      <Col xs={12} md={6}>
-                        <Card size="small">
-                          <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400">
-                            Standard Deduction
-                          </span>
-                          <p className="text-sm font-bold text-gray-800 mt-0.5 mb-0">
-                            ₹{liveTaxResult.standardDeduction.toLocaleString('en-IN')}
-                          </p>
-                        </Card>
+                    )}
+                  </Card>
+
+                  {/* Signatory & HR Notes Section */}
+                  <Card
+                    size="small"
+                    className="mt-4 bg-surface-subtle border-border-subtle rounded-xl"
+                    title={
+                      <Space size={8}>
+                        <UserCheck size={16} className="text-primary" />
+                        <div>
+                          <div className="text-sm font-bold text-foreground">
+                            Signatory & HR Discrepancy Note
+                          </div>
+                          <div className="text-xs font-normal text-muted">
+                            Select authorized signatory and review discrepancy note.
+                          </div>
+                        </div>
+                      </Space>
+                    }>
+                    <Form.Item
+                      label="Authorized Signatory (Admin / Super Admin / Finance Admin / HR Admin)"
+                      required
+                      extra="Only verified administrators and directors appear in this list.">
+                      <Select
+                        showSearch
+                        optionFilterProp="label"
+                        placeholder="-- Select Authorized Signatory --"
+                        value={
+                          authorizedSignatories.find(
+                            (s) =>
+                              s.name.toLowerCase() ===
+                              (formData.authorizedSignatory || '').toLowerCase()
+                          )?.key || undefined
+                        }
+                        onChange={(selectedKey) => {
+                          const selected = authorizedSignatories.find((s) => s.key === selectedKey);
+                          if (selected) {
+                            updateField('authorizedSignatory', selected.name);
+                            updateField('signatoryRole', selected.position);
+                          }
+                        }}
+                        options={authorizedSignatories.map((sig) => ({
+                          value: sig.key,
+                          label: `${sig.name} — ${sig.position}`,
+                        }))}
+                      />
+                    </Form.Item>
+
+                    <Row gutter={[16, 4]}>
+                      <Col xs={24} md={12}>
+                        <Form.Item
+                          label="Authorized Signatory Name"
+                          extra="Appears above the designation in the bottom signature block.">
+                          <AntInput
+                            value={formData.authorizedSignatory}
+                            onChange={(e) => updateField('authorizedSignatory', e.target.value)}
+                            placeholder="e.g. Seema Srivastava"
+                          />
+                        </Form.Item>
                       </Col>
-                      <Col xs={12} md={6}>
-                        <Card size="small">
-                          <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400">
-                            Total Annual Tax
-                          </span>
-                          <p className="text-sm font-bold text-gray-800 mt-0.5 mb-0">
-                            ₹{liveTaxResult.totalAnnualTax.toLocaleString('en-IN')}
-                          </p>
-                        </Card>
-                      </Col>
-                      <Col xs={12} md={6}>
-                        <Card size="small">
-                          <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400">
-                            Cess (4%)
-                          </span>
-                          <p className="text-sm font-bold text-gray-800 mt-0.5 mb-0">
-                            ₹{liveTaxResult.healthAndEducationCess.toLocaleString('en-IN')}
-                          </p>
-                        </Card>
-                      </Col>
-                      <Col xs={12} md={6}>
-                        <Card size="small" style={{ background: '#FEF3C7', borderColor: '#FDE68A' }}>
-                          <span className="text-[10px] uppercase font-bold tracking-wider text-amber-900">
-                            Projected Monthly TDS
-                          </span>
-                          <p className="text-sm font-extrabold text-amber-700 font-mono mt-0.5 mb-0">
-                            ₹{liveTaxResult.projectedMonthlyTds.toLocaleString('en-IN')}/mo
-                          </p>
-                        </Card>
+                      <Col xs={24} md={12}>
+                        <Form.Item
+                          label="Signatory Role / Designation"
+                          extra="Signatory designation or department title.">
+                          <AntInput
+                            value={formData.signatoryRole}
+                            onChange={(e) => updateField('signatoryRole', e.target.value)}
+                            placeholder="e.g. (Director) or HR Manager"
+                          />
+                        </Form.Item>
                       </Col>
                     </Row>
 
-                    {liveTaxResult.rebate87A > 0 && (
-                      <Alert
-                        type="success"
-                        showIcon
-                        icon={<Sparkles size={14} />}
-                        message={
-                          <span className="text-xs">
-                            <strong>Section 87A Zero-Tax Rebate Applied:</strong> Taxable income is
-                            within the ₹{formData.taxRegime === 'Old Regime' ? '5,00,000' : '12,00,000'}{' '}
-                            statutory threshold. Net tax payable is ₹0.
-                          </span>
-                        }
+                    <Form.Item
+                      label="HR Note & Discrepancy Instructions"
+                      style={{ marginBottom: 4 }}
+                      extra='Printed in the "HR Note" box at the bottom right of the salary slip.'>
+                      <AntInput.TextArea
+                        rows={2}
+                        value={formData.hrNote}
+                        onChange={(e) => updateField('hrNote', e.target.value)}
+                        placeholder="e.g. For any discrepancies, please contact the HR department within 3 working days."
                       />
-                    )}
-                  </div>
-                )}
-              </Card>
+                    </Form.Item>
+                  </Card>
 
-              {/* Signatory & HR Notes Section */}
-              <Card
-                size="small"
-                className="mt-4 bg-surface-subtle border-border-subtle rounded-xl"
-                title={
-                  <Space size={8}>
-                    <UserCheck size={16} className="text-primary" />
+                  {/* Net Salary Banner */}
+                  <div className="mt-4 p-4 rounded-xl bg-primary/10 border border-primary/20 flex justify-between items-center">
                     <div>
-                      <div className="text-sm font-bold text-foreground">
-                        Signatory & HR Discrepancy Note
-                      </div>
-                      <div className="text-xs font-normal text-muted">
-                        Select authorized signatory and review discrepancy note.
-                      </div>
+                      <p className="text-xs text-muted font-medium m-0">Net Payable Salary</p>
+                      <p className="text-xl font-bold font-mono text-primary mt-0.5 m-0">
+                        ₹{breakdown.netSalary.toLocaleString('en-IN')}
+                      </p>
                     </div>
-                  </Space>
-                }>
-                <Form.Item
-                  label="Authorized Signatory (Admin / Super Admin / Finance Admin / HR Admin)"
-                  required
-                  extra="Only verified administrators and directors appear in this list.">
-                  <Select
-                    showSearch
-                    optionFilterProp="label"
-                    placeholder="-- Select Authorized Signatory --"
-                    value={
-                      authorizedSignatories.find(
-                        (s) =>
-                          s.name.toLowerCase() ===
-                          (formData.authorizedSignatory || '').toLowerCase()
-                      )?.key || undefined
-                    }
-                    onChange={(selectedKey) => {
-                      const selected = authorizedSignatories.find((s) => s.key === selectedKey);
-                      if (selected) {
-                        updateField('authorizedSignatory', selected.name);
-                        updateField('signatoryRole', selected.position);
-                      }
-                    }}
-                    options={authorizedSignatories.map((sig) => ({
-                      value: sig.key,
-                      label: `${sig.name} — ${sig.position}`,
-                    }))}
-                  />
-                </Form.Item>
-
-                <Row gutter={[16, 4]}>
-                  <Col xs={24} md={12}>
-                    <Form.Item
-                      label="Authorized Signatory Name"
-                      extra="Appears above the designation in the bottom signature block.">
-                      <AntInput
-                        value={formData.authorizedSignatory}
-                        onChange={(e) => updateField('authorizedSignatory', e.target.value)}
-                        placeholder="e.g. Seema Srivastava"
-                      />
-                    </Form.Item>
-                  </Col>
-                  <Col xs={24} md={12}>
-                    <Form.Item
-                      label="Signatory Role / Designation"
-                      extra="Signatory designation or department title.">
-                      <AntInput
-                        value={formData.signatoryRole}
-                        onChange={(e) => updateField('signatoryRole', e.target.value)}
-                        placeholder="e.g. (Director) or HR Manager"
-                      />
-                    </Form.Item>
-                  </Col>
-                </Row>
-
-                <Form.Item
-                  label="HR Note & Discrepancy Instructions"
-                  style={{ marginBottom: 4 }}
-                  extra='Printed in the "HR Note" box at the bottom right of the salary slip.'>
-                  <AntInput.TextArea
-                    rows={2}
-                    value={formData.hrNote}
-                    onChange={(e) => updateField('hrNote', e.target.value)}
-                    placeholder="e.g. For any discrepancies, please contact the HR department within 3 working days."
-                  />
-                </Form.Item>
-              </Card>
-
-              {/* Net Salary Banner */}
-              <div className="mt-4 p-4 rounded-xl bg-primary/10 border border-primary/20 flex justify-between items-center">
-                <div>
-                  <p className="text-xs text-muted font-medium m-0">Net Payable Salary</p>
-                  <p className="text-xl font-bold font-mono text-primary mt-0.5 m-0">
-                    ₹{netSalary.toLocaleString('en-IN')}
-                  </p>
-                </div>
+                  </div>
+                </section>
               </div>
-            </section>
+            </Form>
           </div>
-        </Form>
-      </div>
-    </ConfigProvider>
-  </Modal>
+        </ConfigProvider>
+      </Modal>
 
       {showTaxProjectionModal && (
         <TaxProjectionModal

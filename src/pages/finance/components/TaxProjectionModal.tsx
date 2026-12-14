@@ -20,7 +20,7 @@ import {
   type TaxRegime,
   type TaxCalculationResult,
   type RegimeComparison,
-} from '@/utils/taxCalculation';
+} from '@/domain/payroll/taxCalculation';
 import { useGetUsersQuery } from '@/store/api/userSlice';
 import {
   useGetTaxProjectionQuery,

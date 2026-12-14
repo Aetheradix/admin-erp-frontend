@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   Card,
@@ -33,25 +33,32 @@ import type { ProjectTask } from '@/types/project';
 
 const { Title, Text } = Typography;
 
+interface DeptDashboardData {
+  department?: Department;
+  deptHead?: DepartmentMember;
+  workloads: EmployeeWorkload[];
+  tasks: ProjectTask[];
+}
+
 export default function DeptHeadDashboard() {
   const { deptId } = useParams<{ deptId: string }>();
   const navigate = useNavigate();
 
-  const [department, setDepartment] = useState<Department | undefined>();
-  const [deptHead, setDeptHead] = useState<DepartmentMember | undefined>();
-  const [workloads, setWorkloads] = useState<EmployeeWorkload[]>([]);
-  const [tasks, setTasks] = useState<ProjectTask[]>([]);
-
-  useEffect(() => {
-    if (deptId) {
-      const id = parseInt(deptId, 10);
-      const dept = departmentService.getDepartmentById(id);
-      setDepartment(dept);
-      setDeptHead(departmentService.getDepartmentHead(id));
-      setWorkloads(departmentService.getWorkloadsForDept(id));
-      const allTasks = projectService.getAllTasks();
-      setTasks(allTasks.filter((t: ProjectTask) => t.departmentId === id || !t.departmentId));
+  // Derived during render (was state + effect): recomputed only when the route
+  // param changes, so identity stays stable across unrelated re-renders.
+  const { department, deptHead, workloads, tasks } = useMemo<DeptDashboardData>(() => {
+    if (!deptId) {
+      return { workloads: [], tasks: [] };
     }
+    const id = parseInt(deptId, 10);
+    return {
+      department: departmentService.getDepartmentById(id),
+      deptHead: departmentService.getDepartmentHead(id),
+      workloads: departmentService.getWorkloadsForDept(id),
+      tasks: projectService
+        .getAllTasks()
+        .filter((t: ProjectTask) => t.departmentId === id || !t.departmentId),
+    };
   }, [deptId]);
 
   if (!department) {

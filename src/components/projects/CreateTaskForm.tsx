@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Form, Input, Select, Button, Row, Col } from 'antd';
 import { EmployeeSelector } from './EmployeeSelector';
 import { departmentService } from '@/services/departmentService';
+import { getIsoDateOffset } from '@/utils/date';
 
 const { TextArea } = Input;
 
@@ -29,6 +30,7 @@ export const CreateTaskForm: React.FC<CreateTaskFormProps> = ({
   loading = false,
 }) => {
   const [form] = Form.useForm();
+  const [defaultDueDate] = useState(() => getIsoDateOffset(7));
   const departments = departmentService.getDepartments();
 
   return (
@@ -39,7 +41,7 @@ export const CreateTaskForm: React.FC<CreateTaskFormProps> = ({
       initialValues={{
         priority: 'Medium',
         project_id: projectId,
-        due_date: new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0],
+        due_date: defaultDueDate,
       }}>
       <Form.Item
         name="title"

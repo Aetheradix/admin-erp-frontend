@@ -61,7 +61,7 @@ export function parseTimeToMinutes(timeStr: string): number {
   const isPM = clean.includes('PM');
   const isAM = clean.includes('AM');
 
-  let [hoursStr, minutesStr] = clean
+  const [hoursStr, minutesStr] = clean
     .replace(/(AM|PM)/g, '')
     .trim()
     .split(':');

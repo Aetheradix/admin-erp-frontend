@@ -21,7 +21,7 @@ import {
   calculateCompletionPercentage,
   type ProfileCompletionData,
 } from '@/services/employeeProfileService';
-import EmployeeProfileCompletion from '@/pages/employee-profile/EmployeeProfileCompletion';
+import EmployeeProfileCompletion from '@/components/employee-profile/EmployeeProfileCompletion';
 import { NewUserWelcomeModal } from '@/components/ui/composed/NewUserWelcomeModal';
 import { StickyNotesManager } from '@/components/sticky-notes/StickyNotesManager';
 import { FloatingMessagingDock } from '@/components/chat/FloatingMessagingDock';

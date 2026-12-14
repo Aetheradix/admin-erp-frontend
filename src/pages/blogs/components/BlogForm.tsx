@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
@@ -48,50 +48,64 @@ const CATEGORIES = [
   { label: 'Culture & HR', value: 'Culture & HR' },
 ];
 
+const buildDefaultFormData = (author?: string): Partial<Blog> => ({
+  title: '',
+  content: '',
+  category: 'Technology',
+  excerpt: '',
+  status: 'Draft',
+  featuredImage: '',
+  image_url: '',
+  author: author || 'Editorial Staff',
+  tags: ['Insights', 'Enterprise'],
+});
+
+const normalizeInitialData = (data: Blog, author?: string): Partial<Blog> => {
+  const existingImg = data.featuredImage || data.image_url || '';
+  return {
+    title: data.title || '',
+    content: data.content || '',
+    category: data.category || 'Technology',
+    excerpt: data.excerpt || '',
+    status: data.status || 'Draft',
+    featuredImage: existingImg,
+    image_url: existingImg,
+    tags:
+      Array.isArray(data.tags) && data.tags.length > 0 ? data.tags : ['Enterprise'],
+    author: data.author || author || 'Editorial Staff',
+  };
+};
+
 export const BlogForm = ({ initialData, onSubmit, isLoading }: BlogFormProps) => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploadImage, { isLoading: isUploadingImage }] = useUploadImageMutation();
 
-  const [formData, setFormData] = useState<Partial<Blog>>({
-    title: '',
-    content: '',
-    category: 'Technology',
-    excerpt: '',
-    status: 'Draft',
-    featuredImage: '',
-    image_url: '',
-    author: user?.username || 'Editorial Staff',
-    tags: ['Insights', 'Enterprise'],
-    ...initialData,
-  });
+  const [formData, setFormData] = useState<Partial<Blog>>(() =>
+    initialData ? normalizeInitialData(initialData, user?.username) : buildDefaultFormData(user?.username)
+  );
 
   const [previewUrl, setPreviewUrl] = useState<string>('');
   const [imgError, setImgError] = useState(false);
   const [imgLoaded, setImgLoaded] = useState(false);
   const [tagInput, setTagInput] = useState('');
   const [showUrlInput, setShowUrlInput] = useState(false);
-  const [imageUrlInput, setImageUrlInput] = useState('');
+  const [imageUrlInput, setImageUrlInput] = useState(
+    () => initialData?.featuredImage || initialData?.image_url || ''
+  );
 
-  // Synchronize when initialData arrives or updates
-  useEffect(() => {
+  // Synchronize when initialData arrives or updates (this used to be an effect);
+  // guarded during render so it only runs when the props actually change.
+  const [prevSync, setPrevSync] = useState<{ initialData?: Blog; user: typeof user }>({
+    initialData,
+    user,
+  });
+  if (prevSync.initialData !== initialData || prevSync.user !== user) {
+    setPrevSync({ initialData, user });
     if (initialData) {
       const existingImg = initialData.featuredImage || initialData.image_url || '';
-      setFormData({
-        title: initialData.title || '',
-        content: initialData.content || '',
-        category: initialData.category || 'Technology',
-        excerpt: initialData.excerpt || '',
-        status: initialData.status || 'Draft',
-        featuredImage: existingImg,
-        image_url: existingImg,
-        tags:
-          Array.isArray(initialData.tags) && initialData.tags.length > 0
-            ? initialData.tags
-            : ['Enterprise'],
-        author: initialData.author || user?.username || 'Editorial Staff',
-      });
+      setFormData(normalizeInitialData(initialData, user?.username));
       if (existingImg) {
         setImageUrlInput(existingImg);
         setImgError(false);
@@ -103,7 +117,7 @@ export const BlogForm = ({ initialData, onSubmit, isLoading }: BlogFormProps) =>
         author: prev.author || user.username || 'Editorial Staff',
       }));
     }
-  }, [initialData, user]);
+  }
 
   const onValueChange = <K extends keyof Blog>(key: K, value: Blog[K]) => {
     setFormData((prev) => ({

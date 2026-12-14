@@ -5,6 +5,10 @@ import App from './App.tsx';
 import MouseGlow from './components/ui/composed/MouseGlow.tsx';
 import './index.css';
 import { AppProviders } from './providers';
+import { startPermissionStorageSync } from './infrastructure/permissions/permissionStorage';
+
+// Explicit bootstrap for infrastructure side effects (dev-only permission sync).
+startPermissionStorageSync();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

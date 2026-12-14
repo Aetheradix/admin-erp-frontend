@@ -14,10 +14,25 @@ import {
   useGetLeaveTypesQuery,
   useCreateLeavePolicyMutation,
   useDeleteLeavePolicyMutation,
+  type LeavePolicy,
 } from '@/store/api/leaveSlice';
 import { showToast } from '@/components/ui/composed/Toast.utils';
 import { Button } from '@/components/ui/primitives/Button';
 import { ShieldCheck, Plus, Trash2, Repeat } from 'lucide-react';
+
+/** Values collected by the "Create Leave Policy" antd form. */
+interface LeavePolicyFormValues {
+  leave_type_id: string | number;
+  name: string;
+  yearly_quota: string | number;
+  accrual_frequency: LeavePolicy['accrual_frequency'];
+  apply_sandwich_rule?: boolean;
+  allow_half_day?: boolean;
+  allow_carry_forward?: boolean;
+  max_carry_forward_days?: string | number;
+  max_consecutive_days?: string | number;
+  min_notice_days?: string | number;
+}
 
 export function LeavePolicyStudio({ isAdmin }: { isAdmin: boolean }) {
   const { data: policies = [] } = useGetLeavePoliciesQuery();
@@ -29,7 +44,7 @@ export function LeavePolicyStudio({ isAdmin }: { isAdmin: boolean }) {
   const [showModal, setShowModal] = useState(false);
   const [form] = Form.useForm();
 
-  const handleCreatePolicy = async (values: any) => {
+  const handleCreatePolicy = async (values: LeavePolicyFormValues) => {
     try {
       await createPolicy({
         leave_type_id: Number(values.leave_type_id),
@@ -55,11 +70,12 @@ export function LeavePolicyStudio({ isAdmin }: { isAdmin: boolean }) {
       });
       setShowModal(false);
       form.resetFields();
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const apiError = err as { data?: { message?: string } } | undefined;
       showToast({
         severity: 'error',
         summary: 'Failed',
-        detail: err?.data?.message || 'Could not save policy',
+        detail: apiError?.data?.message || 'Could not save policy',
       });
     }
   };
@@ -68,11 +84,12 @@ export function LeavePolicyStudio({ isAdmin }: { isAdmin: boolean }) {
     try {
       await deletePolicy(id).unwrap();
       showToast({ severity: 'info', summary: 'Removed', detail: `Policy "${policyName}" deleted` });
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const apiError = err as { data?: { message?: string } } | undefined;
       showToast({
         severity: 'error',
         summary: 'Failed',
-        detail: err?.data?.message || 'Could not delete policy',
+        detail: apiError?.data?.message || 'Could not delete policy',
       });
     }
   };
@@ -175,7 +192,7 @@ export function LeavePolicyStudio({ isAdmin }: { isAdmin: boolean }) {
                     Half-Day OK
                   </span>
                 )}
-                {Boolean(p.allow_carry_forward) ? (
+                {p.allow_carry_forward ? (
                   <span className="px-2.5 py-1 rounded-xl bg-emerald-500/10 text-emerald-700 text-[10px] font-bold">
                     Carry-over (Max {p.max_carry_forward_days}d)
                   </span>

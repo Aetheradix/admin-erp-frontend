@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { Briefcase, CheckCircle2, FolderGit2 } from 'lucide-react';
-import { useGetProjectsQuery } from '@/store/api/projectSlice';
+import { useGetProjectsQuery } from '@/store/api/projectApiSlice';
 
 interface ProjectsCardProps {
   department?: string;

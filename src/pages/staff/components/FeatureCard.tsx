@@ -1,8 +1,17 @@
 import { Check, Plus } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/utils/cn';
 
+/** A module rendered as a permission card on the Feature Control page. */
+export interface FeatureDefinition {
+  id: string;
+  icon: LucideIcon;
+  description: string;
+  color: string;
+}
+
 interface FeatureCardProps {
-  feature: any;
+  feature: FeatureDefinition;
   departments: string[];
   isEnabled: (feature: string, dept: string) => boolean;
   onToggle: (feature: string, dept: string, active: boolean) => void;

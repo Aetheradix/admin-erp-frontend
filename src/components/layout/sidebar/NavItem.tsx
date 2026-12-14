@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { type NavItem as NavItemType } from '@/config/navItems';
 import { labelVariants } from './variants';
 import { useAuth } from '../../../hooks/useAuth';
-import { isSuperAdmin } from '@/utils/pagePermissions';
+import { isSuperAdmin } from '@/domain/permissions';
 
 const getTranslatedLabel = (label: string, t: (key: string) => string) => {
   const map: Record<string, string> = {

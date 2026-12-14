@@ -5,11 +5,13 @@ import type { NavItem } from '@/config/navItems';
 import {
   AVAILABLE_ROLES,
   getEffectivePageRoles,
+  normalizeRole,
+  type PageRoleDefinition,
+} from '@/domain/permissions';
+import {
   getStoredPagePermissions,
   saveStoredPagePermissions,
-  normalizeRole,
-  type RoleDefinition,
-} from '@/utils/pagePermissions';
+} from '@/infrastructure/permissions/permissionStorage';
 import { useGetRolesQuery } from '@/store/api/roleApiSlice';
 import { showToast } from '@/components/ui/composed/Toast.utils';
 
@@ -29,7 +31,7 @@ export function PageAccessPanel({ moduleItem, triggerRect, onClose }: PageAccess
   const { data: rolesData, isLoading: rolesLoading } = useGetRolesQuery();
 
   // Load roles directly from the backend API, falling back only when offline / not loaded
-  const combinedRoles: RoleDefinition[] = useMemo(() => {
+  const combinedRoles: PageRoleDefinition[] = useMemo(() => {
     if (rolesData?.data && rolesData.data.length > 0) {
       return rolesData.data.map((backendRole) => {
         const isSuper =
@@ -96,7 +98,7 @@ export function PageAccessPanel({ moduleItem, triggerRect, onClose }: PageAccess
 
     targetPages.forEach((page) => {
       const defaultRoles = page.roles ? page.roles.map(String) : moduleItem.roles?.map(String);
-      initial[page.path] = stored[page.path] || getEffectivePageRoles(page.path, defaultRoles);
+      initial[page.path] = stored[page.path] || getEffectivePageRoles(page.path, stored, defaultRoles);
     });
 
     return initial;

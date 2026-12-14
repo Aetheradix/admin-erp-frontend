@@ -27,6 +27,7 @@ import {
   useGetTimeSettingQuery,
   useUpdateTimeSettingMutation,
   type BackendProject,
+  type ProjectMember,
 } from '@/store/api/projectApiSlice';
 import { departmentService } from '@/services/departmentService';
 import { UserSelect } from '@/components/projects/UserSelect';
@@ -149,11 +150,13 @@ export const ProjectSettingsTab: React.FC<ProjectSettingsTabProps> = ({
     }
   };
 
+  type MemberRow = ProjectMember & { image_url?: string };
+
   const memberColumns = [
     {
       title: 'Member',
       key: 'name',
-      render: (_: unknown, record: any) => {
+      render: (_: unknown, record: MemberRow) => {
         const initials = (record.name || 'User')
           .split(' ')
           .map((n: string) => n[0])
@@ -179,7 +182,7 @@ export const ProjectSettingsTab: React.FC<ProjectSettingsTabProps> = ({
     {
       title: 'Department & Designation',
       key: 'dept',
-      render: (_: unknown, record: any) => (
+      render: (_: unknown, record: MemberRow) => (
         <span className="text-xs text-muted-foreground">
           {record.designation || 'Staff'} {record.department ? `· ${record.department}` : ''}
         </span>
@@ -201,7 +204,7 @@ export const ProjectSettingsTab: React.FC<ProjectSettingsTabProps> = ({
       title: 'Actions',
       key: 'actions',
       align: 'right' as const,
-      render: (_: unknown, record: any) => (
+      render: (_: unknown, record: MemberRow) => (
         <Popconfirm
           title="Remove Member"
           description={`Remove ${record.name} from this project?`}

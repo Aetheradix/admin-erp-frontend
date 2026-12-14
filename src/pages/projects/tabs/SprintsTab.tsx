@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { Project, Sprint, ProjectTask } from '@/types/project';
 import { Sparkles, Calendar, Plus, Play, CheckCircle2, ArrowRight } from 'lucide-react';
 import { projectService } from '@/services/projectService';
+import { getIsoDateOffset } from '@/utils/date';
 import {
   useCreateSprintMutation,
   useStartSprintMutation,
@@ -23,6 +24,10 @@ export function SprintsTab({ project, sprints, tasks = [], onSprintsUpdated }: S
   const [showNewSprintModal, setShowNewSprintModal] = useState(false);
   const [completeModalSprint, setCompleteModalSprint] = useState<Sprint | null>(null);
   const [moveToSprintId, setMoveToSprintId] = useState<number | null>(null);
+  const [defaultSprintDates] = useState(() => ({
+    startDate: getIsoDateOffset(0),
+    endDate: getIsoDateOffset(14),
+  }));
   const [form] = Form.useForm();
 
   const [createSprintApi, { isLoading: creating }] = useCreateSprintMutation();
@@ -330,8 +335,7 @@ export function SprintsTab({ project, sprints, tasks = [], onSprintsUpdated }: S
           onFinish={handleCreateSprint}
           initialValues={{
             capacity: 40,
-            startDate: new Date().toISOString().split('T')[0],
-            endDate: new Date(Date.now() + 14 * 86400000).toISOString().split('T')[0],
+            ...defaultSprintDates,
           }}>
           <Form.Item
             name="name"

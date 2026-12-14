@@ -5,7 +5,7 @@ import { X } from 'lucide-react';
 import { useAuth } from '../../../hooks/useAuth';
 import { navItems, type NavItem as NavItemType } from '@/config/navItems';
 import { Button } from '@/components/ui/primitives/Button';
-import { usePendingUsers } from '@/pages/settings/hooks/usePendingUsers';
+import { usePendingUsers } from '@/hooks/usePendingUsers';
 import { useGetDMConversationsQuery } from '@/store/api/chatSlice';
 import { SidebarLogo } from './SidebarLogo';
 import { NavSection } from './NavSection';
@@ -17,8 +17,12 @@ import {
   isSuperAdmin,
   getUserRoles,
   normalizeRole,
+  type PagePermissionMap,
+} from '@/domain/permissions';
+import {
+  getStoredPagePermissions,
   syncRemotePermissions,
-} from '@/utils/pagePermissions';
+} from '@/infrastructure/permissions/permissionStorage';
 import { usePermission } from '@/hooks/usePermission';
 import {
   getEmployeeProfile,
@@ -204,6 +208,10 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
 
   const isSuperAdminUser = isSuperAdmin(user) || isRbacSuperadmin;
 
+  // Page access rules are read from storage on every render so the sidebar
+  // reacts to permission changes (the config listener bumps `configVersion`).
+  const storedPagePermissions: PagePermissionMap = getStoredPagePermissions();
+
   // 1. Initial filter by base roles, global sections, and dynamic role permissions
   const filteredNavItems = navItems.filter((item) => {
     // Automatically hide Complete Profile once profile is 100% complete
@@ -286,7 +294,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
             if (ROUTE_RBAC_MAP[child.path]) {
               return hasPermission(ROUTE_RBAC_MAP[child.path]);
             }
-            return canAccessPage(child.path, user, child.roles?.map(String));
+            return canAccessPage(child.path, user, storedPagePermissions, child.roles?.map(String));
           })
           .map((child) => ({
             ...child,
@@ -320,14 +328,14 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
         if (ROUTE_RBAC_MAP[item.path]) {
           return hasPermission(ROUTE_RBAC_MAP[item.path]);
         }
-        return canAccessPage(item.path, user, item.roles?.map(String));
+        return canAccessPage(item.path, user, storedPagePermissions, item.roles?.map(String));
       }
 
       // Single-page module (no sub-pages, e.g. Tasks, Blogs, Gallery):
       if (ROUTE_RBAC_MAP[item.path]) {
         return hasPermission(ROUTE_RBAC_MAP[item.path]);
       }
-      return canAccessPage(item.path, user, item.roles?.map(String));
+      return canAccessPage(item.path, user, storedPagePermissions, item.roles?.map(String));
     });
 
   const activeDropdownItemPath = useMemo(() => {

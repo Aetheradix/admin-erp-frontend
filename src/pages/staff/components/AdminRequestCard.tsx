@@ -1,9 +1,10 @@
 import { User, MessageSquare, Clock, Check, X } from 'lucide-react';
 import { formatDate } from '@/utils/date';
+import type { ElevationRequest } from '../types';
 
 interface AdminRequestCardProps {
-  request: any;
-  onAction: (request: any, approve: boolean) => void;
+  request: ElevationRequest;
+  onAction: (request: ElevationRequest, approve: boolean) => void;
 }
 
 export const AdminRequestCard = ({ request, onAction }: AdminRequestCardProps) => {

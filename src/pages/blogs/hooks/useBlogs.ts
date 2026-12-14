@@ -89,7 +89,7 @@ export const useBlogs = (id?: string) => {
     blog,
     isLoading:
       isFetchingList || (Boolean(id) && isFetchingSingle && !blog) || isCreating || isUpdating,
-    isError: Boolean(id) ? isSingleError && !blog : isListError,
+    isError: id ? isSingleError && !blog : isListError,
     handleSave,
     handleDelete,
     navigate,

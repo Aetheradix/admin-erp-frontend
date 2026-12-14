@@ -1,7 +1,7 @@
 import type { RoleItem } from '@/store/api/roleApiSlice';
 import type { StaffMember } from '@/types/models';
 import type { User } from '@/types/auth';
-import { getUserRoles, isSuperAdmin } from '@/utils/pagePermissions';
+import { getUserRoles, isSuperAdmin } from '@/domain/permissions';
 import type { ChangedField, EditUserForm, OptionItem, UserRecord, UsersTab } from '../types';
 
 export type ApiUser = StaffMember & {

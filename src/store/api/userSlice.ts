@@ -2,6 +2,13 @@ import type { StaffMember } from '@/types/models';
 import { apiSlice } from './apiSlice';
 import { mapStaffMember } from './mappers';
 
+export type UpdateStaffPayload = Omit<Partial<StaffMember>, 'roles'> & {
+  id: string | number;
+  roles?: Array<{ id?: number | string; name: string; is_system?: boolean }>;
+  roleIds?: number[];
+  roleNames?: string[];
+};
+
 export const userSlice = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
     getUsers: builder.query<StaffMember[], void>({
@@ -22,7 +29,7 @@ export const userSlice = apiSlice.injectEndpoints({
       }),
       invalidatesTags: ['User'],
     }),
-    updateStaff: builder.mutation<StaffMember, Partial<StaffMember> & { id: string | number }>({
+    updateStaff: builder.mutation<StaffMember, UpdateStaffPayload>({
       query: (staff) => ({
         url: `/users/${staff.id}`,
         method: 'PUT',

@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react';
 import { PageHeader } from '@/components/ui/composed/PageHeader';
 import { CalloutBanner } from '@/components/ui/composed/CalloutBanner';
-import { EmptySlate } from '@/components/ui/composed/EmptySlate';
+import { EmptyState } from '@/components/ui/composed/EmptyState';
 import { OrgChart } from './components/OrgChart';
 import { ProjectCard } from './components/ProjectCard';
 import type { Node } from './hooks/mockStats';
@@ -101,7 +101,7 @@ export function StatsPage() {
                 <ProjectCard key={project.id} project={project} />
               ))}
               {archivedProjects.length === 0 && (
-                <EmptySlate
+                <EmptyState
                   variant="ghost"
                   icon={ArchiveIcon}
                   title="Archive is clean"

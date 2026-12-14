@@ -21,6 +21,7 @@ import { EmployeeSelector } from './EmployeeSelector';
 import { useGetTeamsQuery, useGetTeamMembersQuery } from '@/store/api/teamsApiSlice';
 import type { Team } from '@/store/api/teamsApiSlice';
 import { useGetOrganizationHierarchyQuery } from '@/store/api/organizationApiSlice';
+import { getIsoDateOffset } from '@/utils/date';
 
 const { TextArea } = Input;
 const { Panel } = Collapse;
@@ -227,6 +228,11 @@ export const CreateProjectForm: React.FC<CreateProjectFormProps> = ({
     return teamMemberCount + individualMemberIds.length;
   }, [teamAssignments, individualMemberIds]);
 
+  const [defaultDates] = useState(() => ({
+    start_date: getIsoDateOffset(0),
+    end_date: getIsoDateOffset(45),
+  }));
+
   const handleSubmit = (values: CreateProjectFormValues) => {
     const teams = Object.values(teamAssignments);
     const payload: CreateProjectFormValues = {
@@ -245,8 +251,7 @@ export const CreateProjectForm: React.FC<CreateProjectFormProps> = ({
       onFinish={handleSubmit}
       initialValues={{
         methodology: 'scrum',
-        start_date: new Date().toISOString().split('T')[0],
-        end_date: new Date(Date.now() + 45 * 86400000).toISOString().split('T')[0],
+        ...defaultDates,
       }}>
 
       {/* ── SECTION 1: Project Basics ── */}

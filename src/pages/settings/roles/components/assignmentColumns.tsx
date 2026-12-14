@@ -4,7 +4,7 @@ import type { ColumnsType } from 'antd/es/table';
 import { Button } from '@/components/ui/primitives/Button';
 import type { RoleItem } from '@/store/api/roleApiSlice';
 import type { User } from '@/types/auth';
-import { aggregateRolePermissions, extractUserRoles, isUserSuperadmin } from '@/utils/rbac';
+import { aggregateRolePermissions, extractUserRoles, isUserSuperadmin } from '@/domain/permissions/rbac';
 import type { RoleAssignmentUser } from '../types';
 
 interface AssignmentColumnHandlers {

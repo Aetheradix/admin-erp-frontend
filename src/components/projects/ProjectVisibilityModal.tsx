@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Modal, Select, Avatar, Tag, Alert, Spin, Button } from 'antd';
 import { Building2, EyeOff, Shield, Users } from 'lucide-react';
 import type { BackendProject } from '@/store/api/projectApiSlice';
@@ -10,6 +10,10 @@ export interface HiddenFromPayload {
   departments: number[];
   users: number[];
   roles: number[];
+}
+
+interface VisibilityDraft extends HiddenFromPayload {
+  sessionKey: string;
 }
 
 interface ProjectVisibilityModalProps {
@@ -38,16 +42,28 @@ export const ProjectVisibilityModal: React.FC<ProjectVisibilityModalProps> = ({
     { skip: !open }
   );
 
-  const [hiddenDepartments, setHiddenDepartments] = useState<number[]>([]);
-  const [hiddenUsers, setHiddenUsers] = useState<number[]>([]);
-  const [hiddenRoles, setHiddenRoles] = useState<number[]>([]);
+  const sessionKey = open && project
+    ? `${project.project_id}:${JSON.stringify(project.hidden_from ?? {})}`
+    : 'closed';
+  const [draft, setDraft] = useState<VisibilityDraft | null>(null);
 
-  useEffect(() => {
-    if (!open || !project) return;
-    setHiddenDepartments(project.hidden_from?.departments ?? []);
-    setHiddenUsers(project.hidden_from?.users ?? []);
-    setHiddenRoles(project.hidden_from?.roles ?? []);
-  }, [open, project]);
+  const activeDraft = draft?.sessionKey === sessionKey ? draft : null;
+  const hiddenDepartments = activeDraft?.departments ?? project?.hidden_from?.departments ?? [];
+  const hiddenUsers = activeDraft?.users ?? project?.hidden_from?.users ?? [];
+  const hiddenRoles = activeDraft?.roles ?? project?.hidden_from?.roles ?? [];
+
+  const updateDraft = (patch: Partial<HiddenFromPayload>) => {
+    setDraft({
+      sessionKey,
+      departments: patch.departments ?? hiddenDepartments,
+      users: patch.users ?? hiddenUsers,
+      roles: patch.roles ?? hiddenRoles,
+    });
+  };
+
+  const setHiddenDepartments = (departments: number[]) => updateDraft({ departments });
+  const setHiddenUsers = (users: number[]) => updateDraft({ users });
+  const setHiddenRoles = (roles: number[]) => updateDraft({ roles });
 
   const departmentOptions = useMemo(
     () =>

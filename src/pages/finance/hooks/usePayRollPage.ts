@@ -1,4 +1,16 @@
 import { useMemo, useState } from 'react';
+import type {
+  BreakdownItem,
+  PayrollRecord,
+  SalarySlipFormData,
+  PayrollStats,
+} from '../payroll/types';
+export type {
+  BreakdownItem,
+  PayrollRecord,
+  SalarySlipFormData,
+  PayrollStats,
+} from '../payroll/types';
 import {
   useGetAllSalarySlipsQuery,
   useCreateSalarySlipMutation,
@@ -10,60 +22,7 @@ import {
   isProfessionalTaxName,
   isIncomeTaxTdsName,
   isProvidentFundName,
-} from '../components/SalarySlipForm';
-
-export interface BreakdownItem {
-  name: string;
-  amount: number;
-}
-
-export interface PayrollRecord {
-  id: number | string;
-  employeeId: number | string;
-  employeeName: string;
-  position: string;
-  base: number;
-  bonus: number;
-  total: number;
-  date: string; // monthYear
-  payPeriod?: string;
-  paySlipNo?: string;
-  accountNumber?: string;
-  paidDays: number;
-  lopDays: number;
-  earnings: BreakdownItem[];
-  deductions: BreakdownItem[];
-  authorizedSignatory?: string;
-  signatoryRole?: string;
-  hrNote?: string;
-}
-
-export interface SalarySlipFormData {
-  employeeId: number | string;
-  userId?: number | string;
-  employeeName: string;
-  position?: string;
-  monthYear: string;
-  payPeriod?: string;
-  paySlipNo?: string;
-  accountNumber?: string;
-  paidDays: number | string;
-  lopDays?: number | string;
-  basePay?: number;
-  bonusPay?: number;
-  earnings: BreakdownItem[];
-  deductions: BreakdownItem[];
-  authorizedSignatory?: string;
-  signatoryRole?: string;
-  hrNote?: string;
-}
-
-export interface PayrollStats {
-  totalPayroll: number;
-  totalBasePay: number;
-  totalBonus: number;
-  recordCount: number;
-}
+} from '../payroll/utils/deductions';
 
 export const usePayrollPage = () => {
   // 1. Fetch Salary Slips Query

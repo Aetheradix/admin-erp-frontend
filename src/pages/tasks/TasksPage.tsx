@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PageHeader } from '@/components/ui/composed/PageHeader';
 import { Tabs } from '@/components/ui/primitives/Tabs';
@@ -44,6 +44,29 @@ interface Task {
   duration: string;
   assigneeTo: number | null;
 }
+
+/**
+ * Backend rows may still carry legacy aliases (`user_id`, `user_name`,
+ * `project_id`, `project_name`, `title`) that the mapped `StaffMember` and
+ * `Project` interfaces do not declare; the option builders read them
+ * defensively, so they are spelled out here instead of `any`.
+ */
+type UserOptionRow = {
+  id?: string | number;
+  user_id?: string | number;
+  name?: string;
+  username?: string;
+  user_name?: string;
+  email?: string;
+};
+
+type ProjectOptionRow = {
+  id?: string | number;
+  project_id?: string | number;
+  name?: string;
+  title?: string;
+  project_name?: string;
+};
 //
 
 const initialTasks: Task[] = [
@@ -231,37 +254,41 @@ export function TasksPage() {
   const [createTaskMutation] = useCreateTaskRealMutation();
   const [updateTaskMutation] = useUpdateTaskRealMutation();
 
-  useEffect(() => {
-    if (realTasksData && realTasksData.length > 0) {
-      const mapped = realTasksData.map((bt: BackendTask): Task => {
-        let mappedStatus: Task['status'] = 'Pending';
-        if (bt.task_status === 'Completed' || bt.task_status === 'Done') mappedStatus = 'Done';
-        else if (bt.task_status === 'In Progress' || bt.task_status === 'On-Going')
-          mappedStatus = 'In Progress';
-        else mappedStatus = 'To Do';
+  // Map backend tasks into the local board whenever a fresh list arrives (this
+  // used to be an effect); guarded during render so it only runs when a new
+  // non-empty payload shows up.
+  const [syncedTasksData, setSyncedTasksData] = useState<typeof realTasksData | null>(null);
+  if (realTasksData.length > 0 && syncedTasksData !== realTasksData) {
+    setSyncedTasksData(realTasksData);
+    const mapped = realTasksData.map((bt: BackendTask): Task => {
+      let mappedStatus: Task['status'] = 'Pending';
+      if (bt.task_status === 'Completed' || bt.task_status === 'Done') mappedStatus = 'Done';
+      else if (bt.task_status === 'In Progress' || bt.task_status === 'On-Going')
+        mappedStatus = 'In Progress';
+      else mappedStatus = 'To Do';
 
-        return {
-          id: bt.task_id,
-          title: bt.task_title,
-          description: bt.task_description || '',
-          assignee: bt.allocated_by || 1,
-          priority: (bt.priority as Task['priority']) || 'Medium',
-          dueDate: bt.due_date ? String(bt.due_date).split('T')[0] : '',
-          status: mappedStatus,
-          project: bt.project_id || 1,
-          duration: bt.duration ? `${bt.duration} Days` : '3 Days',
-          assigneeTo: bt.allocated_to || null,
-        };
-      });
-      setTasks(mapped);
-    }
-  }, [realTasksData]);
+      return {
+        id: bt.task_id,
+        title: bt.task_title,
+        description: bt.task_description || '',
+        assignee: bt.allocated_by || 1,
+        priority: (bt.priority as Task['priority']) || 'Medium',
+        dueDate: bt.due_date ? String(bt.due_date).split('T')[0] : '',
+        status: mappedStatus,
+        project: bt.project_id || 1,
+        duration: bt.duration ? `${bt.duration} Days` : '3 Days',
+        assigneeTo: bt.allocated_to || null,
+      };
+    });
+    setTasks(mapped);
+  }
 
   const users = useMemo(() => {
     if (!usersData?.length) return [];
-    return usersData.map((u: any) => {
-      const id = Number(u.id ?? u.user_id ?? 0);
-      const name = u.name || u.username || u.user_name || u.email || `User #${id}`;
+    return usersData.map((u) => {
+      const row = u as UserOptionRow;
+      const id = Number(row.id ?? row.user_id ?? 0);
+      const name = row.name || row.username || row.user_name || row.email || `User #${id}`;
       return {
         label: name,
         value: id,
@@ -271,9 +298,10 @@ export function TasksPage() {
 
   const projects = useMemo(() => {
     if (!projectsData?.length) return [];
-    return projectsData.map((p: any) => {
-      const id = Number(p.id ?? p.project_id ?? 0);
-      const name = p.name || p.title || p.project_name || `Project #${id}`;
+    return projectsData.map((p) => {
+      const row = p as ProjectOptionRow;
+      const id = Number(row.id ?? row.project_id ?? 0);
+      const name = row.name || row.title || row.project_name || `Project #${id}`;
       return {
         label: name,
         value: id,

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { usePermission } from '@/hooks/usePermission';
-import { Forbidden403Page } from '@/pages/error/Forbidden403Page';
+import { Forbidden403Page } from '@/components/error/Forbidden403Page';
 
 interface RoutePermissionGuardProps {
   permission: string | string[];

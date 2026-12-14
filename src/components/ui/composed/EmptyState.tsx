@@ -1,48 +1,52 @@
-import { InboxOutlined } from '@ant-design/icons';
-import { Button } from '../primitives/Button';
+import type { ReactNode } from 'react';
+import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/utils/cn';
-import { resolvePrimeIcon } from '@/utils/primeIcon';
 
-interface EmptyStateProps {
+export interface EmptyStateProps {
+  icon: LucideIcon;
   title: string;
-  description: string;
-  icon?: string;
-  action?: {
-    label: string;
-    onClick: () => void;
-  };
+  message: ReactNode;
+  variant?: 'card' | 'ghost';
+  action?: ReactNode;
   className?: string;
 }
 
-export const EmptyState = ({
+export function EmptyState({
+  icon: Icon,
   title,
-  description,
-  icon = 'pi pi-inbox',
+  message,
+  variant = 'card',
   action,
   className,
-}: EmptyStateProps) => {
-  const resolvedIcon = resolvePrimeIcon(icon) ?? <InboxOutlined />;
+}: EmptyStateProps) {
+  if (variant === 'ghost') {
+    return (
+      <div
+        className={cn(
+          'col-span-full py-20 flex flex-col items-center justify-center text-center opacity-40',
+          className
+        )}>
+        <Icon size={48} />
+        <p className="text-sm font-black mt-4">{title}</p>
+        {action}
+      </div>
+    );
+  }
 
   return (
     <div
       className={cn(
-        'flex flex-col items-center justify-center p-12 text-center rounded-shell bg-surface-subtle border border-dashed border-border-strong',
+        'col-span-full py-32 flex flex-col items-center justify-center text-center gap-6 bg-white/50 backdrop-blur-sm rounded-[48px] border-2 border-dashed border-border-strong',
         className
       )}>
-      <div className="w-16 h-16 rounded-full bg-white shadow-soft flex items-center justify-center mb-6 text-3xl text-primary/60">
-        {resolvedIcon}
+      <div className="w-24 h-24 rounded-full bg-surface-subtle flex items-center justify-center text-muted/30">
+        <Icon size={48} />
       </div>
-      <h3 className="text-xl font-bold text-foreground mb-2">{title}</h3>
-      <p className="text-muted max-w-sm mb-8">{description}</p>
-      {action && (
-        <Button
-          label={action.label}
-          onClick={action.onClick}
-          icon="pi pi-plus"
-          variant="primary"
-          className="rounded-full px-8"
-        />
-      )}
+      <div className="max-w-md px-6">
+        <h3 className="text-2xl font-black text-foreground mb-2">{title}</h3>
+        <p className="text-muted font-medium leading-relaxed">{message}</p>
+        {action}
+      </div>
     </div>
   );
-};
+}

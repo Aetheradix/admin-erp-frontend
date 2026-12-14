@@ -25,63 +25,114 @@ import {
 } from '@/store/api/settingslice';
 import { showToast } from '@/components/ui/composed/Toast.utils';
 
-export const PayrollSettingsSection: React.FC = () => {
-  const [settings, setSettings] = useState<PayrollSettings>(getStoredPayrollSettings);
-  const [customDays, setCustomDays] = useState<number>(10);
-  const [financialYear, setFinancialYear] = useState<string>('2026-2027');
-  const [cessPercent, setCessPercent] = useState<number>(4);
+/** Shape of the payroll settings document returned by the backend. */
+interface BackendPayrollPayload {
+  enabledPayPeriods?: string[];
+  payPeriodConfigs?: {
+    weekly?: { enabled?: boolean };
+    biweekly?: { enabled?: boolean };
+    'semi-monthly'?: { enabled?: boolean };
+    monthly?: { enabled?: boolean };
+    custom?: { enabled?: boolean; customDays?: number | string };
+  };
+  taxSettings?: {
+    financialYear?: string;
+    cessPercent?: number | string;
+    defaultRegime?: string;
+    standardDeductionNew?: number | string;
+    standardDeductionOld?: number | string;
+    rebateThresholdNew?: number | string;
+    rebateThresholdOld?: number | string;
+  };
+  defaultPayPeriod?: string;
+}
 
+/** Merge the backend document into the locally stored settings (pure). */
+const mergeBackendIntoSettings = (
+  prev: PayrollSettings,
+  bData: BackendPayrollPayload
+): PayrollSettings => {
+  const nextEnabled = { ...prev.enabledPayPeriods };
+  if (Array.isArray(bData.enabledPayPeriods)) {
+    nextEnabled.weekly = bData.enabledPayPeriods.includes('weekly');
+    nextEnabled.biweekly = bData.enabledPayPeriods.includes('biweekly');
+    nextEnabled.semiMonthly = bData.enabledPayPeriods.includes('semi-monthly');
+    nextEnabled.monthly = bData.enabledPayPeriods.includes('monthly');
+    nextEnabled.custom = bData.enabledPayPeriods.includes('custom');
+  } else if (bData.payPeriodConfigs) {
+    if (bData.payPeriodConfigs.weekly?.enabled !== undefined)
+      nextEnabled.weekly = Boolean(bData.payPeriodConfigs.weekly.enabled);
+    if (bData.payPeriodConfigs.biweekly?.enabled !== undefined)
+      nextEnabled.biweekly = Boolean(bData.payPeriodConfigs.biweekly.enabled);
+    if (bData.payPeriodConfigs['semi-monthly']?.enabled !== undefined)
+      nextEnabled.semiMonthly = Boolean(bData.payPeriodConfigs['semi-monthly'].enabled);
+    if (bData.payPeriodConfigs.monthly?.enabled !== undefined)
+      nextEnabled.monthly = Boolean(bData.payPeriodConfigs.monthly.enabled);
+    if (bData.payPeriodConfigs.custom?.enabled !== undefined)
+      nextEnabled.custom = Boolean(bData.payPeriodConfigs.custom.enabled);
+  }
+
+  const tax = bData.taxSettings || {};
+
+  return {
+    ...prev,
+    enabledPayPeriods: nextEnabled,
+    defaultPayPeriod: (bData.defaultPayPeriod as PayPeriodType) || prev.defaultPayPeriod,
+    defaultTaxRegime:
+      tax.defaultRegime === 'old' || tax.defaultRegime === 'Old Regime'
+        ? 'Old Regime'
+        : 'New Regime',
+    standardDeductionNew: Number(tax.standardDeductionNew) || prev.standardDeductionNew,
+    standardDeductionOld: Number(tax.standardDeductionOld) || prev.standardDeductionOld,
+    rebateLimitNewRegime: Number(tax.rebateThresholdNew) || prev.rebateLimitNewRegime,
+    rebateLimitOldRegime: Number(tax.rebateThresholdOld) || prev.rebateLimitOldRegime,
+  };
+};
+
+export const PayrollSettingsSection: React.FC = () => {
   const { data: backendData, isLoading: isFetching, refetch } = useGetPayrollSettingsQuery();
   const [updatePayrollSettings, { isLoading: isSaving }] = useUpdatePayrollSettingsMutation();
 
-  // Populate from backend if available
-  useEffect(() => {
-    if (backendData) {
-      const bData = backendData.data || backendData;
-      setSettings((prev) => {
-        const nextEnabled = { ...prev.enabledPayPeriods };
-        if (Array.isArray(bData.enabledPayPeriods)) {
-          nextEnabled.weekly = bData.enabledPayPeriods.includes('weekly');
-          nextEnabled.biweekly = bData.enabledPayPeriods.includes('biweekly');
-          nextEnabled.semiMonthly = bData.enabledPayPeriods.includes('semi-monthly');
-          nextEnabled.monthly = bData.enabledPayPeriods.includes('monthly');
-          nextEnabled.custom = bData.enabledPayPeriods.includes('custom');
-        } else if (bData.payPeriodConfigs) {
-          if (bData.payPeriodConfigs.weekly?.enabled !== undefined)
-            nextEnabled.weekly = Boolean(bData.payPeriodConfigs.weekly.enabled);
-          if (bData.payPeriodConfigs.biweekly?.enabled !== undefined)
-            nextEnabled.biweekly = Boolean(bData.payPeriodConfigs.biweekly.enabled);
-          if (bData.payPeriodConfigs['semi-monthly']?.enabled !== undefined)
-            nextEnabled.semiMonthly = Boolean(bData.payPeriodConfigs['semi-monthly'].enabled);
-          if (bData.payPeriodConfigs.monthly?.enabled !== undefined)
-            nextEnabled.monthly = Boolean(bData.payPeriodConfigs.monthly.enabled);
-          if (bData.payPeriodConfigs.custom?.enabled !== undefined)
-            nextEnabled.custom = Boolean(bData.payPeriodConfigs.custom.enabled);
-        }
+  // The backend document, when it has already been fetched. It is read during
+  // render so the initial state below reflects it exactly like the previous
+  // "populate from backend" effect did when it ran after mount.
+  const backendPayload: BackendPayrollPayload | null = backendData
+    ? backendData.data || backendData
+    : null;
 
-        const tax = bData.taxSettings || {};
-        if (tax.financialYear) setFinancialYear(tax.financialYear);
-        if (tax.cessPercent !== undefined) setCessPercent(Number(tax.cessPercent));
-        if (bData.payPeriodConfigs?.custom?.customDays) {
-          setCustomDays(Number(bData.payPeriodConfigs.custom.customDays));
-        }
+  const [settings, setSettings] = useState<PayrollSettings>(() => {
+    const stored = getStoredPayrollSettings();
+    return backendPayload ? mergeBackendIntoSettings(stored, backendPayload) : stored;
+  });
+  const [customDays, setCustomDays] = useState<number>(() =>
+    backendPayload?.payPeriodConfigs?.custom?.customDays
+      ? Number(backendPayload.payPeriodConfigs.custom.customDays)
+      : 10
+  );
+  const [financialYear, setFinancialYear] = useState<string>(
+    () => backendPayload?.taxSettings?.financialYear || '2026-2027'
+  );
+  const [cessPercent, setCessPercent] = useState<number>(() =>
+    backendPayload?.taxSettings?.cessPercent !== undefined
+      ? Number(backendPayload.taxSettings.cessPercent)
+      : 4
+  );
 
-        return {
-          ...prev,
-          enabledPayPeriods: nextEnabled,
-          defaultPayPeriod: (bData.defaultPayPeriod as PayPeriodType) || prev.defaultPayPeriod,
-          defaultTaxRegime:
-            tax.defaultRegime === 'old' || tax.defaultRegime === 'Old Regime'
-              ? 'Old Regime'
-              : 'New Regime',
-          standardDeductionNew: Number(tax.standardDeductionNew) || prev.standardDeductionNew,
-          standardDeductionOld: Number(tax.standardDeductionOld) || prev.standardDeductionOld,
-          rebateLimitNewRegime: Number(tax.rebateThresholdNew) || prev.rebateLimitNewRegime,
-          rebateLimitOldRegime: Number(tax.rebateThresholdOld) || prev.rebateLimitOldRegime,
-        };
-      });
+  // Re-merge whenever a fresh backend payload arrives (previously an effect);
+  // guarded during render so it only runs when the response identity changed.
+  const [syncedBackendData, setSyncedBackendData] = useState<unknown>(backendData);
+  if (syncedBackendData !== backendData) {
+    setSyncedBackendData(backendData);
+    if (backendPayload) {
+      const bData = backendPayload;
+      setSettings((prev) => mergeBackendIntoSettings(prev, bData));
+      if (bData.taxSettings?.financialYear) setFinancialYear(bData.taxSettings.financialYear);
+      if (bData.taxSettings?.cessPercent !== undefined)
+        setCessPercent(Number(bData.taxSettings.cessPercent));
+      if (bData.payPeriodConfigs?.custom?.customDays)
+        setCustomDays(Number(bData.payPeriodConfigs.custom.customDays));
     }
-  }, [backendData]);
+  }
 
   // Synchronize with external updates
   useEffect(() => {
@@ -190,7 +241,7 @@ export const PayrollSettingsSection: React.FC = () => {
         detail: 'Company payroll master toggles & tax rules updated successfully on backend.',
       });
       refetch();
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.warn('Backend save failed, saved locally:', err);
       saveStoredPayrollSettings(settings);
       showToast({

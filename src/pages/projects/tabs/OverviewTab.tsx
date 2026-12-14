@@ -22,7 +22,7 @@ import { ProjectProgress } from '@/components/projects/ProjectProgress';
 import { QuickLinkAvatar } from '@/components/projects/QuickLinkAvatar';
 import { getQuickLinkCategoryColor } from '@/utils/quickLinks';
 import { QuickLinkModal } from '../modals/QuickLinkModal';
-import type { ProjectProgressSource } from '@/utils/projectProgress';
+import type { ProjectProgressSource } from '@/domain/projects/projectProgress';
 import { useGetProjectDocumentSummaryQuery } from '@/features/documents/api/documentsApi';
 
 interface OverviewTabProps {

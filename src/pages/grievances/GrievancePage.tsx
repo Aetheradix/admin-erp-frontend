@@ -1,6 +1,6 @@
 import { PageHeader } from '@/components/ui/composed/PageHeader';
 import { CalloutBanner } from '@/components/ui/composed/CalloutBanner';
-import { EmptySlate } from '@/components/ui/composed/EmptySlate';
+import { EmptyState } from '@/components/ui/composed/EmptyState';
 import { ExplorerBar } from '@/components/ui/composed/ExplorerBar';
 import { Dialog } from '@/components/ui/composed/Dialog';
 import { GrievanceCard } from './components/GrievanceCard';
@@ -80,7 +80,7 @@ export function GrievancePage() {
           ))}
 
           {filteredGrievances.length === 0 && (
-            <EmptySlate
+            <EmptyState
               icon={AlertTriangle}
               title="Clear Records"
               message="No concerns match the current filter. Our environment seems to be functioning optimally!"

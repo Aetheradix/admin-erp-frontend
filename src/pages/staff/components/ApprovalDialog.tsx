@@ -2,10 +2,11 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/primitives/Button';
 import { Textarea } from '@/components/ui/primitives/Textarea';
 import { MessageSquare, AlertCircle } from 'lucide-react';
+import type { AttendanceRequest } from '@/types/models';
 
 interface ApprovalDialogProps {
   type: 'Approved' | 'Rejected';
-  request: any;
+  request: AttendanceRequest | null;
   onConfirm: (comment: string) => void;
   onCancel: () => void;
   loading?: boolean;

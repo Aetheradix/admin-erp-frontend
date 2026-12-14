@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { PageHeader } from '@/components/ui/composed/PageHeader';
 import { CalloutBanner } from '@/components/ui/composed/CalloutBanner';
-import { EmptySlate } from '@/components/ui/composed/EmptySlate';
+import { EmptyState } from '@/components/ui/composed/EmptyState';
 import { ExplorerBar } from '@/components/ui/composed/ExplorerBar';
 import { Dialog } from '@/components/ui/composed/Dialog';
 import { showToast } from '@/components/ui/composed/Toast.utils';
@@ -121,7 +121,7 @@ export function GuestPassPage() {
           ))}
 
           {filteredPasses.length === 0 && (
-            <EmptySlate
+            <EmptyState
               icon={Key}
               title="No Passive Authorizations"
               message="Currently, there are no guest passes matching your selection. Ensure guests are registered prior to arrival."

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ShieldCheck, CreditCard, CheckCircle2 } from 'lucide-react';
-import type { ProfileUserData } from '../hooks/useProfile';
+import type { ProfileUserData } from '../types';
 import type { ProfileCompletionData } from '@/services/employeeProfileService';
 import { EmployeeModelViewModal } from '@/pages/organization/components/EmployeeModelViewModal';
 

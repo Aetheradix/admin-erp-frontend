@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { Calendar, LogIn, LogOut, Settings, Shield, Sparkles } from 'lucide-react';
-import { useAttendanceToggle } from '@/shared/hooks/useAttendanceToggle';
+import { useAttendanceToggle } from '@/hooks/useAttendanceToggle';
 import type { DashboardSummaryData } from '@/types/dashboard';
 import { cn } from '@/utils/cn';
 import {

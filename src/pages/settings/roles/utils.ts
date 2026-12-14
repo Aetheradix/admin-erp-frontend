@@ -1,6 +1,6 @@
 import type { RoleItem } from '@/store/api/roleApiSlice';
 import type { StaffMember } from '@/types/models';
-import { aggregateRolePermissions, extractUserRoles, SYSTEM_ROLE_PERMISSIONS } from '@/utils/rbac';
+import { aggregateRolePermissions, extractUserRoles, SYSTEM_ROLE_PERMISSIONS } from '@/domain/permissions/rbac';
 import type { RoleAssignmentUser, RoleOption, StaffRoleObject } from './types';
 
 export function buildAvailableRoleOptions(roles: RoleItem[]): RoleOption[] {

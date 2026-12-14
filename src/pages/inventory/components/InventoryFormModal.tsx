@@ -18,7 +18,7 @@ import {
 import { useUploadImageMutation } from '@/store/api/uploadSlice';
 import { resolveImageUrl } from '@/utils/imageUrl';
 import { showToast } from '@/components/ui/composed/Toast.utils';
-import { WORLD_CURRENCIES, getCurrencySymbol, formatPriceWithCurrency } from '@/utils/currency';
+import { WORLD_CURRENCIES, getCurrencySymbol, formatPriceWithCurrency } from '@/shared/utils/currency';
 import {
   Sparkles,
   UploadCloud,

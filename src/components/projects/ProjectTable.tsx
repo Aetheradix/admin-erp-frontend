@@ -5,7 +5,7 @@ import { Calendar, Eye, EyeOff, Pencil, Trash2, AlertCircle } from 'lucide-react
 import { StatusTag } from './StatusTag';
 import { AssigneeAvatar } from './AssigneeAvatar';
 import type { BackendProject } from '@/store/api/projectApiSlice';
-import { calculateProjectProgress, projectProgressColor } from '@/utils/projectProgress';
+import { calculateProjectProgress, projectProgressColor } from '@/domain/projects/projectProgress';
 import { useHasPermission } from '@/hooks/useHasPermission';
 import { useAuth } from '@/hooks/useAuth';
 import { PROJECT_PERMISSION_KEYS, isTerminalProjectStatus } from '@/config/projectModule';

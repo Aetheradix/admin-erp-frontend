@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calculateProjectProgress, projectProgressColor } from '../src/utils/projectProgress.ts';
+import { calculateProjectProgress, projectProgressColor } from '../src/domain/projects/projectProgress.ts';
 
 test('uses completed sprints when a project has sprints', () => {
   assert.deepEqual(

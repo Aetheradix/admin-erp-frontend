@@ -1,7 +1,7 @@
 import { Dialog } from '@/components/ui/composed/Dialog';
 import { Button } from '@/components/ui/primitives/Button';
 import type { InventoryAuditLog, InventoryBookingRecord, InventoryItem } from '@/types/inventory';
-import { formatPriceWithCurrency } from '@/utils/currency';
+import { formatPriceWithCurrency } from '@/shared/utils/currency';
 import { resolveImageUrl } from '@/utils/imageUrl';
 import {
   AlertCircle,

@@ -2,7 +2,7 @@ import type { Project, Task } from '@/types/models';
 import { createGroupMap } from '@/shared/utils/lookup';
 import { PRESET_COLORS } from '../constants';
 import type { RawProjectRow } from '../types';
-import { calculateProjectProgress } from '@/utils/projectProgress';
+import { calculateProjectProgress } from '@/domain/projects/projectProgress';
 
 export function mapDashboardProjects(
   rawProjects: unknown,

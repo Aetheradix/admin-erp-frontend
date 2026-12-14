@@ -1,8 +1,7 @@
 import { useMemo } from 'react';
 import { useAuth } from './useAuth';
+import { hasTaskAdminRole } from '@/domain/permissions/roles';
 import type { Project, ProjectTask } from '@/types/project';
-
-const ADMIN_ROLES = new Set(['superadmin', 'admin', 'founder', 'hr', 'hradmin', 'manager']);
 
 export function useTaskPermissions(project?: Project | null) {
   const { user } = useAuth();
@@ -18,7 +17,7 @@ export function useTaskPermissions(project?: Project | null) {
       });
     }
 
-    const isOrgAdmin = roleNames.some((r) => ADMIN_ROLES.has(r));
+    const isOrgAdmin = hasTaskAdminRole(roleNames);
     const memberRole = project?.members?.find((m) => Number(m.userId) === Number(userId))?.role;
     const isProjectOwnerOrLead =
       Boolean(project) &&

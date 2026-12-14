@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Sparkles, Database, Share2 } from 'lucide-react';
 import { Button } from '@/components/ui/primitives/Button';
 import { InputSwitch } from '@/components/ui/primitives/Switch';
@@ -21,9 +21,13 @@ export const AdvancedSettingsSection: React.FC<AdvancedSettingsSectionProps> = (
 }) => {
   const [keyInput, setKeyInput] = useState(geminiApiKey || '');
 
-  useEffect(() => {
+  // Track the prop so a saved key flows back into the input (this used to be an
+  // effect); guarded during render so it only runs when the prop changes.
+  const [syncedGeminiKey, setSyncedGeminiKey] = useState(geminiApiKey);
+  if (syncedGeminiKey !== geminiApiKey) {
+    setSyncedGeminiKey(geminiApiKey);
     setKeyInput(geminiApiKey || '');
-  }, [geminiApiKey]);
+  }
 
   return (
     <SettingSection title="Advanced & Data">

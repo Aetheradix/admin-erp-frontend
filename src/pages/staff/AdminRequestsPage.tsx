@@ -1,5 +1,5 @@
 import { PageHeader } from '@/components/ui/composed/PageHeader';
-import { EmptySlate } from '@/components/ui/composed/EmptySlate';
+import { EmptyState } from '@/components/ui/composed/EmptyState';
 import { AdminRequestCard } from './components/AdminRequestCard';
 import { AdminRequestDialog } from './components/AdminRequestDialog';
 import { useAdminRequests } from './hooks/useAdminRequests';
@@ -36,12 +36,12 @@ export default function AdminRequestsPage() {
       />
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-        {requests.map((request: any) => (
+        {requests.map((request) => (
           <AdminRequestCard key={request.id} request={request} onAction={handleAction} />
         ))}
 
         {requests.length === 0 && (
-          <EmptySlate
+          <EmptyState
             variant="ghost"
             icon={Shield}
             title="No Pending Requests"

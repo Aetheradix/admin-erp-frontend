@@ -1,7 +1,7 @@
 import { Camera, Edit3, KeyRound } from 'lucide-react';
 import { Button } from '@/components/ui/primitives/Button';
 import { ProfileRoleBadges } from './ProfileRoleBadges';
-import type { ProfileUserData } from '../hooks/useProfile';
+import type { ProfileUserData } from '../types';
 
 export type TabType = 'overview' | 'profile' | 'organization';
 

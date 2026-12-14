@@ -9,7 +9,7 @@ import type {
   CreatePerkRequest,
   UpdatePerkRequest,
   AssignPerkRequest,
-} from '../types/perks.types';
+} from '@/types/perks';
 
 type PerkStatus = 'Active' | 'Inactive';
 

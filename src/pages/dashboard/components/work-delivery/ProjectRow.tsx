@@ -4,7 +4,7 @@ import { ArrowUpRight } from 'lucide-react';
 import type { Project } from '@/types/models';
 import { resolveProjectTagColor } from '../../utils/workDelivery';
 import { WorkDeliveryRow } from './WorkDeliveryPrimitives';
-import { projectProgressColor } from '@/utils/projectProgress';
+import { projectProgressColor } from '@/domain/projects/projectProgress';
 
 export function ProjectRow({ project }: { project: Project }) {
   const navigate = useNavigate();

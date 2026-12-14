@@ -7,7 +7,7 @@ import fs from 'node:fs';
 
 function permissionsSyncPlugin(): Plugin {
   const cacheFile = path.resolve(__dirname, '.erp_permissions.json');
-  let inMemory: Record<string, any> = {};
+  let inMemory: Record<string, unknown> = {};
 
   try {
     if (fs.existsSync(cacheFile)) {
@@ -48,10 +48,12 @@ function permissionsSyncPlugin(): Plugin {
               fs.writeFileSync(cacheFile, JSON.stringify(inMemory, null, 2));
               res.setHeader('Content-Type', 'application/json');
               res.end(JSON.stringify({ success: true }));
-            } catch (err: any) {
+            } catch (err) {
               res.statusCode = 400;
               res.setHeader('Content-Type', 'application/json');
-              res.end(JSON.stringify({ error: err.message }));
+              res.end(
+                JSON.stringify({ error: err instanceof Error ? err.message : 'Invalid payload' })
+              );
             }
           });
         } else {
