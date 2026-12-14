@@ -5,12 +5,12 @@ import { ErrorBoundary } from '@/shared/components/ui/composed/ErrorBoundary';
 import { initGlobalSyncListener } from '@/services/syncService';
 import { PageAccessGuard } from '@/app/guards/PageAccessGuard';
 
-const LoginPage = lazy(() => import('@/features/auth').then(m => ({ default: m.LoginPage })));
-const SignupPage = lazy(() => import('@/features/auth').then(m => ({ default: m.SignupPage })));
-const ForgotPasswordPage = lazy(() => import('@/features/auth').then(m => ({ default: m.ForgotPasswordPage })));
-const AdminApproval = lazy(() => import('@/features/auth').then(m => ({ default: m.AdminApproval })));
-const OnboardingPage = lazy(() => import('@/features/auth').then(m => ({ default: m.OnboardingPage })));
-const PostLoginOnboarding = lazy(() => import('@/features/auth').then(m => ({ default: m.PostLoginOnboarding })));
+const LoginPage = lazy(() => import('@/features/auth/pages/LoginPage'));
+const SignupPage = lazy(() => import('@/features/auth/pages/SignupPage'));
+const ForgotPasswordPage = lazy(() => import('@/features/auth/pages/ForgotPasswordPage'));
+const AdminApproval = lazy(() => import('@/features/auth/pages/AdminApproval'));
+const OnboardingPage = lazy(() => import('@/features/auth/pages/OnboardingPage'));
+const PostLoginOnboarding = lazy(() => import('@/features/auth/pages/PostLoginOnboarding'));
 const AppLayout = lazy(() => import('@/shared/components/layout/AppLayout'));
 const AppFeature = lazy(() => import('@/app/router/AppRouter'));
 

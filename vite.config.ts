@@ -6,7 +6,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 
 function permissionsSyncPlugin(): Plugin {
-  const cacheFile = path.resolve(__dirname, '.erp_permissions.json');
+  const cacheFile = path.resolve(import.meta.dirname, '.erp_permissions.json');
   let inMemory: Record<string, unknown> = {};
 
   try {
@@ -76,7 +76,7 @@ export default defineConfig({
   ],
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, './src'),
+      '@': path.resolve(import.meta.dirname, './src'),
     },
   },
   build: {
@@ -86,25 +86,34 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (id.includes('node_modules')) {
-            if (
-              id.includes('react') ||
-              id.includes('react-dom') ||
-              id.includes('react-router-dom')
-            ) {
-              return 'vendor-react';
-            }
-            if (
-              id.includes('primereact') ||
-              id.includes('primeicons') ||
-              id.includes('lucide-react') ||
-              id.includes('framer-motion')
-            ) {
-              return 'vendor-ui';
-            }
-            if (id.includes('chart.js')) {
-              return 'vendor-charts';
-            }
+          if (!id.includes('node_modules')) return;
+
+          if (/[/\\]node_modules[/\\](react|react-dom|react-router|react-router-dom|scheduler)[/\\]/.test(id)) {
+            return 'vendor-react';
+          }
+          if (/[/\\]node_modules[/\\]@ant-design[/\\]icons/.test(id)) {
+            return 'vendor-antd-icons';
+          }
+          if (/[/\\]node_modules[/\\](@rc-component|rc-|@emotion)[/\\]/.test(id)) {
+            return 'vendor-rc';
+          }
+          if (/[/\\]node_modules[/\\](antd|@ant-design)[/\\]/.test(id)) {
+            return 'vendor-antd';
+          }
+          if (/[/\\]node_modules[/\\](@reduxjs[/\\]toolkit|react-redux|redux|i18next|react-i18next)[/\\]/.test(id)) {
+            return 'vendor-state';
+          }
+          if (/[/\\]node_modules[/\\](primereact|primeicons|lucide-react|framer-motion)[/\\]/.test(id)) {
+            return 'vendor-ui';
+          }
+          if (/[/\\]node_modules[/\\]chart\.js[/\\]/.test(id)) {
+            return 'vendor-charts';
+          }
+          if (/[/\\]node_modules[/\\](jspdf|jspdf-autotable|html2canvas)[/\\]/.test(id)) {
+            return 'vendor-export';
+          }
+          if (/[/\\]node_modules[/\\](emoji-picker-react|quill|dompurify)[/\\]/.test(id)) {
+            return 'vendor-extras';
           }
         },
       },

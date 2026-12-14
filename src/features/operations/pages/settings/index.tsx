@@ -1,3 +1,4 @@
+import { lazy } from 'react';
 import { Routes, Route } from 'react-router-dom';
 import { SettingsPage } from './SettingsPage';
 import { RolesPage } from './RolesPage';
@@ -5,7 +6,8 @@ import { IntegrationsPage } from './IntegrationsPage';
 import { AuditLogPage } from './AuditLogPage';
 import AssignmentPermissionsPage from './AssignmentPermissionsPage';
 import { RoutePermissionGuard } from '@/app/guards/ProtectedRoute';
-import { DocTemplatesPage } from '@/features/projects';
+
+const DocTemplatesPage = lazy(() => import('@/features/projects/pages/DocTemplatesPage'));
 
 const SettingsModule = () => {
   return (
