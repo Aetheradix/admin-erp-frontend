@@ -1,0 +1,31 @@
+import { lazy } from 'react';
+
+export const BlogsModule = lazy(() => import('@/features/operations/pages/blogs'));
+export const Dashboard = lazy(() => import('@/features/analytics').then(m => ({ default: m.Dashboard })));
+export const EventsModule = lazy(() => import('@/features/operations/pages/events'));
+export const GalleryModule = lazy(() => import('@/features/operations/pages/gallery'));
+export const CareersModule = lazy(() => import('@/features/hiring').then(m => ({ default: m.CareersModule })));
+export const StaffModule = lazy(() => import('@/features/employees').then(m => ({ default: m.StaffModule })));
+export const CheckInModule = lazy(() => import('@/features/attendance').then(m => ({ default: m.CheckInModule })));
+export const AttendanceModule = lazy(() => import('@/features/attendance').then(m => ({ default: m.AttendanceModule })));
+export const FinanceModule = lazy(() => import('@/features/finance').then(m => ({ default: m.FinanceModule })));
+export const GrievanceModule = lazy(() => import('@/features/operations/pages/grievances'));
+export const AnalyticsModule = lazy(() => import('@/features/analytics').then(m => ({ default: m.AnalyticsModule })));
+export const GuestPassModule = lazy(() => import('@/features/operations/pages/guest-pass'));
+export const RulebookModule = lazy(() => import('@/features/operations/pages/rulebook'));
+export const SettingsModule = lazy(() => import('@/features/operations').then(m => ({ default: m.SettingsModule })));
+export const Profile = lazy(() => import('@/features/auth').then(m => ({ default: m.Profile })));
+export const BenefitsPerksModule = lazy(() => import('@/features/operations/pages/benefits/pages/index'));
+// New Modules
+export const OrganizationModule = lazy(() => import('@/features/employees').then(m => ({ default: m.OrganizationModule })));
+export const TeamsModule = lazy(() => import('@/features/operations/pages/teams'));
+export const UsersModule = lazy(() => import('@/features/employees').then(m => ({ default: m.UsersModule })));
+export const TasksModule = lazy(() => import('@/features/operations/pages/tasks'));
+export const ProjectsModule = lazy(() => import('@/features/projects').then(m => ({ default: m.ProjectsModule })));
+export const DepartmentsModule = lazy(() => import('@/features/employees').then(m => ({ default: m.DepartmentsModule })));
+export const InventoryModule = lazy(() => import('@/features/inventory').then(m => ({ default: m.InventoryModule })));
+export const ResourceBookingModule = lazy(() => import('@/features/operations/pages/resourcebooking'));
+export const Forbidden403Page = lazy(() => import('@/shared/components/feedback/Forbidden403Page'));
+export const ChannelsModule = lazy(() => import('@/features/operations/pages/channels'));
+export const EmployeeProfileModule = lazy(() => import('@/features/employees').then(m => ({ default: m.EmployeeProfileModule })));
+export const HiringTeamModule = lazy(() => import('@/features/hiring').then(m => ({ default: m.HiringTeamModule })));

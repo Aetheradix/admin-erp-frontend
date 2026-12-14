@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAppSelector } from '@/store/hooks';
-import { selectSettings } from '@/store/slices/settingsSlice';
-import { useAuth } from '@/hooks/useAuth';
-import { showToast } from '@/components/ui/composed/Toast.utils';
+import { useAppSelector } from '@/app/store/hooks';
+import { selectSettings } from '@/app/store/slices/settingsSlice';
+import { useAuth } from '@/features/auth';
+import { showToast } from '@/shared/components/ui/composed/Toast.utils';
 
 // Timeout duration: 30 minutes in milliseconds
 const TIMEOUT_MS = 30 * 60 * 1000;

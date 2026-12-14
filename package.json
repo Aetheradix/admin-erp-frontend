@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
     "test:unit": "node --experimental-strip-types --test \"tests/*.test.mjs\"",
+    "check:cycles": "node scripts/check-cycles.mjs",
     "lint": "eslint .",
     "preview": "vite preview",
     "format": "prettier --write .",

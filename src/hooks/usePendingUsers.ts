@@ -6,7 +6,7 @@ import {
   useGetApprovalLogsQuery,
   useSendInvitationMutation,
   type AuditLog,
-} from '@/store/api/authApiSlice';
+} from '@/features/auth';
 import type { User } from '@/types/auth';
 import type { UserRole } from '@/config/navItems';
 
