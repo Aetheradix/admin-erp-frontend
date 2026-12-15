@@ -6,13 +6,13 @@ import {
   AVAILABLE_ROLES,
   getEffectivePageRoles,
   normalizeRole,
-  type PageRoleDefinition,
-} from '@/domain/permissions';
+  type PageRoleDefinition as RoleDefinition,
+} from '@/domain/permissions/pageAccess';
 import {
   getStoredPagePermissions,
   saveStoredPagePermissions,
 } from '@/infrastructure/permissions/permissionStorage';
-// eslint-disable-next-line no-restricted-imports -- TRANSITIONAL: shared layout accesses permissions API until moved into app/permissions feature composition
+// eslint-disable-next-line no-restricted-imports -- TRANSITIONAL: shared layout composes feature widgets until this composition moves into the app layer
 import { useGetRolesQuery } from '@/features/permissions';
 import { showToast } from '@/shared/components/ui/composed/Toast.utils';
 
@@ -32,7 +32,7 @@ export function PageAccessPanel({ moduleItem, triggerRect, onClose }: PageAccess
   const { data: rolesData, isLoading: rolesLoading } = useGetRolesQuery();
 
   // Load roles directly from the backend API, falling back only when offline / not loaded
-  const combinedRoles: PageRoleDefinition[] = useMemo(() => {
+  const combinedRoles: RoleDefinition[] = useMemo(() => {
     if (rolesData?.data && rolesData.data.length > 0) {
       return rolesData.data.map((backendRole) => {
         const isSuper =
@@ -317,11 +317,11 @@ export function PageAccessPanel({ moduleItem, triggerRect, onClose }: PageAccess
                 left: position.left,
               }
         }
-        className={`pointer-events-auto w-full max-w-[490px] bg-[#121216] border border-white/12 rounded-2xl shadow-2xl shadow-black/90 flex flex-col overflow-hidden text-white backdrop-blur-2xl ${
+        className={`pointer-events-auto w-full max-w-[490px] bg-surface-elevated border border-border rounded-2xl shadow-2xl shadow-black/90 flex flex-col overflow-hidden text-foreground backdrop-blur-2xl ${
           isMobile ? 'max-h-[92vh]' : 'fixed max-h-[620px]'
         }`}>
         {/* Panel Header */}
-        <div className="relative px-5 pt-4 pb-3 border-b border-white/10 bg-gradient-to-r from-primary/10 via-white/[0.02] to-transparent">
+        <div className="relative px-5 pt-4 pb-3 border-b border-border-subtle bg-gradient-to-r from-primary/10 via-white/[0.02] to-transparent">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-primary/20 border border-primary/30 flex items-center justify-center text-primary shadow-[0_0_15px_rgba(232,88,58,0.25)] shrink-0">
@@ -329,7 +329,7 @@ export function PageAccessPanel({ moduleItem, triggerRect, onClose }: PageAccess
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <h3 className="text-base font-bold text-white tracking-tight">
+                  <h3 className="text-base font-bold text-foreground tracking-tight">
                     {moduleItem.label}
                   </h3>
                   <span className="flex items-center gap-1 text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-primary/15 text-primary border border-primary/30 tracking-wider">
@@ -337,7 +337,7 @@ export function PageAccessPanel({ moduleItem, triggerRect, onClose }: PageAccess
                     Super Admin
                   </span>
                 </div>
-                <p className="text-xs text-white/50 mt-0.5">
+                <p className="text-xs text-muted-foreground mt-0.5">
                   Live Page Visibility & Access Control
                 </p>
               </div>
@@ -345,7 +345,7 @@ export function PageAccessPanel({ moduleItem, triggerRect, onClose }: PageAccess
 
             <button
               onClick={onClose}
-              className="text-white/40 hover:text-white p-1 rounded-lg hover:bg-white/10 transition-colors"
+              className="text-muted-foreground hover:text-foreground p-1 rounded-lg hover:bg-surface-hover transition-colors"
               aria-label="Close panel">
               <X size={18} />
             </button>
@@ -353,12 +353,12 @@ export function PageAccessPanel({ moduleItem, triggerRect, onClose }: PageAccess
 
           {/* Role Filter Tabs */}
           <div className="mt-3.5 flex flex-col gap-1.5">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-white/40">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
               Configure Access For Role:
             </span>
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
               {rolesLoading && combinedRoles.length === 0 ? (
-                <div className="flex items-center gap-2 py-1 px-2 text-xs text-white/50">
+                <div className="flex items-center gap-2 py-1 px-2 text-xs text-muted-foreground">
                   <RotateCcw className="w-3.5 h-3.5 animate-spin" />
                   <span>Loading backend roles...</span>
                 </div>
@@ -376,8 +376,8 @@ export function PageAccessPanel({ moduleItem, triggerRect, onClose }: PageAccess
                       onClick={() => setSelectedRole(role.id)}
                       className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all duration-150 flex items-center gap-1.5 border ${
                         isActive
-                          ? 'bg-primary text-white border-primary shadow-[0_0_12px_rgba(232,88,58,0.35)]'
-                          : 'bg-white/5 text-white/70 border-white/10 hover:bg-white/10 hover:text-white'
+                          ? 'bg-primary text-primary-foreground border-primary shadow-sm'
+                          : 'bg-surface-subtle text-muted-foreground border-border-subtle hover:bg-surface-hover hover:text-foreground'
                       }`}>
                       {isSuper && <Lock size={10} className="text-amber-400" />}
                       <span>{role.label}</span>
@@ -390,8 +390,8 @@ export function PageAccessPanel({ moduleItem, triggerRect, onClose }: PageAccess
                 onClick={() => setSelectedRole('ALL')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all duration-150 border ${
                   selectedRole === 'ALL'
-                    ? 'bg-primary text-white border-primary shadow-[0_0_12px_rgba(232,88,58,0.35)]'
-                    : 'bg-white/5 text-white/70 border-white/10 hover:bg-white/10 hover:text-white'
+                    ? 'bg-primary text-primary-foreground border-primary shadow-sm'
+                    : 'bg-surface-subtle text-muted-foreground border-border-subtle hover:bg-surface-hover hover:text-foreground'
                 }`}>
                 All Roles Matrix
               </button>
@@ -406,23 +406,23 @@ export function PageAccessPanel({ moduleItem, triggerRect, onClose }: PageAccess
             .toLowerCase()
             .replace(/[\s_-]/g, '')
             .includes('superadmin') && (
-            <div className="px-5 pt-3 pb-2 border-b border-white/5 bg-white/[0.015]">
-              <div className="flex items-center justify-between p-2.5 rounded-xl bg-white/[0.03] border border-white/10">
+            <div className="px-5 pt-3 pb-2 border-b border-border-subtle bg-surface-subtle">
+              <div className="flex items-center justify-between p-2.5 rounded-xl bg-surface-subtle border border-border-subtle">
                 <div className="flex items-center gap-2.5">
                   <div
                     className={`w-8 h-8 rounded-lg flex items-center justify-center ${
                       isMasterRoleAllEnabled
-                        ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                        ? 'bg-emerald-500/15 text-success border border-emerald-500/30'
                         : 'bg-red-500/15 text-red-400 border border-red-500/30'
                     }`}>
                     {isMasterRoleAllEnabled ? <Eye size={16} /> : <EyeOff size={16} />}
                   </div>
                   <div>
-                    <h4 className="text-xs font-bold text-white">
+                    <h4 className="text-xs font-bold text-foreground">
                       {isMasterRoleAllEnabled ? 'Module Visible' : 'Module Hidden'} for{' '}
                       <span className="text-primary">{selectedRole}</span>
                     </h4>
-                    <p className="text-[11px] text-white/50">
+                    <p className="text-[11px] text-muted-foreground">
                       {isMasterRoleAllEnabled
                         ? 'Pages appear in sidebar for this role'
                         : 'Entire module hidden from sidebar for this role'}
@@ -435,7 +435,7 @@ export function PageAccessPanel({ moduleItem, triggerRect, onClose }: PageAccess
                   type="button"
                   onClick={() => toggleAllForSelectedRole(!isMasterRoleAllEnabled)}
                   className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                    isMasterRoleAllEnabled ? 'bg-primary' : 'bg-white/20'
+                    isMasterRoleAllEnabled ? 'bg-primary' : 'bg-border-strong'
                   }`}>
                   <span
                     className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-lg ring-0 transition duration-200 ease-in-out ${
@@ -453,14 +453,14 @@ export function PageAccessPanel({ moduleItem, triggerRect, onClose }: PageAccess
             <div className="relative">
               <Search
                 size={13}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-white/40"
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
               />
               <input
                 type="text"
                 placeholder="Filter pages in this module..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-white/5 border border-white/10 rounded-lg pl-8 pr-3 py-1.5 text-xs text-white placeholder:text-white/30 focus:outline-none focus:border-primary/50 transition-colors"
+                className="w-full bg-surface-subtle border border-border-subtle rounded-lg pl-8 pr-3 py-1.5 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary/50 transition-colors"
               />
             </div>
           </div>
@@ -468,7 +468,7 @@ export function PageAccessPanel({ moduleItem, triggerRect, onClose }: PageAccess
 
         {/* Pages Toggle List */}
         <div className="flex-1 overflow-y-auto px-5 py-3 space-y-2.5 custom-scrollbar">
-          <div className="flex items-center justify-between text-[11px] font-semibold text-white/40 uppercase tracking-wider px-1">
+          <div className="flex items-center justify-between text-[11px] font-semibold text-muted-foreground uppercase tracking-wider px-1">
             <span>Pages ({filteredPages.length})</span>
             <span>
               {selectedRole === 'ALL' ? 'Role Badges' : `Toggle Visibility (${selectedRole})`}
@@ -476,7 +476,7 @@ export function PageAccessPanel({ moduleItem, triggerRect, onClose }: PageAccess
           </div>
 
           {filteredPages.length === 0 ? (
-            <div className="text-center py-8 text-white/40 text-xs">
+            <div className="text-center py-8 text-muted-foreground text-xs">
               No matching pages found for "{searchQuery}"
             </div>
           ) : (
@@ -500,8 +500,8 @@ export function PageAccessPanel({ moduleItem, triggerRect, onClose }: PageAccess
                   key={page.path}
                   className={`p-3 rounded-xl border transition-all duration-200 ${
                     selectedRole !== 'ALL' && isAllowedForSelectedRole
-                      ? 'bg-white/[0.04] border-white/12 shadow-sm'
-                      : 'bg-white/[0.015] border-white/5 opacity-80 hover:opacity-100'
+                      ? 'bg-surface-subtle border-border shadow-sm'
+                      : 'bg-surface-subtle border-border-subtle opacity-80 hover:opacity-100'
                   }`}>
                   <div className="flex items-center justify-between gap-3">
                     <div className="min-w-0 flex-1">
@@ -510,14 +510,14 @@ export function PageAccessPanel({ moduleItem, triggerRect, onClose }: PageAccess
                           className={`w-2 h-2 rounded-full shrink-0 ${
                             selectedRole === 'ALL' || isAllowedForSelectedRole
                               ? 'bg-primary shadow-[0_0_8px_rgba(232,88,58,0.5)]'
-                              : 'bg-white/20'
+                              : 'bg-border-strong'
                           }`}
                         />
-                        <span className="text-sm font-semibold text-white truncate">
+                        <span className="text-sm font-semibold text-foreground truncate">
                           {page.label}
                         </span>
                       </div>
-                      <span className="text-[11px] text-white/40 font-mono pl-4 block truncate">
+                      <span className="text-[11px] text-muted-foreground font-mono pl-4 block truncate">
                         {page.path}
                       </span>
                     </div>
@@ -527,7 +527,7 @@ export function PageAccessPanel({ moduleItem, triggerRect, onClose }: PageAccess
                       <div className="flex items-center gap-3 shrink-0">
                         <span
                           className={`text-xs font-semibold ${
-                            isAllowedForSelectedRole ? 'text-emerald-400' : 'text-white/40'
+                            isAllowedForSelectedRole ? 'text-success' : 'text-muted-foreground'
                           }`}>
                           {isAllowedForSelectedRole ? 'Visible' : 'Hidden'}
                         </span>
@@ -547,7 +547,7 @@ export function PageAccessPanel({ moduleItem, triggerRect, onClose }: PageAccess
                             className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
                               isAllowedForSelectedRole
                                 ? 'bg-primary'
-                                : 'bg-white/20 hover:bg-white/30'
+                                : 'bg-border-strong hover:bg-surface-hover'
                             }`}>
                             <span
                               className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-lg ring-0 transition duration-200 ease-in-out ${
@@ -577,7 +577,7 @@ export function PageAccessPanel({ moduleItem, triggerRect, onClose }: PageAccess
                                   ? 'bg-amber-400/15 text-amber-300 cursor-not-allowed border border-amber-400/20'
                                   : isRoleChecked
                                     ? 'bg-primary/20 text-primary border border-primary/40 hover:bg-primary/30'
-                                    : 'bg-white/5 text-white/30 border border-white/5 hover:border-white/20'
+                                    : 'bg-surface-subtle text-muted-foreground border border-border-subtle hover:border-border-hover'
                               }`}
                               title={
                                 isLocked
@@ -600,23 +600,23 @@ export function PageAccessPanel({ moduleItem, triggerRect, onClose }: PageAccess
         </div>
 
         {/* Panel Footer */}
-        <div className="px-5 py-3 border-t border-white/10 bg-white/[0.02] flex items-center justify-between gap-3">
+        <div className="px-5 py-3 border-t border-border-subtle bg-surface-subtle flex items-center justify-between gap-3">
           <button
             type="button"
             onClick={resetAllToDefaults}
-            className="flex items-center gap-1.5 text-xs text-white/50 hover:text-white transition-colors">
+            className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors">
             <RotateCcw size={13} />
             <span>Reset Defaults</span>
           </button>
 
           <div className="flex items-center gap-2">
-            <span className="text-[10px] text-white/40 hidden sm:inline flex items-center gap-1">
+            <span className="text-[10px] text-muted-foreground hidden sm:inline flex items-center gap-1">
               <Sparkles size={11} className="text-primary" /> Auto-saved live
             </span>
             <button
               type="button"
               onClick={handleSaveAndClose}
-              className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-bold text-white bg-primary hover:bg-primary-hover shadow-[0_0_15px_rgba(232,88,58,0.35)] transition-all duration-200 active:scale-95 cursor-pointer">
+              className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-bold text-primary-foreground bg-primary hover:bg-primary-hover shadow-[0_0_15px_rgba(232,88,58,0.35)] transition-all duration-200 active:scale-95 cursor-pointer">
               <Check size={14} />
               <span>Done</span>
             </button>

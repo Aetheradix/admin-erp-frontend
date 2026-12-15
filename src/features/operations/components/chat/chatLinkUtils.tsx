@@ -54,11 +54,11 @@ export function RichChatText({ content, isMine = false }: RichChatTextProps) {
             fontWeight: 600,
             textDecoration: 'none',
             verticalAlign: 'baseline',
-            background: isMine ? 'rgba(255,255,255,0.22)' : 'rgba(99,102,241,0.16)',
-            color: isMine ? '#ffffff' : '#818cf8',
+            background: isMine ? 'rgba(255,255,255,0.22)' : 'var(--accent-soft)',
+            color: isMine ? 'var(--accent-contrast)' : 'var(--accent)',
             border: isMine
               ? '1px solid rgba(255,255,255,0.34)'
-              : '1px solid rgba(99,102,241,0.35)',
+              : '1px solid var(--accent-soft-hover)',
           }}>
           <Globe size={12} style={{ flexShrink: 0 }} />
           <span>{label}</span>
@@ -82,7 +82,7 @@ export function RichChatText({ content, isMine = false }: RichChatTextProps) {
           title={url}
           onClick={(e) => e.stopPropagation()}
           style={{
-            color: isMine ? '#ffffff' : '#818cf8',
+            color: isMine ? 'var(--accent-contrast)' : 'var(--accent)',
             textDecoration: 'underline',
             textUnderlineOffset: 3,
             fontWeight: 600,
@@ -117,11 +117,11 @@ export function RichChatText({ content, isMine = false }: RichChatTextProps) {
               fontSize: '0.88em',
               fontWeight: 600,
               textDecoration: 'none',
-              background: isMine ? 'rgba(255,255,255,0.2)' : 'rgba(99,102,241,0.14)',
-              color: isMine ? '#ffffff' : '#818cf8',
+              background: isMine ? 'rgba(255,255,255,0.2)' : 'var(--accent-soft)',
+              color: isMine ? 'var(--accent-contrast)' : 'var(--accent)',
               border: isMine
                 ? '1px solid rgba(255,255,255,0.3)'
-                : '1px solid rgba(99,102,241,0.3)',
+                : '1px solid var(--accent-soft-hover)',
             }}>
             <Link2 size={11} style={{ flexShrink: 0 }} />
             <span>{smartWord}</span>
@@ -173,8 +173,8 @@ export function GoogleDocsLinkPopover({
   return (
     <div
       style={{
-        background: '#0f172a',
-        border: '1px solid rgba(99,102,241,0.35)',
+        background: 'var(--surface-elevated)',
+        border: '1px solid var(--accent-soft-hover)',
         borderRadius: 12,
         padding: compact ? '8px 10px' : '10px 12px',
         marginBottom: 8,
@@ -197,12 +197,12 @@ export function GoogleDocsLinkPopover({
             minWidth: 0,
             flex: 1,
           }}>
-          <Sparkles size={13} color="#818cf8" style={{ flexShrink: 0 }} />
+          <Sparkles size={13} color="var(--accent)" style={{ flexShrink: 0 }} />
           <span
             title={activeLink.url}
             style={{
               fontSize: 11,
-              color: '#94a3b8',
+              color: 'var(--text-muted)',
               overflow: 'hidden',
               textOverflow: 'ellipsis',
               whiteSpace: 'nowrap',
@@ -220,7 +220,7 @@ export function GoogleDocsLinkPopover({
               background: 'transparent',
               border: 'none',
               cursor: 'pointer',
-              color: '#f87171',
+              color: 'var(--error)',
               padding: 4,
               borderRadius: 6,
               display: 'flex',
@@ -231,11 +231,11 @@ export function GoogleDocsLinkPopover({
             type="button"
             onClick={onDone}
             style={{
-              background: 'rgba(99,102,241,0.2)',
-              border: '1px solid rgba(99,102,241,0.4)',
+              background: 'var(--accent-soft)',
+              border: '1px solid var(--accent-soft-hover)',
               borderRadius: 6,
               cursor: 'pointer',
-              color: '#c7d2fe',
+              color: 'var(--accent)',
               padding: '3px 8px',
               fontSize: 11,
               fontWeight: 600,
@@ -266,7 +266,7 @@ export function GoogleDocsLinkPopover({
                 left: 8,
                 top: '50%',
                 transform: 'translateY(-50%)',
-                color: '#64748b',
+                color: 'var(--text-muted)',
               }}
             />
             <input
@@ -284,9 +284,9 @@ export function GoogleDocsLinkPopover({
                 width: '100%',
                 padding: '5px 8px 5px 26px',
                 borderRadius: 8,
-                background: 'rgba(255,255,255,0.06)',
-                border: '1px solid rgba(255,255,255,0.12)',
-                color: '#f1f5f9',
+                background: 'var(--bg-hover)',
+                border: '1px solid var(--border)',
+                color: 'var(--text)',
                 fontSize: 12,
                 outline: 'none',
                 boxSizing: 'border-box',
@@ -300,10 +300,10 @@ export function GoogleDocsLinkPopover({
             display: 'flex',
             alignItems: 'center',
             gap: 4,
-            background: 'rgba(255,255,255,0.04)',
+            background: 'var(--bg-hover)',
             padding: 3,
             borderRadius: 8,
-            border: '1px solid rgba(255,255,255,0.08)',
+            border: '1px solid var(--border)',
           }}>
           {(
             [
@@ -325,8 +325,8 @@ export function GoogleDocsLinkPopover({
                   borderRadius: 6,
                   fontSize: 11,
                   fontWeight: 600,
-                  background: active ? '#6366f1' : 'transparent',
-                  color: active ? '#fff' : '#94a3b8',
+                  background: active ? 'var(--accent)' : 'transparent',
+                  color: active ? 'var(--accent-contrast)' : 'var(--text-muted)',
                   transition: 'all 0.15s',
                 }}>
                 {opt.label}

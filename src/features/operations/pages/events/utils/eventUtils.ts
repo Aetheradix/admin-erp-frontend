@@ -30,6 +30,11 @@ function parseTimeString(timeStr: string): { hours: number; minutes: number } | 
   return { hours, minutes };
 }
 
+function hasNonMidnightTime(value: string): boolean {
+  const match = value.match(/[T ](\d{2}):(\d{2})/);
+  return Boolean(match && (Number(match[1]) !== 0 || Number(match[2]) !== 0));
+}
+
 /**
  * Extracts Start and End Date objects for an ERPEvent
  */
@@ -37,7 +42,7 @@ export function getEventDateTimes(event: ERPEvent): {
   start: Date | null;
   end: Date | null;
 } {
-  const dateStr = event.event_date || event.date;
+  const dateStr = event.start_date || event.event_date || event.date;
   if (!dateStr) return { start: null, end: null };
 
   const baseDate = new Date(dateStr);
@@ -59,12 +64,15 @@ export function getEventDateTimes(event: ERPEvent): {
   const parsedStart = startTimeStr ? parseTimeString(startTimeStr) : null;
   if (parsedStart) {
     startDate.setHours(parsedStart.hours, parsedStart.minutes, 0, 0);
-  } else {
-    // Default to start of day
+  } else if (!hasNonMidnightTime(dateStr)) {
+    // Date-only values use the established 9 AM default.
     startDate.setHours(9, 0, 0, 0);
   }
 
-  const endDate = new Date(baseDate);
+  const endDateValue = event.end_date || dateStr;
+  const eventEndDate = new Date(endDateValue);
+  if (Number.isNaN(eventEndDate.getTime())) return { start: startDate, end: null };
+  const endDate = eventEndDate;
   const parsedEnd = endTimeStr ? parseTimeString(endTimeStr) : null;
   if (parsedEnd) {
     endDate.setHours(parsedEnd.hours, parsedEnd.minutes, 0, 0);
@@ -72,7 +80,7 @@ export function getEventDateTimes(event: ERPEvent): {
     if (endDate.getTime() < startDate.getTime()) {
       endDate.setDate(endDate.getDate() + 1);
     }
-  } else {
+  } else if (!event.end_date || !hasNonMidnightTime(event.end_date)) {
     // If no end time specified, assume event duration is 3 hours or end of day (23:59:59)
     endDate.setHours(23, 59, 59, 999);
   }
@@ -83,23 +91,66 @@ export function getEventDateTimes(event: ERPEvent): {
 /**
  * Checks if an event is in the past (previous event)
  */
-export function isPastEvent(event: ERPEvent): boolean {
-  if (event.status?.toLowerCase() === 'completed' || event.status?.toLowerCase() === 'past') {
+export function isPastEvent(event: ERPEvent, now = Date.now()): boolean {
+  const status = event.status?.trim().toLowerCase();
+  if (status === 'completed' || status === 'past') {
     return true;
   }
   const { end } = getEventDateTimes(event);
   if (!end) return false;
-  return end.getTime() < Date.now();
+  return end.getTime() < now;
 }
 
 /**
  * Checks if an event is currently live (happening right now)
  */
-export function isLiveEvent(event: ERPEvent): boolean {
+export function isLiveEvent(event: ERPEvent, now = Date.now()): boolean {
   const { start, end } = getEventDateTimes(event);
   if (!start || !end) return false;
-  const now = Date.now();
   return now >= start.getTime() && now <= end.getTime();
+}
+
+const BANNER_EXCLUDED_STATUSES = new Set([
+  'completed',
+  'past',
+  'inactive',
+  'cancelled',
+  'canceled',
+]);
+const BANNER_ACTIVE_STATUSES = new Set([
+  '',
+  'upcoming',
+  'active',
+  'scheduled',
+  'ongoing',
+  'in progress',
+  'live',
+]);
+
+/** Selects an in-progress event first, otherwise the nearest eligible upcoming event. */
+export function getRelevantHappeningEvent(events: ERPEvent[], now = Date.now()): ERPEvent | null {
+  return (
+    events
+      .filter((event) => {
+        const status = (event.status || '').trim().toLowerCase();
+        if (BANNER_EXCLUDED_STATUSES.has(status) || !BANNER_ACTIVE_STATUSES.has(status))
+          return false;
+        const { start, end } = getEventDateTimes(event);
+        return Boolean(start && end && end.getTime() >= now);
+      })
+      .sort((a, b) => {
+        const aTimes = getEventDateTimes(a);
+        const bTimes = getEventDateTimes(b);
+        const aIsLive = Boolean(
+          aTimes.start && aTimes.end && now >= aTimes.start.getTime() && now <= aTimes.end.getTime()
+        );
+        const bIsLive = Boolean(
+          bTimes.start && bTimes.end && now >= bTimes.start.getTime() && now <= bTimes.end.getTime()
+        );
+        if (aIsLive !== bIsLive) return aIsLive ? -1 : 1;
+        return (aTimes.start?.getTime() ?? Infinity) - (bTimes.start?.getTime() ?? Infinity);
+      })[0] ?? null
+  );
 }
 
 /**
