@@ -78,7 +78,7 @@ export const Calendar = ({
       maxDate={maxDate ? dayjs(maxDate) : undefined}
       classNames={{
         input: cn(
-          'w-full px-5 py-4 border-border-subtle rounded-2xl bg-white text-foreground font-medium text-sm shadow-xs',
+          'w-full px-5 py-4 rounded-none border-0 bg-transparent text-foreground font-medium text-sm shadow-none',
           inputClassName
         ),
         popup: cn('rounded-2xl shadow-xl', panelClassName),
