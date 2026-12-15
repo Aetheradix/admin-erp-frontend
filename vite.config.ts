@@ -1,6 +1,5 @@
 import { defineConfig, type Plugin } from 'vite';
-import react, { reactCompilerPreset } from '@vitejs/plugin-react';
-import babel from '@rolldown/plugin-babel';
+import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -68,12 +67,7 @@ function permissionsSyncPlugin(): Plugin {
 // https://vite.dev/config/
 export default defineConfig({
   publicDir: 'public',
-  plugins: [
-    react(),
-    tailwindcss(),
-    babel({ presets: [reactCompilerPreset()] }),
-    permissionsSyncPlugin(),
-  ],
+  plugins: [react(), tailwindcss(), permissionsSyncPlugin()],
   resolve: {
     alias: {
       '@': path.resolve(import.meta.dirname, './src'),
@@ -83,38 +77,63 @@ export default defineConfig({
     target: 'esnext',
     minify: 'esbuild',
     cssCodeSplit: true,
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        manualChunks(id) {
-          if (!id.includes('node_modules')) return;
-
-          if (/[/\\]node_modules[/\\](react|react-dom|react-router|react-router-dom|scheduler)[/\\]/.test(id)) {
-            return 'vendor-react';
-          }
-          if (/[/\\]node_modules[/\\]@ant-design[/\\]icons/.test(id)) {
-            return 'vendor-antd-icons';
-          }
-          if (/[/\\]node_modules[/\\](@rc-component|rc-|@emotion)[/\\]/.test(id)) {
-            return 'vendor-rc';
-          }
-          if (/[/\\]node_modules[/\\](antd|@ant-design)[/\\]/.test(id)) {
-            return 'vendor-antd';
-          }
-          if (/[/\\]node_modules[/\\](@reduxjs[/\\]toolkit|react-redux|redux|i18next|react-i18next)[/\\]/.test(id)) {
-            return 'vendor-state';
-          }
-          if (/[/\\]node_modules[/\\](primereact|primeicons|lucide-react|framer-motion)[/\\]/.test(id)) {
-            return 'vendor-ui';
-          }
-          if (/[/\\]node_modules[/\\]chart\.js[/\\]/.test(id)) {
-            return 'vendor-charts';
-          }
-          if (/[/\\]node_modules[/\\](jspdf|jspdf-autotable|html2canvas)[/\\]/.test(id)) {
-            return 'vendor-export';
-          }
-          if (/[/\\]node_modules[/\\](emoji-picker-react|quill|dompurify)[/\\]/.test(id)) {
-            return 'vendor-extras';
-          }
+        codeSplitting: {
+          groups: [
+            {
+              name: 'vendor-react',
+              test: /node_modules[/\\](react|react-dom|react-router|react-router-dom|scheduler)[/\\]/,
+              priority: 100,
+            },
+            {
+              name: 'vendor-antd-icons',
+              test: /node_modules[/\\]@ant-design[/\\]icons[/\\]/,
+              priority: 95,
+            },
+            {
+              name: 'vendor-rc',
+              test: /node_modules[/\\](@rc-component|rc-[^/\\]+|@emotion)[/\\]/,
+              priority: 90,
+            },
+            {
+              name: 'vendor-antd',
+              test: /node_modules[/\\](antd|@ant-design)[/\\]/,
+              priority: 80,
+              maxSize: 700 * 1024,
+            },
+            {
+              name: 'vendor-state',
+              test: /node_modules[/\\](@reduxjs[/\\]toolkit|react-redux|redux|i18next|react-i18next)[/\\]/,
+              priority: 70,
+            },
+            {
+              name: 'vendor-ui',
+              test: /node_modules[/\\](lucide-react|framer-motion)[/\\]/,
+              priority: 60,
+            },
+            {
+              name: 'vendor-charts',
+              test: /node_modules[/\\]chart\.js[/\\]/,
+              priority: 50,
+            },
+            {
+              name: 'vendor-export',
+              test: /node_modules[/\\](jspdf|jspdf-autotable|html2canvas)[/\\]/,
+              priority: 40,
+              maxSize: 500 * 1024,
+            },
+            {
+              name: 'vendor-editor',
+              test: /node_modules[/\\](quill|dompurify)[/\\]/,
+              priority: 30,
+            },
+            {
+              name: 'vendor-emoji',
+              test: /node_modules[/\\]emoji-picker-react[/\\]/,
+              priority: 20,
+            },
+          ],
         },
       },
     },
