@@ -25,7 +25,7 @@ export function InvoiceParties({ invoice }: InvoicePartiesProps) {
         style={{
           position: 'relative',
           zIndex: 1,
-          marginTop: '28px',
+          marginTop: '20px',
           display: 'grid',
           gridTemplateColumns: '1fr 1fr',
           gap: '24px',
@@ -150,7 +150,7 @@ export function InvoiceParties({ invoice }: InvoicePartiesProps) {
         style={{
           position: 'relative',
           zIndex: 1,
-          marginTop: '20px',
+          marginTop: '14px',
           display: 'flex',
           justifyContent: 'space-between',
           gap: '16px',

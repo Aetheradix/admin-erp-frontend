@@ -260,7 +260,7 @@ export function generateDirectInvoicePdf(
   });
 
   const pageH = doc.internal.pageSize.getHeight();
-  let footerY = ((doc as AutoTableDocument).lastAutoTable?.finalY || barY + 70) + 12;
+  let footerY = ((doc as AutoTableDocument).lastAutoTable?.finalY || barY + 70) + 8;
 
   const trimmedNotes = (invoice.notes || '').trim();
   const hasSignatory = Boolean(invoice.showAuthorizedSignatory);
@@ -269,10 +269,10 @@ export function generateDirectInvoicePdf(
     ? (doc.splitTextToSize(trimmedNotes, notesMaxW) as string[])
     : [];
   const neededNotesHeight = wrappedNotes.length * 4.5 + 8;
-  const neededSignatoryHeight = hasSignatory ? 26 : 0;
+  const neededSignatoryHeight = hasSignatory ? 24 : 0;
   const neededBlockHeight = Math.max(neededNotesHeight, neededSignatoryHeight);
 
-  if ((trimmedNotes || hasSignatory) && footerY + neededBlockHeight > pageH - 16) {
+  if ((trimmedNotes || hasSignatory) && footerY + neededBlockHeight > pageH - 12) {
     doc.addPage();
     footerY = 20;
   }

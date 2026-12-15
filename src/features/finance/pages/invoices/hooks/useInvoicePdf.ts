@@ -69,6 +69,8 @@ export function useInvoicePdf() {
           target.style.position = 'static';
           target.style.display = 'block';
           target.style.margin = '0 auto';
+          target.style.minHeight = '0px';
+          target.style.height = 'auto';
           target.style.opacity = '1';
           target.style.visibility = 'visible';
           target.style.color = '#111827';
@@ -86,13 +88,15 @@ export function useInvoicePdf() {
     const pdfHeight = pdf.internal.pageSize.getHeight();
     const pxPerMm = canvas.width / pdfWidth;
     const marginYmm = 6;
-    const printableHeightMm = pdfHeight - marginYmm * 2;
-    const maxPageSlicePx = Math.floor(printableHeightMm * pxPerMm);
+    const firstPagePrintableMm = pdfHeight - marginYmm;
+    const nextPagePrintableMm = pdfHeight - marginYmm * 2;
+    const firstPageSlicePx = Math.floor(firstPagePrintableMm * pxPerMm);
+    const maxPageSlicePx = Math.floor(nextPagePrintableMm * pxPerMm);
 
     const totalScaledHeightMm = canvas.height / pxPerMm;
-    if (totalScaledHeightMm <= pdfHeight) {
+    if (totalScaledHeightMm <= pdfHeight + 0.5) {
       const imageData = canvas.toDataURL('image/png', 1.0);
-      pdf.addImage(imageData, 'PNG', 0, 0, pdfWidth, totalScaledHeightMm);
+      pdf.addImage(imageData, 'PNG', 0, 0, pdfWidth, Math.min(totalScaledHeightMm, pdfHeight));
       return pdf;
     }
 
@@ -110,17 +114,20 @@ export function useInvoicePdf() {
     let pageIndex = 0;
 
     while (currentY < canvas.height) {
-      const idealEndY = currentY + maxPageSlicePx;
+      const pageCapacityPx = pageIndex === 0 ? firstPageSlicePx : maxPageSlicePx;
+      const idealEndY = currentY + pageCapacityPx;
       let nextY = Math.min(canvas.height, idealEndY);
 
       if (idealEndY < canvas.height) {
-        const minAcceptY = currentY + Math.floor(maxPageSlicePx * 0.35);
+        const minAcceptY = currentY + Math.floor(pageCapacityPx * 0.35);
         const safeBreak = [...breakCandidatesCanvas]
           .reverse()
           .find((candidate) => candidate > minAcceptY && candidate <= idealEndY);
         if (safeBreak) {
           nextY = safeBreak;
         }
+      } else if (canvas.height - nextY <= 4) {
+        nextY = canvas.height;
       }
 
       const sliceHeight = Math.max(1, nextY - currentY);

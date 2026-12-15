@@ -50,11 +50,11 @@ const InvoiceTemplate = forwardRef<HTMLDivElement, InvoiceTemplateProps>(({ invo
         style={{
           position: 'relative',
           width: '794px',
-          minHeight: '1123px',
+          minHeight: '1122px',
           boxSizing: 'border-box',
           overflow: 'visible',
           backgroundColor: '#FFFFFF',
-          padding: '40px',
+          padding: '32px 36px',
           color: '#111827',
         }}>
         <div

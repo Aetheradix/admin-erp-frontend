@@ -47,7 +47,7 @@ export function InvoiceItemsTable({ items, totals }: InvoiceItemsTableProps) {
       style={{
         position: 'relative',
         zIndex: 1,
-        marginTop: '24px',
+        marginTop: '18px',
         width: '100%',
         maxWidth: '100%',
         tableLayout: 'auto',

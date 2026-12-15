@@ -24,8 +24,8 @@ export function InvoiceNotesFooter({
       style={{
         position: 'relative',
         zIndex: 1,
-        marginTop: '36px',
-        paddingTop: '18px',
+        marginTop: '24px',
+        paddingTop: '14px',
         borderTop: '1.5px solid #D1D5DB',
         display: 'flex',
         justifyContent: 'space-between',
@@ -69,7 +69,7 @@ export function InvoiceNotesFooter({
           {companyName && (
             <p
               style={{
-                margin: '0 0 40px 0',
+                margin: '0 0 32px 0',
                 fontSize: '12px',
                 fontWeight: 600,
                 color: '#374151',
