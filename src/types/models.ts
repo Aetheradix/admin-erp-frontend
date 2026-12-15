@@ -185,6 +185,8 @@ export interface ERPEvent {
   title: string;
   description: string;
   event_date: string;
+  start_date?: string;
+  end_date?: string;
   time: string;
   location: string;
   category: string;

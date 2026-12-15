@@ -11,7 +11,7 @@ export function SidebarLogo({ isOpen }: { isOpen: boolean }) {
 
   return (
     <div
-      className={`h-16 flex items-center border-b border-border-subtle shrink-0 ${
+      className={`app-sidebar-header h-16 flex items-center border-b border-border-subtle shrink-0 ${
         isOpen ? 'px-3.5 gap-3 justify-start' : 'px-2 justify-center'
       }`}>
       <div
