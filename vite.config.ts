@@ -87,20 +87,12 @@ export default defineConfig({
               priority: 100,
             },
             {
-              name: 'vendor-antd-icons',
-              test: /node_modules[/\\]@ant-design[/\\]icons[/\\]/,
-              priority: 95,
-            },
-            {
-              name: 'vendor-rc',
-              test: /node_modules[/\\](@rc-component|rc-[^/\\]+|@emotion)[/\\]/,
-              priority: 90,
-            },
-            {
+              // antd, its rc-* internals, icons and cssinjs must live in ONE chunk:
+              // they have circular imports, and splitting them breaks module
+              // initialization order at runtime (blank page, `undefined.has`).
               name: 'vendor-antd',
-              test: /node_modules[/\\](antd|@ant-design)[/\\]/,
+              test: /node_modules[/\\](antd|@ant-design|@rc-component|rc-[^/\\]+|@emotion)[/\\]/,
               priority: 80,
-              maxSize: 700 * 1024,
             },
             {
               name: 'vendor-state',
