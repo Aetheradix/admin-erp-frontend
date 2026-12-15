@@ -4,6 +4,7 @@ import { AlertCircle, CheckCircle, Clock, MoreVertical } from 'lucide-react';
 import type React from 'react';
 import type { Invoice, InvoiceStatus } from '../types';
 import { compareInvoicesChronologically } from '../form';
+import { computeInvoiceTotals } from '../payloads';
 import { buildActionMenu, buildStatusMenu } from './invoiceColumnMenus';
 
 const statusIcons: Record<string, { icon: React.ElementType; color: string; bg: string }> = {
@@ -60,6 +61,73 @@ export function getInvoiceColumns({
       dataIndex: 'client',
       key: 'client',
       render: (text) => <span className="text-foreground font-semibold text-xs">{text}</span>,
+    },
+    {
+      title: 'SAC',
+      key: 'sac',
+      render: (_, record) => {
+        const items = Array.isArray(record.data?.items) ? record.data.items : [];
+        const sacCodes = Array.from(
+          new Set(
+            items
+              .map((it) => (it?.sac !== undefined && it?.sac !== null ? String(it.sac).trim() : '998313'))
+              .filter(Boolean)
+          )
+        );
+        return (
+          <span className="font-mono text-xs font-semibold text-foreground bg-surface-subtle border border-border-subtle px-2 py-0.5 rounded">
+            {sacCodes.length > 0 ? sacCodes.join(', ') : '998313'}
+          </span>
+        );
+      },
+    },
+    {
+      title: 'CGST',
+      key: 'cgst',
+      render: (_, record) => {
+        const items = Array.isArray(record.data?.items) ? record.data.items : [];
+        const hasItems = items.length > 0;
+        const cgstRate = Number(record.data?.cgstRate ?? Number(record.data?.gstRate ?? 18) / 2);
+        const sgstRate = Number(record.data?.sgstRate ?? Number(record.data?.gstRate ?? 18) - cgstRate);
+        const gstRate = cgstRate + sgstRate;
+        const cgstAmount = hasItems
+          ? computeInvoiceTotals(items, gstRate, cgstRate, sgstRate).cgstAmount
+          : Math.round(
+              ((Number(record.amount || 0) / (1 + gstRate / 100)) * (cgstRate / 100)) * 100
+            ) / 100;
+        return (
+          <div className="flex flex-col">
+            <span className="font-mono font-semibold text-xs text-foreground">
+              ₹{cgstAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+            </span>
+            <span className="text-[10px] text-muted-foreground">{cgstRate}%</span>
+          </div>
+        );
+      },
+    },
+    {
+      title: 'SGST',
+      key: 'sgst',
+      render: (_, record) => {
+        const items = Array.isArray(record.data?.items) ? record.data.items : [];
+        const hasItems = items.length > 0;
+        const cgstRate = Number(record.data?.cgstRate ?? Number(record.data?.gstRate ?? 18) / 2);
+        const sgstRate = Number(record.data?.sgstRate ?? Number(record.data?.gstRate ?? 18) - cgstRate);
+        const gstRate = cgstRate + sgstRate;
+        const sgstAmount = hasItems
+          ? computeInvoiceTotals(items, gstRate, cgstRate, sgstRate).sgstAmount
+          : Math.round(
+              ((Number(record.amount || 0) / (1 + gstRate / 100)) * (sgstRate / 100)) * 100
+            ) / 100;
+        return (
+          <div className="flex flex-col">
+            <span className="font-mono font-semibold text-xs text-foreground">
+              ₹{sgstAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+            </span>
+            <span className="text-[10px] text-muted-foreground">{sgstRate}%</span>
+          </div>
+        );
+      },
     },
     {
       title: 'Amount',
