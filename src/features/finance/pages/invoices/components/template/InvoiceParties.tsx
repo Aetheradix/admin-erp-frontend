@@ -5,6 +5,11 @@ interface InvoicePartiesProps {
   invoice: InvoiceForm;
 }
 
+const wrapTextStyle = {
+  wordBreak: 'break-word' as const,
+  overflowWrap: 'anywhere' as const,
+};
+
 export function InvoiceParties({ invoice }: InvoicePartiesProps) {
   const companyLocation = [invoice.companyState, invoice.companyCountry]
     .filter(Boolean)
@@ -30,11 +35,14 @@ export function InvoiceParties({ invoice }: InvoicePartiesProps) {
         }}>
         <div
           style={{
+            minWidth: 0,
+            overflow: 'hidden',
             padding: '12px 14px',
             border: '1.5px solid #374151',
             borderRadius: '8px',
             backgroundColor: '#FFFFFF',
             color: '#111827',
+            ...wrapTextStyle,
           }}>
           <h3
             style={{
@@ -85,11 +93,14 @@ export function InvoiceParties({ invoice }: InvoicePartiesProps) {
         <div
           data-invoice-bill-to="true"
           style={{
+            minWidth: 0,
+            overflow: 'hidden',
             padding: '12px 14px',
             border: '1.5px solid #374151',
             borderRadius: '8px',
             backgroundColor: '#FFFFFF',
             color: '#111827',
+            ...wrapTextStyle,
           }}>
           <h3
             style={{
@@ -142,6 +153,7 @@ export function InvoiceParties({ invoice }: InvoicePartiesProps) {
           marginTop: '20px',
           display: 'flex',
           justifyContent: 'space-between',
+          gap: '16px',
           fontSize: '14px',
           lineHeight: '22px',
           color: '#111827',
@@ -149,6 +161,7 @@ export function InvoiceParties({ invoice }: InvoicePartiesProps) {
           backgroundColor: '#F9FAFB',
           border: '1.5px solid #374151',
           borderRadius: '8px',
+          ...wrapTextStyle,
         }}>
         <div>
           <p style={{ margin: 0, color: '#111827' }}>

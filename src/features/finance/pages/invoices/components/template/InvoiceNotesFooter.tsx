@@ -35,7 +35,7 @@ export function InvoiceNotesFooter({
         breakInside: 'avoid',
         pageBreakInside: 'avoid',
       }}>
-      <div style={{ flex: 1, minWidth: 0 }}>
+      <div style={{ flex: 1, minWidth: 0, wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
         {trimmedNotes && (
           <>
             <p style={{ margin: 0, fontWeight: 700, color: '#111827' }}>Notes</p>
@@ -44,6 +44,8 @@ export function InvoiceNotesFooter({
                 margin: '6px 0 0 0',
                 color: '#374151',
                 whiteSpace: 'pre-line',
+                wordBreak: 'break-word',
+                overflowWrap: 'anywhere',
                 fontSize: '13px',
                 lineHeight: '1.5',
               }}>
@@ -61,6 +63,8 @@ export function InvoiceNotesFooter({
             flexShrink: 0,
             textAlign: 'center',
             marginLeft: 'auto',
+            wordBreak: 'break-word',
+            overflowWrap: 'anywhere',
           }}>
           {companyName && (
             <p

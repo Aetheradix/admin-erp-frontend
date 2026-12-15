@@ -18,8 +18,9 @@ export function InvoiceHeader({ invoice }: InvoiceHeaderProps) {
         display: 'flex',
         justifyContent: 'space-between',
         alignItems: 'flex-start',
+        gap: '16px',
       }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flex: 1, minWidth: 0 }}>
         <div
           style={{
             width: '80px',
@@ -45,11 +46,11 @@ export function InvoiceHeader({ invoice }: InvoiceHeaderProps) {
           />
         </div>
 
-        <div>
+        <div style={{ minWidth: 0, flex: 1, wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
           <h2
             style={{
               margin: 0,
-              fontSize: '28px',
+              fontSize: displayName.length > 26 ? '22px' : '26px',
               lineHeight: '1.2',
               fontWeight: 800,
               color: '#111827',
@@ -65,12 +66,12 @@ export function InvoiceHeader({ invoice }: InvoiceHeaderProps) {
         </div>
       </div>
 
-      <div style={{ textAlign: 'right' }}>
+      <div style={{ textAlign: 'right', flexShrink: 0 }}>
         <h1
           style={{
             margin: 0,
             fontFamily: 'Courier New, monospace',
-            fontSize: '48px',
+            fontSize: '42px',
             lineHeight: '1.1',
             fontWeight: 700,
             color: '#111827',
@@ -81,11 +82,12 @@ export function InvoiceHeader({ invoice }: InvoiceHeaderProps) {
 
         <p
           style={{
-            margin: '12px 0 0 0',
+            margin: '10px 0 0 0',
             fontFamily: 'Courier New, monospace',
-            fontSize: '20px',
+            fontSize: '18px',
             fontWeight: 700,
             color: '#111827',
+            wordBreak: 'break-word',
           }}>
           INVOICE# {invoice.invoiceNumber}
         </p>
