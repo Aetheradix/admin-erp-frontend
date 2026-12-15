@@ -182,7 +182,10 @@ export function generateDirectInvoicePdf(
 
   autoTable(doc, {
     startY: barY + 20,
-    margin: { left: margin, right: margin },
+    margin: { left: margin, right: margin, bottom: 20 },
+    showHead: 'everyPage',
+    showFoot: 'lastPage',
+    rowPageBreak: 'avoid',
     head: [
       [
         'Description',
@@ -226,6 +229,7 @@ export function generateDirectInvoicePdf(
       lineColor: [31, 41, 55],
       textColor: [17, 24, 39],
       fontSize: 8,
+      overflow: 'linebreak',
     },
     headStyles: {
       fillColor: [17, 24, 39],
@@ -244,7 +248,7 @@ export function generateDirectInvoicePdf(
       lineColor: [31, 41, 55],
     },
     columnStyles: {
-      0: { cellWidth: 'auto' },
+      0: { cellWidth: 'auto', overflow: 'linebreak' },
       1: { cellWidth: 18, halign: 'center' },
       2: { cellWidth: 12, halign: 'center' },
       3: { cellWidth: 26, halign: 'right' },
@@ -254,26 +258,39 @@ export function generateDirectInvoicePdf(
     },
   });
 
-  const finalY = (doc as AutoTableDocument).lastAutoTable?.finalY || barY + 70;
+  const pageH = doc.internal.pageSize.getHeight();
+  let notesY = ((doc as AutoTableDocument).lastAutoTable?.finalY || barY + 70) + 10;
 
   if (invoice.notes) {
+    const wrappedNotes = doc.splitTextToSize(invoice.notes, pageW - margin * 2) as string[];
+    const neededHeight = wrappedNotes.length * 4.5 + 12;
+    if (notesY + neededHeight > pageH - 18) {
+      doc.addPage();
+      notesY = 18;
+    }
+
     doc.setFontSize(8.5);
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(17, 24, 39);
-    doc.text('Notes / Payment Terms:', margin, finalY + 10);
+    doc.text('Notes / Payment Terms:', margin, notesY);
     doc.setFont('helvetica', 'normal');
-    doc.text(invoice.notes, margin, finalY + 15, { maxWidth: pageW - margin * 2 });
+    doc.text(wrappedNotes, margin, notesY + 5);
   }
 
-  const pageH = doc.internal.pageSize.getHeight();
-  doc.setFontSize(8);
-  doc.setTextColor(107, 114, 128);
-  doc.text(
-    'Thank you for your business! This is a system-generated computer invoice.',
-    pageW / 2,
-    pageH - 10,
-    { align: 'center' }
-  );
+  const pageCount = doc.getNumberOfPages();
+  for (let p = 1; p <= pageCount; p++) {
+    doc.setPage(p);
+    doc.setFontSize(8);
+    doc.setTextColor(107, 114, 128);
+    doc.text(
+      `Thank you for your business! This is a system-generated computer invoice.${
+        pageCount > 1 ? `  |  Page ${p} of ${pageCount}` : ''
+      }`,
+      pageW / 2,
+      pageH - 8,
+      { align: 'center' }
+    );
+  }
 
   return doc;
 }

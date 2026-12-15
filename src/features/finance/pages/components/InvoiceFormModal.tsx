@@ -1122,137 +1122,144 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
                   </Button>
                 </Space>
               }>
-              <div className="overflow-x-auto rounded-xl border-2 border-slate-300 bg-white">
-                <table className="w-full border-collapse text-xs min-w-[780px]">
-                  <thead>
-                    <tr className="bg-slate-100 border-b-2 border-slate-300 text-slate-700">
-                      <th className="p-2.5 text-left font-bold border-r border-slate-300 min-w-[220px]">
-                        Description & Inventory Link
-                      </th>
-                      <th className="p-2.5 text-center font-bold border-r border-slate-300 w-[105px]">
-                        SAC
-                      </th>
-                      <th className="p-2.5 text-center font-bold border-r border-slate-300 w-[80px]">
-                        Qty
-                      </th>
-                      <th className="p-2.5 text-right font-bold border-r border-slate-300 w-[125px]">
-                        Rate (₹)
-                      </th>
-                      <th className="p-2.5 text-right font-bold border-r border-slate-300 w-[105px]">
-                        CGST ({cgstRate}%)
-                      </th>
-                      <th className="p-2.5 text-right font-bold border-r border-slate-300 w-[105px]">
-                        SGST ({sgstRate}%)
-                      </th>
-                      <th className="p-2.5 text-right font-bold w-[135px]">
-                        Total (Incl. Tax)
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {safeItems.map((item, idx) => {
-                      const baseAmount =
-                        Math.round(Number(item.quantity || 0) * Number(item.rate || 0) * 100) / 100;
-                      const itemCgst =
-                        Math.round(((baseAmount * cgstRate) / 100) * 100) / 100;
-                      const itemSgst =
-                        Math.round(((baseAmount * sgstRate) / 100) * 100) / 100;
-                      const lineGrandTotal =
-                        Math.round((baseAmount + itemCgst + itemSgst) * 100) / 100;
-                      const isLinkedToInventory = Boolean(item.inventory_item_id || item.asset_id);
-                      const isInsufficient =
-                        isLinkedToInventory &&
-                        item.available_stock !== undefined &&
-                        Number(item.quantity || 0) > Number(item.available_stock);
+              <div className="space-y-3">
+                {safeItems.map((item, idx) => {
+                  const baseAmount =
+                    Math.round(Number(item.quantity || 0) * Number(item.rate || 0) * 100) / 100;
+                  const itemCgst = Math.round(((baseAmount * cgstRate) / 100) * 100) / 100;
+                  const itemSgst = Math.round(((baseAmount * sgstRate) / 100) * 100) / 100;
+                  const lineGrandTotal = Math.round((baseAmount + itemCgst + itemSgst) * 100) / 100;
+                  const isLinkedToInventory = Boolean(item.inventory_item_id || item.asset_id);
+                  const isInsufficient =
+                    isLinkedToInventory &&
+                    item.available_stock !== undefined &&
+                    Number(item.quantity || 0) > Number(item.available_stock);
 
-                      return (
-                        <tr
-                          key={idx}
-                          className={`border-b border-slate-300 align-top ${
-                            isInsufficient ? 'bg-red-50/70' : 'bg-white'
-                          }`}>
-                          <td className="p-2.5 border-r border-slate-300 space-y-1.5">
-                            <Input
+                  return (
+                    <div
+                      key={idx}
+                      className={`rounded-xl border-2 overflow-hidden ${
+                        isInsufficient
+                          ? 'border-red-300 bg-red-50/70'
+                          : 'border-slate-300 bg-white'
+                      }`}>
+                      {/* Full-width inventory link bar so long inventory labels never compress inputs */}
+                      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-slate-50 border-b border-slate-200">
+                        <div className="flex items-center gap-2 flex-1 min-w-0">
+                          <Text
+                            type="secondary"
+                            className="text-xs flex items-center gap-1 shrink-0 font-semibold">
+                            <Package size={13} className="text-indigo-600" /> Source #{idx + 1}:
+                          </Text>
+                          <Select
+                            size="small"
+                            showSearch
+                            optionFilterProp="label"
+                            className="flex-1 min-w-[200px] max-w-[520px]"
+                            value={item.inventory_item_id || 0}
+                            options={inventorySelectOptions}
+                            onChange={(selectedId) => {
+                              if (!selectedId) {
+                                updateItem(idx, {
+                                  inventory_item_id: undefined,
+                                  asset_id: undefined,
+                                  available_stock: undefined,
+                                });
+                                return;
+                              }
+                              const inv = inventoryItems.find((it) => it.id === selectedId);
+                              if (inv) {
+                                updateItem(idx, {
+                                  description: inv.name,
+                                  sac: item.sac ?? '998313',
+                                  rate: Number(inv.purchase_cost) || 0,
+                                  inventory_item_id: inv.id,
+                                  asset_id: inv.asset_id,
+                                  available_stock: Number(inv.quantity),
+                                  quantity:
+                                    item.quantity && Number(item.quantity) > 0
+                                      ? Number(item.quantity)
+                                      : 1,
+                                });
+                              }
+                            }}
+                          />
+                        </div>
+
+                        <Space size={6} className="shrink-0">
+                          {isLinkedToInventory && (
+                            <>
+                              {isInsufficient ? (
+                                <Tag
+                                  color="error"
+                                  icon={<AlertCircle size={11} className="inline mr-1" />}>
+                                  Insufficient Stock! Only {item.available_stock} available
+                                </Tag>
+                              ) : (
+                                <Tag
+                                  color="success"
+                                  icon={<CheckCircle2 size={11} className="inline mr-1" />}>
+                                  In Stock ({item.available_stock})
+                                </Tag>
+                              )}
+                              <Button
+                                type="link"
+                                size="small"
+                                onClick={() =>
+                                  updateItem(idx, {
+                                    inventory_item_id: undefined,
+                                    asset_id: undefined,
+                                    available_stock: undefined,
+                                  })
+                                }
+                                style={{ padding: 0, height: 'auto', fontSize: 11 }}>
+                                Unlink
+                              </Button>
+                            </>
+                          )}
+                          {safeItems.length > 1 && (
+                            <Button
+                              type="text"
+                              danger
+                              size="small"
+                              icon={<Trash2 size={15} />}
+                              onClick={() => removeItem(idx)}
+                            />
+                          )}
+                        </Space>
+                      </div>
+
+                      {/* Spacious input row: multi-line Description, wide SAC, Qty, and Rate */}
+                      <div className="p-3">
+                        <Row gutter={[12, 10]} align="top">
+                          <Col xs={24} md={10}>
+                            <Text className="text-[11px] font-semibold text-gray-600 block mb-1">
+                              Description
+                            </Text>
+                            <Input.TextArea
+                              autoSize={{ minRows: 1, maxRows: 5 }}
                               placeholder="Item Description / Deliverable / Service"
                               value={item.description}
                               onChange={(e) => updateItem(idx, 'description', e.target.value)}
                             />
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <Select
-                                size="small"
-                                showSearch
-                                optionFilterProp="label"
-                                style={{ width: '100%' }}
-                                value={item.inventory_item_id || 0}
-                                options={inventorySelectOptions}
-                                onChange={(selectedId) => {
-                                  if (!selectedId) {
-                                    updateItem(idx, {
-                                      inventory_item_id: undefined,
-                                      asset_id: undefined,
-                                      available_stock: undefined,
-                                    });
-                                    return;
-                                  }
-                                  const inv = inventoryItems.find((it) => it.id === selectedId);
-                                  if (inv) {
-                                    updateItem(idx, {
-                                      description: inv.name,
-                                      sac: item.sac ?? '998313',
-                                      rate: Number(inv.purchase_cost) || 0,
-                                      inventory_item_id: inv.id,
-                                      asset_id: inv.asset_id,
-                                      available_stock: Number(inv.quantity),
-                                      quantity:
-                                        item.quantity && Number(item.quantity) > 0
-                                          ? Number(item.quantity)
-                                          : 1,
-                                    });
-                                  }
-                                }}
-                              />
-                              {isLinkedToInventory && (
-                                <Space size={4} wrap>
-                                  {isInsufficient ? (
-                                    <Tag
-                                      color="error"
-                                      icon={<AlertCircle size={11} className="inline mr-1" />}>
-                                      Only {item.available_stock} in stock
-                                    </Tag>
-                                  ) : (
-                                    <Tag
-                                      color="success"
-                                      icon={<CheckCircle2 size={11} className="inline mr-1" />}>
-                                      In Stock ({item.available_stock})
-                                    </Tag>
-                                  )}
-                                  <Button
-                                    type="link"
-                                    size="small"
-                                    onClick={() =>
-                                      updateItem(idx, {
-                                        inventory_item_id: undefined,
-                                        asset_id: undefined,
-                                        available_stock: undefined,
-                                      })
-                                    }
-                                    style={{ padding: 0, height: 'auto', fontSize: 11 }}>
-                                    Unlink
-                                  </Button>
-                                </Space>
-                              )}
-                            </div>
-                          </td>
-                          <td className="p-2.5 border-r border-slate-300">
+                          </Col>
+                          <Col xs={12} sm={6} md={4}>
+                            <Text className="text-[11px] font-semibold text-gray-600 block mb-1">
+                              SAC
+                            </Text>
                             <Input
                               placeholder="998313"
                               className="font-mono text-center"
                               value={item.sac ?? '998313'}
                               onChange={(e) => updateItem(idx, 'sac', e.target.value)}
                             />
-                          </td>
-                          <td className="p-2.5 border-r border-slate-300">
+                          </Col>
+                          <Col xs={12} sm={6} md={3}>
+                            <Text className="text-[11px] font-semibold text-gray-600 block mb-1">
+                              Qty
+                            </Text>
                             <InputNumber
+                              controls={false}
                               min={1}
                               style={{ width: '100%' }}
                               status={isInsufficient ? 'error' : undefined}
@@ -1260,9 +1267,13 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
                               value={item.quantity}
                               onChange={(val) => updateItem(idx, 'quantity', Number(val || 0))}
                             />
-                          </td>
-                          <td className="p-2.5 border-r border-slate-300">
+                          </Col>
+                          <Col xs={24} sm={12} md={7}>
+                            <Text className="text-[11px] font-semibold text-gray-600 block mb-1">
+                              Rate (₹)
+                            </Text>
                             <InputNumber
+                              controls={false}
                               min={0}
                               prefix="₹"
                               style={{ width: '100%' }}
@@ -1270,67 +1281,88 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
                               value={item.rate}
                               onChange={(val) => updateItem(idx, 'rate', Number(val || 0))}
                             />
-                          </td>
-                          <td className="p-2.5 border-r border-slate-300 text-right font-mono text-slate-700 align-middle whitespace-nowrap">
-                            ₹{itemCgst.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                          </td>
-                          <td className="p-2.5 border-r border-slate-300 text-right font-mono text-slate-700 align-middle whitespace-nowrap">
-                            ₹{itemSgst.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                          </td>
-                          <td className="p-2.5 text-right align-middle">
-                            <div className="flex items-center justify-end gap-1">
-                              <span className="font-mono font-bold text-xs text-gray-900 whitespace-nowrap">
-                                ₹{lineGrandTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                              </span>
-                              {safeItems.length > 1 && (
-                                <Button
-                                  type="text"
-                                  danger
-                                  size="small"
-                                  icon={<Trash2 size={15} />}
-                                  onClick={() => removeItem(idx)}
-                                />
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                  <tfoot>
-                    <tr className="bg-slate-50 border-t-2 border-slate-300 font-semibold text-slate-800">
-                      <td colSpan={6} className="p-2 text-right border-r border-slate-300">
+                          </Col>
+                        </Row>
+                      </div>
+
+                      {/* Bordered tax & total table bar per item */}
+                      <div className="overflow-x-auto border-t border-slate-300 bg-slate-50/90">
+                        <table className="w-full border-collapse text-xs">
+                          <tbody>
+                            <tr>
+                              <td className="px-3 py-1.5 border-r border-slate-300 text-slate-600">
+                                Taxable:{' '}
+                                <span className="font-mono font-semibold text-slate-900">
+                                  ₹{baseAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                                </span>
+                              </td>
+                              <td className="px-3 py-1.5 border-r border-slate-300 text-slate-600">
+                                CGST ({cgstRate}%):{' '}
+                                <span className="font-mono font-semibold text-slate-900">
+                                  ₹{itemCgst.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                                </span>
+                              </td>
+                              <td className="px-3 py-1.5 border-r border-slate-300 text-slate-600">
+                                SGST ({sgstRate}%):{' '}
+                                <span className="font-mono font-semibold text-slate-900">
+                                  ₹{itemSgst.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                                </span>
+                              </td>
+                              <td className="px-3 py-1.5 text-right font-semibold text-slate-700">
+                                Item Total:{' '}
+                                <span className="font-mono font-bold text-slate-950">
+                                  ₹
+                                  {lineGrandTotal.toLocaleString('en-IN', {
+                                    minimumFractionDigits: 2,
+                                  })}
+                                </span>
+                              </td>
+                            </tr>
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Overall invoice breakdown table */}
+              <div className="mt-3 overflow-x-auto rounded-xl border-2 border-slate-300 bg-white">
+                <table className="w-full border-collapse text-xs">
+                  <tbody>
+                    <tr className="border-b border-slate-200 font-semibold text-slate-800">
+                      <td className="px-3 py-2 text-right border-r border-slate-200">
                         Sub Total (Excl. Tax)
                       </td>
-                      <td className="p-2 text-right font-mono whitespace-nowrap">
+                      <td className="px-3 py-2 text-right font-mono w-[180px]">
                         ₹{subTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                       </td>
                     </tr>
-                    <tr className="bg-slate-50 border-t border-slate-200 font-semibold text-slate-700">
-                      <td colSpan={6} className="p-2 text-right border-r border-slate-300">
+                    <tr className="border-b border-slate-200 font-semibold text-slate-700">
+                      <td className="px-3 py-2 text-right border-r border-slate-200">
                         CGST ({cgstRate}%)
                       </td>
-                      <td className="p-2 text-right font-mono whitespace-nowrap">
+                      <td className="px-3 py-2 text-right font-mono w-[180px]">
                         ₹{cgstAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                       </td>
                     </tr>
-                    <tr className="bg-slate-50 border-t border-slate-200 font-semibold text-slate-700">
-                      <td colSpan={6} className="p-2 text-right border-r border-slate-300">
+                    <tr className="border-b border-slate-300 font-semibold text-slate-700">
+                      <td className="px-3 py-2 text-right border-r border-slate-200">
                         SGST ({sgstRate}%)
                       </td>
-                      <td className="p-2 text-right font-mono whitespace-nowrap">
+                      <td className="px-3 py-2 text-right font-mono w-[180px]">
                         ₹{sgstAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                       </td>
                     </tr>
-                    <tr className="bg-slate-100 border-t-2 border-slate-300 font-black text-slate-900">
-                      <td colSpan={6} className="p-2.5 text-right border-r border-slate-300">
-                        Grand Total
+                    <tr className="bg-slate-100 font-black text-slate-900">
+                      <td className="px-3 py-2.5 text-right border-r border-slate-300">
+                        Grand Total (Incl. CGST &amp; SGST)
                       </td>
-                      <td className="p-2.5 text-right font-mono whitespace-nowrap">
+                      <td className="px-3 py-2.5 text-right font-mono w-[180px]">
                         ₹{total.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                       </td>
                     </tr>
-                  </tfoot>
+                  </tbody>
                 </table>
               </div>
             </Card>

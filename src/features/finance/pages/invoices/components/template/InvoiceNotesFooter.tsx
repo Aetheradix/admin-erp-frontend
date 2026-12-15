@@ -9,6 +9,7 @@ export function InvoiceNotesFooter({ notes }: InvoiceNotesFooterProps) {
     <>
       {trimmedNotes && (
         <div
+          data-invoice-notes="true"
           style={{
             position: 'relative',
             zIndex: 1,
@@ -16,6 +17,8 @@ export function InvoiceNotesFooter({ notes }: InvoiceNotesFooterProps) {
             paddingTop: '16px',
             borderTop: '1.5px solid #D1D5DB',
             color: '#111827',
+            breakInside: 'avoid',
+            pageBreakInside: 'avoid',
           }}>
           <p style={{ margin: 0, fontWeight: 700, color: '#111827' }}>Notes</p>
 

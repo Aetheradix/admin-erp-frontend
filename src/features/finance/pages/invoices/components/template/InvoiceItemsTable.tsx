@@ -13,7 +13,7 @@ const cellBorderStyle: CSSProperties = {
   border: '1.5px solid #374151',
   padding: '10px 8px',
   color: '#111827',
-  verticalAlign: 'middle',
+  verticalAlign: 'top',
 };
 
 const headerCellStyle: CSSProperties = {
@@ -24,6 +24,12 @@ const headerCellStyle: CSSProperties = {
   fontSize: '12px',
   textTransform: 'uppercase',
   letterSpacing: '0.03em',
+  verticalAlign: 'middle',
+};
+
+const rowBreakStyle: CSSProperties = {
+  breakInside: 'avoid',
+  pageBreakInside: 'avoid',
 };
 
 export function InvoiceItemsTable({ items, totals }: InvoiceItemsTableProps) {
@@ -35,25 +41,31 @@ export function InvoiceItemsTable({ items, totals }: InvoiceItemsTableProps) {
         zIndex: 1,
         marginTop: '24px',
         width: '100%',
+        tableLayout: 'fixed',
         borderCollapse: 'collapse',
         border: '2px solid #111827',
         fontSize: '13px',
         color: '#111827',
         backgroundColor: '#FFFFFF',
       }}>
+      <colgroup>
+        <col />
+        <col style={{ width: '74px' }} />
+        <col style={{ width: '44px' }} />
+        <col style={{ width: '90px' }} />
+        <col style={{ width: '84px' }} />
+        <col style={{ width: '84px' }} />
+        <col style={{ width: '102px' }} />
+      </colgroup>
       <thead>
-        <tr>
+        <tr style={rowBreakStyle}>
           <th style={{ ...headerCellStyle, textAlign: 'left' }}>Description</th>
-          <th style={{ ...headerCellStyle, textAlign: 'center', width: '76px' }}>SAC</th>
-          <th style={{ ...headerCellStyle, textAlign: 'center', width: '48px' }}>Qty</th>
-          <th style={{ ...headerCellStyle, textAlign: 'right', width: '92px' }}>Rate</th>
-          <th style={{ ...headerCellStyle, textAlign: 'right', width: '88px' }}>
-            CGST ({totals.cgstRate}%)
-          </th>
-          <th style={{ ...headerCellStyle, textAlign: 'right', width: '88px' }}>
-            SGST ({totals.sgstRate}%)
-          </th>
-          <th style={{ ...headerCellStyle, textAlign: 'right', width: '106px' }}>Total</th>
+          <th style={{ ...headerCellStyle, textAlign: 'center' }}>SAC</th>
+          <th style={{ ...headerCellStyle, textAlign: 'center' }}>Qty</th>
+          <th style={{ ...headerCellStyle, textAlign: 'right' }}>Rate</th>
+          <th style={{ ...headerCellStyle, textAlign: 'right' }}>CGST ({totals.cgstRate}%)</th>
+          <th style={{ ...headerCellStyle, textAlign: 'right' }}>SGST ({totals.sgstRate}%)</th>
+          <th style={{ ...headerCellStyle, textAlign: 'right' }}>Total</th>
         </tr>
       </thead>
 
@@ -67,8 +79,17 @@ export function InvoiceItemsTable({ items, totals }: InvoiceItemsTableProps) {
             item.sac !== undefined && item.sac !== null ? String(item.sac) : '998313';
 
           return (
-            <tr key={index}>
-              <td style={{ ...cellBorderStyle, textAlign: 'left', fontWeight: 500 }}>
+            <tr key={index} style={rowBreakStyle}>
+              <td
+                style={{
+                  ...cellBorderStyle,
+                  textAlign: 'left',
+                  fontWeight: 500,
+                  lineHeight: '1.45',
+                  whiteSpace: 'pre-wrap',
+                  wordBreak: 'break-word',
+                  overflowWrap: 'anywhere',
+                }}>
                 {item.description}
               </td>
               <td
@@ -104,7 +125,7 @@ export function InvoiceItemsTable({ items, totals }: InvoiceItemsTableProps) {
         })}
 
         {items.length === 0 && (
-          <tr>
+          <tr style={rowBreakStyle}>
             <td
               colSpan={7}
               style={{ ...cellBorderStyle, padding: '24px', textAlign: 'center', color: '#6B7280' }}>
@@ -115,7 +136,7 @@ export function InvoiceItemsTable({ items, totals }: InvoiceItemsTableProps) {
       </tbody>
 
       <tfoot>
-        <tr>
+        <tr style={rowBreakStyle}>
           <td
             colSpan={6}
             style={{
@@ -139,7 +160,7 @@ export function InvoiceItemsTable({ items, totals }: InvoiceItemsTableProps) {
             {formatInvoiceCurrency(totals.subTotal)}
           </td>
         </tr>
-        <tr>
+        <tr style={rowBreakStyle}>
           <td
             colSpan={6}
             style={{
@@ -161,7 +182,7 @@ export function InvoiceItemsTable({ items, totals }: InvoiceItemsTableProps) {
             {formatInvoiceCurrency(totals.cgstAmount)}
           </td>
         </tr>
-        <tr>
+        <tr style={rowBreakStyle}>
           <td
             colSpan={6}
             style={{
@@ -183,7 +204,7 @@ export function InvoiceItemsTable({ items, totals }: InvoiceItemsTableProps) {
             {formatInvoiceCurrency(totals.sgstAmount)}
           </td>
         </tr>
-        <tr>
+        <tr style={rowBreakStyle}>
           <td
             colSpan={6}
             style={{

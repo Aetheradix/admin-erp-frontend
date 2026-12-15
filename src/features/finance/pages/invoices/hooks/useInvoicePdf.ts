@@ -5,13 +5,15 @@ import { useCompanyDefaults } from '@/hooks/useCompanyDefaults';
 import type { InvoiceForm } from '../types';
 import { generateDirectInvoicePdf } from '../pdf/directInvoicePdf';
 
+const CAPTURE_SCALE = 2;
+
 export function useInvoicePdf() {
   const { profile: companyProfile } = useCompanyDefaults();
   const invoicePdfRef = useRef<HTMLDivElement>(null);
   const [pdfInvoice, setPdfInvoice] = useState<InvoiceForm | null>(null);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
 
-  /** Attempts DOM snapshot first, falls back to direct jsPDF */
+  /** Attempts DOM snapshot first (with multi-page row-aware pagination), falls back to direct jsPDF */
   const createInvoicePdfDocument = async (invoiceData: InvoiceForm): Promise<jsPDF> => {
     setIsGeneratingPdf(true);
     setPdfInvoice(invoiceData);
@@ -34,8 +36,19 @@ export function useInvoicePdf() {
       throw new Error('Invoice template DOM element not ready');
     }
 
+    // Collect safe row boundaries relative to the template root so multi-page PDFs never slice mid-row
+    const rootRect = element.getBoundingClientRect();
+    const breakCandidatesDom = Array.from(
+      element.querySelectorAll(
+        '[data-invoice-table="true"] tbody tr, [data-invoice-table="true"] tfoot tr, [data-invoice-notes="true"]'
+      )
+    )
+      .map((node) => Math.round(node.getBoundingClientRect().top - rootRect.top))
+      .filter((y) => y > 0)
+      .sort((a, b) => a - b);
+
     const canvas = await html2canvas(element, {
-      scale: 2,
+      scale: CAPTURE_SCALE,
       useCORS: true,
       allowTaint: true,
       backgroundColor: '#ffffff',
@@ -71,19 +84,79 @@ export function useInvoicePdf() {
     const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
     const pdfWidth = pdf.internal.pageSize.getWidth();
     const pdfHeight = pdf.internal.pageSize.getHeight();
+    const pxPerMm = canvas.width / pdfWidth;
+    const marginYmm = 6;
+    const printableHeightMm = pdfHeight - marginYmm * 2;
+    const maxPageSlicePx = Math.floor(printableHeightMm * pxPerMm);
 
-    let imageWidth = pdfWidth;
-    let imageHeight = (canvas.height * pdfWidth) / canvas.width;
-
-    if (imageHeight > pdfHeight) {
-      const ratio = pdfHeight / imageHeight;
-      imageWidth *= ratio;
-      imageHeight = pdfHeight;
+    const totalScaledHeightMm = canvas.height / pxPerMm;
+    if (totalScaledHeightMm <= pdfHeight) {
+      const imageData = canvas.toDataURL('image/png', 1.0);
+      pdf.addImage(imageData, 'PNG', 0, 0, pdfWidth, totalScaledHeightMm);
+      return pdf;
     }
 
-    const xOffset = (pdfWidth - imageWidth) / 2;
-    const imageData = canvas.toDataURL('image/png', 1.0);
-    pdf.addImage(imageData, 'PNG', xOffset, 0, imageWidth, imageHeight);
+    const breakCandidatesCanvas = breakCandidatesDom.map((y) =>
+      Math.round(y * CAPTURE_SCALE)
+    );
+
+    const sliceCanvas = document.createElement('canvas');
+    const sliceCtx = sliceCanvas.getContext('2d');
+    if (!sliceCtx) {
+      throw new Error('Could not initialize slice canvas context');
+    }
+
+    let currentY = 0;
+    let pageIndex = 0;
+
+    while (currentY < canvas.height) {
+      const idealEndY = currentY + maxPageSlicePx;
+      let nextY = Math.min(canvas.height, idealEndY);
+
+      if (idealEndY < canvas.height) {
+        const minAcceptY = currentY + Math.floor(maxPageSlicePx * 0.35);
+        const safeBreak = [...breakCandidatesCanvas]
+          .reverse()
+          .find((candidate) => candidate > minAcceptY && candidate <= idealEndY);
+        if (safeBreak) {
+          nextY = safeBreak;
+        }
+      }
+
+      const sliceHeight = Math.max(1, nextY - currentY);
+      sliceCanvas.width = canvas.width;
+      sliceCanvas.height = sliceHeight;
+      sliceCtx.fillStyle = '#ffffff';
+      sliceCtx.fillRect(0, 0, sliceCanvas.width, sliceCanvas.height);
+      sliceCtx.drawImage(
+        canvas,
+        0,
+        currentY,
+        canvas.width,
+        sliceHeight,
+        0,
+        0,
+        canvas.width,
+        sliceHeight
+      );
+
+      if (pageIndex > 0) {
+        pdf.addPage();
+      }
+      const sliceHeightMm = sliceHeight / pxPerMm;
+      pdf.addImage(
+        sliceCanvas.toDataURL('image/png', 1.0),
+        'PNG',
+        0,
+        pageIndex === 0 ? 0 : marginYmm,
+        pdfWidth,
+        sliceHeightMm
+      );
+
+      currentY = nextY;
+      pageIndex += 1;
+    }
+
     return pdf;
   };
 
