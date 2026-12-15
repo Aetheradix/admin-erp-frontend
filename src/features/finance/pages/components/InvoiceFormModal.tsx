@@ -141,8 +141,9 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
   isSubmitting = false,
   isEditing = false,
 }) => {
-  const { invoiceCompanyDefaults } = useCompanyDefaults();
+  const { invoiceCompanyDefaults, profile: companyProfile } = useCompanyDefaults();
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [hasEditedCompany, setHasEditedCompany] = useState(false);
 
   // Vendor autofill & creation states
   const [isSavingVendor, setIsSavingVendor] = useState(false);
@@ -171,6 +172,7 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
           ...prev.items,
           {
             description: firstAvailable.name,
+            sac: '998313',
             quantity: 1,
             rate: Number(firstAvailable.purchase_cost) || 0,
             inventory_item_id: firstAvailable.id,
@@ -208,6 +210,30 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
         : 'A001';
       updateField('invoiceNumber', `${prefix}${suffix}`);
     }
+  };
+
+  useEffect(() => {
+    if (!visible) {
+      setHasEditedCompany(false);
+      return;
+    }
+    if (visible && !isEditing && companyProfile && !hasEditedCompany) {
+      setForm((prev: InvoiceForm) => ({
+        ...prev,
+        ...invoiceCompanyDefaults,
+        placeOfSupply:
+          prev.placeOfSupply || invoiceCompanyDefaults.companyState || 'Madhya Pradesh',
+      }));
+    }
+  }, [visible, isEditing, companyProfile, invoiceCompanyDefaults, hasEditedCompany, setForm]);
+
+  const handleSyncFromCompanyProfile = () => {
+    setHasEditedCompany(false);
+    setForm((prev: InvoiceForm) => ({
+      ...prev,
+      ...invoiceCompanyDefaults,
+    }));
+    message.success('Issuer company details synced from Company Profile.');
   };
 
   useEffect(() => {
@@ -427,6 +453,7 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
   const handleClose = () => {
     if (isSubmitting) return;
     setErrors({});
+    setHasEditedCompany(false);
     setShowExtraVendorDetails(false);
     setMatchedVendor(null);
     onHide();
@@ -929,30 +956,39 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
             <SectionTitle
               icon={<Building2 size={18} />}
               title="Issuer Business Details"
-              description="Organization issuing this tax invoice."
+              description="Pre-filled from Company Profile — expand or edit fields anytime."
+              rightElement={
+                <Button
+                  size="small"
+                  icon={<RefreshCw size={12} />}
+                  onClick={handleSyncFromCompanyProfile}>
+                  Sync from Profile
+                </Button>
+              }
             />
 
             <Collapse
               size="small"
+              defaultActiveKey={['issuer']}
               items={[
                 {
                   key: 'issuer',
                   label: (
-                    <div className="flex flex-wrap items-center gap-3 text-xs text-gray-700">
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-gray-700">
                       <span>
                         <strong>Company:</strong>{' '}
-                        {form.companyName || invoiceCompanyDefaults.companyName}
-                      </span>
-                      <span>•</span>
-                      <span>
-                        <strong>GSTIN:</strong>{' '}
-                        {form.companyGSTIN || invoiceCompanyDefaults.companyGSTIN}
+                        {form.companyName ?? invoiceCompanyDefaults.companyName}
                       </span>
                       <span>•</span>
                       <span>
                         <strong>Address:</strong>{' '}
-                        {form.companyCity || invoiceCompanyDefaults.companyCity},{' '}
-                        {form.companyState || invoiceCompanyDefaults.companyState}
+                        {[
+                          form.companyAddress ?? invoiceCompanyDefaults.companyAddress,
+                          form.companyCity ?? invoiceCompanyDefaults.companyCity,
+                          form.companyState ?? invoiceCompanyDefaults.companyState,
+                        ]
+                          .filter(Boolean)
+                          .join(', ') || 'Not set'}
                       </span>
                     </div>
                   ),
@@ -962,7 +998,10 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
                         <Form.Item label="Company Name">
                           <Input
                             value={form.companyName}
-                            onChange={(e) => updateField('companyName', e.target.value)}
+                            onChange={(e) => {
+                              setHasEditedCompany(true);
+                              updateField('companyName', e.target.value);
+                            }}
                           />
                         </Form.Item>
                       </Col>
@@ -970,7 +1009,10 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
                         <Form.Item label="Contact Person">
                           <Input
                             value={form.companyContact}
-                            onChange={(e) => updateField('companyContact', e.target.value)}
+                            onChange={(e) => {
+                              setHasEditedCompany(true);
+                              updateField('companyContact', e.target.value);
+                            }}
                           />
                         </Form.Item>
                       </Col>
@@ -978,15 +1020,22 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
                         <Form.Item label="Company GSTIN">
                           <Input
                             value={form.companyGSTIN}
-                            onChange={(e) => updateField('companyGSTIN', e.target.value)}
+                            onChange={(e) => {
+                              setHasEditedCompany(true);
+                              updateField('companyGSTIN', e.target.value);
+                            }}
                           />
                         </Form.Item>
                       </Col>
                       <Col xs={24} md={16}>
-                        <Form.Item label="Company Address">
+                        <Form.Item label="Company Address (From Company Profile — Editable)">
                           <Input
                             value={form.companyAddress}
-                            onChange={(e) => updateField('companyAddress', e.target.value)}
+                            placeholder="Street, building, suite address"
+                            onChange={(e) => {
+                              setHasEditedCompany(true);
+                              updateField('companyAddress', e.target.value);
+                            }}
                           />
                         </Form.Item>
                       </Col>
@@ -994,7 +1043,10 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
                         <Form.Item label="City">
                           <Input
                             value={form.companyCity}
-                            onChange={(e) => updateField('companyCity', e.target.value)}
+                            onChange={(e) => {
+                              setHasEditedCompany(true);
+                              updateField('companyCity', e.target.value);
+                            }}
                           />
                         </Form.Item>
                       </Col>
@@ -1002,7 +1054,10 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
                         <Form.Item label="State">
                           <Input
                             value={form.companyState}
-                            onChange={(e) => updateField('companyState', e.target.value)}
+                            onChange={(e) => {
+                              setHasEditedCompany(true);
+                              updateField('companyState', e.target.value);
+                            }}
                           />
                         </Form.Item>
                       </Col>
@@ -1010,7 +1065,10 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
                         <Form.Item label="Pincode">
                           <Input
                             value={form.companyPincode}
-                            onChange={(e) => updateField('companyPincode', e.target.value)}
+                            onChange={(e) => {
+                              setHasEditedCompany(true);
+                              updateField('companyPincode', e.target.value);
+                            }}
                           />
                         </Form.Item>
                       </Col>
@@ -1018,7 +1076,10 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
                         <Form.Item label="Country">
                           <Input
                             value={form.companyCountry}
-                            onChange={(e) => updateField('companyCountry', e.target.value)}
+                            onChange={(e) => {
+                              setHasEditedCompany(true);
+                              updateField('companyCountry', e.target.value);
+                            }}
                           />
                         </Form.Item>
                       </Col>
@@ -1105,6 +1166,7 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
                               if (inv) {
                                 updateItem(idx, {
                                   description: inv.name,
+                                  sac: item.sac ?? '998313',
                                   rate: Number(inv.purchase_cost) || 0,
                                   inventory_item_id: inv.id,
                                   asset_id: inv.asset_id,
@@ -1149,8 +1211,11 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
                         )}
                       </div>
 
-                      <Row gutter={[8, 8]} align="middle">
-                        <Col xs={24} sm={12} md={12}>
+                      <Row gutter={[8, 8]} align="bottom">
+                        <Col xs={24} sm={10} md={9}>
+                          <Text className="text-[11px] font-semibold text-gray-500 block mb-1">
+                            Description
+                          </Text>
                           <Input
                             placeholder="Item Description / Deliverable / Service"
                             value={item.description}
@@ -1158,6 +1223,20 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
                           />
                         </Col>
                         <Col xs={8} sm={4} md={3}>
+                          <Text className="text-[11px] font-semibold text-gray-500 block mb-1">
+                            SAC
+                          </Text>
+                          <Input
+                            placeholder="998313"
+                            className="font-mono text-center"
+                            value={item.sac ?? '998313'}
+                            onChange={(e) => updateItem(idx, 'sac', e.target.value)}
+                          />
+                        </Col>
+                        <Col xs={6} sm={3} md={3}>
+                          <Text className="text-[11px] font-semibold text-gray-500 block mb-1">
+                            Qty
+                          </Text>
                           <InputNumber
                             min={1}
                             style={{ width: '100%' }}
@@ -1168,6 +1247,9 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
                           />
                         </Col>
                         <Col xs={10} sm={4} md={5}>
+                          <Text className="text-[11px] font-semibold text-gray-500 block mb-1">
+                            Rate (₹)
+                          </Text>
                           <InputNumber
                             min={0}
                             prefix="₹"
@@ -1177,8 +1259,8 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
                             onChange={(val) => updateItem(idx, 'rate', Number(val || 0))}
                           />
                         </Col>
-                        <Col xs={6} sm={4} md={4}>
-                          <div className="flex items-center justify-end gap-1">
+                        <Col xs={24} sm={3} md={4}>
+                          <div className="flex items-center justify-end gap-1 h-[38px]">
                             <span className="font-mono font-bold text-xs text-gray-900">
                               ₹{lineTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                             </span>

@@ -1,5 +1,6 @@
 export interface InvoiceItem {
   description: string;
+  sac?: string;
   quantity: number;
   rate: number;
   inventory_item_id?: number;

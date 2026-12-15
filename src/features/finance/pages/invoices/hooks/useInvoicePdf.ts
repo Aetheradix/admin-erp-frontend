@@ -43,6 +43,7 @@ export function useInvoicePdf() {
       scrollX: 0,
       scrollY: 0,
       onclone: (clonedDoc) => {
+        clonedDoc.documentElement.removeAttribute('data-theme');
         const hiddenContainer = clonedDoc.getElementById('invoice-pdf-hidden-container');
         if (hiddenContainer) {
           hiddenContainer.style.opacity = '1';
@@ -57,6 +58,8 @@ export function useInvoicePdf() {
           target.style.margin = '0 auto';
           target.style.opacity = '1';
           target.style.visibility = 'visible';
+          target.style.color = '#111827';
+          target.style.backgroundColor = '#FFFFFF';
         }
       },
     });

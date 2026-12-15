@@ -158,6 +158,7 @@ export function buildInvoiceCompanyDefaults(
     companyName: getCompanyDisplayName(profile, FALLBACK_COMPANY_NAME),
     companyContact: getCompanyContactText(profile, FALLBACK_COMPANY_CONTACT),
     ...parsedAddress,
+    companyCountry: parsedAddress.companyCountry || FALLBACK_COMPANY_COUNTRY,
     companyGSTIN: FALLBACK_COMPANY_GSTIN,
   };
 }

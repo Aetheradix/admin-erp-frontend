@@ -3,20 +3,30 @@ interface InvoiceNotesFooterProps {
 }
 
 export function InvoiceNotesFooter({ notes }: InvoiceNotesFooterProps) {
+  const trimmedNotes = notes?.trim();
+
   return (
     <>
-      {notes && (
+      {trimmedNotes && (
         <div
           style={{
             position: 'relative',
             zIndex: 1,
-            marginTop: '64px',
-            paddingTop: '20px',
-            borderTop: '1px solid #D1D5DB',
+            marginTop: '36px',
+            paddingTop: '16px',
+            borderTop: '1.5px solid #D1D5DB',
+            color: '#111827',
           }}>
-          <p style={{ margin: 0, fontWeight: 700 }}>Notes</p>
+          <p style={{ margin: 0, fontWeight: 700, color: '#111827' }}>Notes</p>
 
-          <p style={{ margin: '8px 0 0 0', color: '#6B7280' }}>{notes}</p>
+          <p
+            style={{
+              margin: '6px 0 0 0',
+              color: '#374151',
+              whiteSpace: 'pre-line',
+            }}>
+            {trimmedNotes}
+          </p>
         </div>
       )}
 
@@ -24,13 +34,14 @@ export function InvoiceNotesFooter({ notes }: InvoiceNotesFooterProps) {
         style={{
           position: 'relative',
           zIndex: 1,
-          marginTop: '64px',
-          paddingTop: '20px',
-          borderTop: '1px solid #D1D5DB',
+          marginTop: '36px',
+          paddingTop: '16px',
+          borderTop: '1.5px solid #D1D5DB',
           textAlign: 'center',
           color: '#6B7280',
+          fontSize: '13px',
         }}>
-        {notes || 'Thank you for your business'}
+        Thank you for your business!
       </div>
     </>
   );

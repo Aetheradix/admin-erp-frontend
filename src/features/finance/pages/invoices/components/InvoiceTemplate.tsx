@@ -5,7 +5,6 @@ import { computeInvoiceTotals } from '../payloads';
 import { InvoiceHeader } from './template/InvoiceHeader';
 import { InvoiceParties } from './template/InvoiceParties';
 import { InvoiceItemsTable } from './template/InvoiceItemsTable';
-import { InvoiceTotalsBlock } from './template/InvoiceTotalsBlock';
 import { InvoiceNotesFooter } from './template/InvoiceNotesFooter';
 
 interface InvoiceTemplateProps {
@@ -53,9 +52,9 @@ const InvoiceTemplate = forwardRef<HTMLDivElement, InvoiceTemplateProps>(({ invo
           width: '794px',
           minHeight: '1123px',
           boxSizing: 'border-box',
-          overflow: 'hidden',
+          overflow: 'visible',
           backgroundColor: '#FFFFFF',
-          padding: '53px',
+          padding: '40px',
           color: '#111827',
         }}>
         <div
@@ -77,8 +76,7 @@ const InvoiceTemplate = forwardRef<HTMLDivElement, InvoiceTemplateProps>(({ invo
 
         <InvoiceHeader invoice={invoice} />
         <InvoiceParties invoice={invoice} />
-        <InvoiceItemsTable items={items} />
-        <InvoiceTotalsBlock totals={totals} />
+        <InvoiceItemsTable items={items} totals={totals} />
         <InvoiceNotesFooter notes={invoice.notes} />
       </div>
     </div>

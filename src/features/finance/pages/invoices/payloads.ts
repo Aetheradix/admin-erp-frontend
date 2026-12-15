@@ -88,6 +88,7 @@ export function buildSavedInvoice(
       status,
       items: safeItems.map((item) => ({
         description: item.description,
+        sac: item.sac !== undefined && item.sac !== null ? String(item.sac) : '998313',
         quantity: Number(item.quantity || 1),
         rate: Number(item.rate || 0),
       })),

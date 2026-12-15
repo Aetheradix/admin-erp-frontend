@@ -6,6 +6,7 @@ import {
   DEFAULT_ITEM_DESCRIPTION,
   DEFAULT_PAYMENT_TERMS,
   DEFAULT_PLACE_OF_SUPPLY,
+  DEFAULT_SAC_CODE,
 } from './constants';
 import type {
   BackendInvoiceRecord,
@@ -27,8 +28,14 @@ const asRecord = (value: unknown): AnyRecord =>
 
 const firstTruthy = (...values: unknown[]): unknown => values.find((value) => Boolean(value));
 
+const firstDefined = (...values: unknown[]): unknown =>
+  values.find((value) => value !== undefined && value !== null);
+
 const toText = (fallback: string, ...values: unknown[]): string =>
   String(firstTruthy(...values) ?? fallback);
+
+const toEditableText = (fallback: string, ...values: unknown[]): string =>
+  String(firstDefined(...values) ?? fallback);
 
 const todayIso = (): string => new Date().toISOString().slice(0, 10);
 
@@ -70,7 +77,7 @@ export function createEmptyForm(
     billToPincode: '',
     billToGSTIN: '',
 
-    items: [{ description: '', quantity: 1, rate: 0 }],
+    items: [{ description: '', sac: DEFAULT_SAC_CODE, quantity: 1, rate: 0 }],
 
     gstRate: DEFAULT_GST_RATE,
     cgstRate: DEFAULT_GST_RATE / 2,
@@ -94,6 +101,10 @@ function resolveItems(parsedData: AnyRecord, raw: AnyRecord, totalAmount: number
       const item = asRecord(entry);
       return {
         description: String(item.description || item.name || DEFAULT_ITEM_DESCRIPTION),
+        sac:
+          item.sac !== undefined && item.sac !== null
+            ? String(item.sac)
+            : DEFAULT_SAC_CODE,
         quantity: Math.max(1, Number(item.quantity || item.qty || 1)),
         rate: Number(item.rate ?? item.price ?? item.amount ?? 0),
       };
@@ -104,6 +115,7 @@ function resolveItems(parsedData: AnyRecord, raw: AnyRecord, totalAmount: number
   return [
     {
       description: toText(DEFAULT_ITEM_DESCRIPTION, parsedData.description, raw.description),
+      sac: DEFAULT_SAC_CODE,
       quantity: 1,
       rate: taxableSubtotal > 0 ? taxableSubtotal : totalAmount,
     },
@@ -173,45 +185,61 @@ export function getInvoiceFormData(
     ),
     status: (parsedData.status || (inv as Invoice).status || 'Pending') as InvoiceStatus,
 
-    companyName: toText(
+    companyName: toEditableText(
       companyDefaults.companyName,
       parsedData.companyName,
-      parsedData.company_name
+      parsedData.company_name,
+      raw.company_name,
+      raw.companyName
     ),
-    companyContact: toText(
+    companyContact: toEditableText(
       companyDefaults.companyContact,
       parsedData.companyContact,
-      parsedData.company_contact
+      parsedData.company_contact,
+      raw.company_contact,
+      raw.companyContact
     ),
-    companyAddress: toText(
+    companyAddress: toEditableText(
       companyDefaults.companyAddress,
       parsedData.companyAddress,
-      parsedData.company_address
+      parsedData.company_address,
+      raw.company_address,
+      raw.companyAddress
     ),
-    companyCity: toText(
+    companyCity: toEditableText(
       companyDefaults.companyCity,
       parsedData.companyCity,
-      parsedData.company_city
+      parsedData.company_city,
+      raw.company_city,
+      raw.companyCity
     ),
-    companyState: toText(
+    companyState: toEditableText(
       companyDefaults.companyState,
       parsedData.companyState,
-      parsedData.company_state
+      parsedData.company_state,
+      raw.company_state,
+      raw.companyState
     ),
-    companyCountry: toText(
+    companyCountry: toEditableText(
       companyDefaults.companyCountry,
       parsedData.companyCountry,
-      parsedData.company_country
+      parsedData.company_country,
+      raw.company_country,
+      raw.companyCountry
     ),
-    companyPincode: toText(
+    companyPincode: toEditableText(
       companyDefaults.companyPincode,
       parsedData.companyPincode,
-      parsedData.company_pincode
+      parsedData.company_pincode,
+      raw.company_pincode,
+      raw.companyPincode
     ),
-    companyGSTIN: toText(
+    companyGSTIN: toEditableText(
       companyDefaults.companyGSTIN,
       parsedData.companyGSTIN,
-      parsedData.company_gstin
+      parsedData.company_gstin,
+      raw.company_gstin,
+      raw.companyGSTIN
     ),
 
     billToName: toText(
@@ -223,7 +251,7 @@ export function getInvoiceFormData(
       raw.bill_to_name,
       raw.billToName
     ).trim(),
-    billToPhone: toText(
+    billToPhone: toEditableText(
       '',
       parsedData.billToPhone,
       parsedData.bill_to_phone,
@@ -233,32 +261,48 @@ export function getInvoiceFormData(
       raw.vendorPhone,
       raw.phone
     ).trim(),
-    billToAddress: toText(
+    billToAddress: toEditableText(
       DEFAULT_BILL_TO_PROFILE.billToAddress,
       parsedData.billToAddress,
-      parsedData.bill_to_address
+      parsedData.bill_to_address,
+      raw.bill_to_address,
+      raw.billToAddress
     ),
-    billToCity: toText(
+    billToCity: toEditableText(
       DEFAULT_BILL_TO_PROFILE.billToCity,
       parsedData.billToCity,
-      parsedData.bill_to_city
+      parsedData.bill_to_city,
+      raw.bill_to_city,
+      raw.billToCity
     ),
-    billToState: toText(
+    billToState: toEditableText(
       DEFAULT_BILL_TO_PROFILE.billToState,
       parsedData.billToState,
-      parsedData.bill_to_state
+      parsedData.bill_to_state,
+      raw.bill_to_state,
+      raw.billToState
     ),
-    billToCountry: toText(
+    billToCountry: toEditableText(
       DEFAULT_BILL_TO_PROFILE.billToCountry,
       parsedData.billToCountry,
-      parsedData.bill_to_country
+      parsedData.bill_to_country,
+      raw.bill_to_country,
+      raw.billToCountry
     ),
-    billToPincode: toText(
+    billToPincode: toEditableText(
       DEFAULT_BILL_TO_PROFILE.billToPincode,
       parsedData.billToPincode,
-      parsedData.bill_to_pincode
+      parsedData.bill_to_pincode,
+      raw.bill_to_pincode,
+      raw.billToPincode
     ),
-    billToGSTIN: toText('', parsedData.billToGSTIN, parsedData.bill_to_gstin),
+    billToGSTIN: toEditableText(
+      '',
+      parsedData.billToGSTIN,
+      parsedData.bill_to_gstin,
+      raw.bill_to_gstin,
+      raw.billToGSTIN
+    ),
 
     items: resolveItems(parsedData, raw, totalAmount, calculatedTaxRate),
     gstRate: calculatedTaxRate,
@@ -282,12 +326,13 @@ export function normalizeBackendInvoice(
     item.data && typeof item.data === 'object' ? (item.data as InvoiceData) : undefined;
 
   const partial: Invoice = {
+    ...(item as Record<string, unknown>),
     id: invoiceNumber,
     client,
     amount,
     status,
     date,
-    data: storedData,
+    data: storedData ?? (item as unknown as InvoiceData),
   };
 
   const fullFormData = getInvoiceFormData(partial, companyProfile);

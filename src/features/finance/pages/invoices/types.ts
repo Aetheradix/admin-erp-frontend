@@ -2,6 +2,7 @@ export type InvoiceStatus = 'Paid' | 'Pending' | 'Overdue';
 
 export interface InvoiceItem {
   description: string;
+  sac?: string;
   quantity: number;
   rate: number;
 }

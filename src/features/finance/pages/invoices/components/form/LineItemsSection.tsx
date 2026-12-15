@@ -61,6 +61,16 @@ export function LineItemsSection({
 
                 <div className="flex items-center gap-2">
                   <div className="flex items-center gap-1">
+                    <span className="text-[11px] text-gray-500 font-medium sm:hidden">SAC:</span>
+                    <input
+                      type="text"
+                      placeholder="998313"
+                      value={item.sac ?? '998313'}
+                      onChange={(e) => onUpdateItem(index, 'sac', e.target.value)}
+                      className="w-20 border border-gray-200 rounded-lg px-2 py-2 text-xs text-center font-mono focus:border-black outline-none bg-white"
+                    />
+                  </div>
+                  <div className="flex items-center gap-1">
                     <span className="text-[11px] text-gray-500 font-medium sm:hidden">Qty:</span>
                     <input
                       type="number"

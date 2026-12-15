@@ -3,7 +3,7 @@ import { PageHeader } from '@/shared/components/ui/composed/PageHeader';
 import { motion } from 'framer-motion';
 import { Table, Modal, Form, Select, Row, Col, Alert, message } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import { Download, Plus, Filter, Edit3, FileSpreadsheet, Clock, Trash2, AlertTriangle } from 'lucide-react';
+import { Download, Plus, Filter, Edit3, FileSpreadsheet, Clock, Trash2, AlertTriangle, Printer } from 'lucide-react';
 import {
   exportInvoiceAuditLogs,
   filterLogsByRetention,
@@ -177,6 +177,7 @@ export const getInvoiceFormData = (
       description: String(
         item.description || item.name || 'Software Engineering & Enterprise Services'
       ),
+      sac: item.sac !== undefined && item.sac !== null ? String(item.sac) : '998313',
       quantity: Math.max(1, Number(item.quantity || item.qty || 1)),
       rate: Number(item.rate ?? item.price ?? item.amount ?? 0),
       inventory_item_id: item.inventory_item_id ? Number(item.inventory_item_id) : undefined,
@@ -190,6 +191,7 @@ export const getInvoiceFormData = (
         description: String(
           parsedData.description || raw.description || 'Software Engineering & Enterprise Services'
         ),
+        sac: '998313',
         quantity: 1,
         rate: taxableSubtotal > 0 ? taxableSubtotal : totalAmount,
       },
@@ -201,45 +203,115 @@ export const getInvoiceFormData = (
     invoiceDate,
     dueDate,
     placeOfSupply: String(
-      parsedData.placeOfSupply || parsedData.place_of_supply || 'Madhya Pradesh'
+      parsedData.placeOfSupply ??
+      parsedData.place_of_supply ??
+      raw.place_of_supply ??
+      raw.placeOfSupply ??
+      'Madhya Pradesh'
     ),
     status: (parsedData.status || inv.status || 'Pending') as 'Paid' | 'Pending' | 'Overdue',
 
     companyName: String(
-      parsedData.companyName || parsedData.company_name || companyDefaults.companyName
+      parsedData.companyName ??
+      parsedData.company_name ??
+      raw.company_name ??
+      raw.companyName ??
+      companyDefaults.companyName
     ),
     companyContact: String(
-      parsedData.companyContact || parsedData.company_contact || companyDefaults.companyContact
+      parsedData.companyContact ??
+      parsedData.company_contact ??
+      raw.company_contact ??
+      raw.companyContact ??
+      companyDefaults.companyContact
     ),
     companyAddress: String(
-      parsedData.companyAddress || parsedData.company_address || companyDefaults.companyAddress
+      parsedData.companyAddress ??
+      parsedData.company_address ??
+      raw.company_address ??
+      raw.companyAddress ??
+      companyDefaults.companyAddress
     ),
     companyCity: String(
-      parsedData.companyCity || parsedData.company_city || companyDefaults.companyCity
+      parsedData.companyCity ??
+      parsedData.company_city ??
+      raw.company_city ??
+      raw.companyCity ??
+      companyDefaults.companyCity
     ),
     companyState: String(
-      parsedData.companyState || parsedData.company_state || companyDefaults.companyState
+      parsedData.companyState ??
+      parsedData.company_state ??
+      raw.company_state ??
+      raw.companyState ??
+      companyDefaults.companyState
     ),
     companyCountry: String(
-      parsedData.companyCountry || parsedData.company_country || companyDefaults.companyCountry
+      parsedData.companyCountry ??
+      parsedData.company_country ??
+      raw.company_country ??
+      raw.companyCountry ??
+      companyDefaults.companyCountry
     ),
     companyPincode: String(
-      parsedData.companyPincode || parsedData.company_pincode || companyDefaults.companyPincode
+      parsedData.companyPincode ??
+      parsedData.company_pincode ??
+      raw.company_pincode ??
+      raw.companyPincode ??
+      companyDefaults.companyPincode
     ),
     companyGSTIN: String(
-      parsedData.companyGSTIN || parsedData.company_gstin || companyDefaults.companyGSTIN
+      parsedData.companyGSTIN ??
+      parsedData.company_gstin ??
+      raw.company_gstin ??
+      raw.companyGSTIN ??
+      companyDefaults.companyGSTIN
     ),
 
     billToName,
     billToPhone,
     billToAddress: String(
-      parsedData.billToAddress || parsedData.bill_to_address || 'Corporate Office, Sector A'
+      parsedData.billToAddress ??
+      parsedData.bill_to_address ??
+      raw.bill_to_address ??
+      raw.billToAddress ??
+      ''
     ),
-    billToCity: String(parsedData.billToCity || parsedData.bill_to_city || 'Bhopal'),
-    billToState: String(parsedData.billToState || parsedData.bill_to_state || 'Madhya Pradesh'),
-    billToCountry: String(parsedData.billToCountry || parsedData.bill_to_country || 'India'),
-    billToPincode: String(parsedData.billToPincode || parsedData.bill_to_pincode || '462001'),
-    billToGSTIN: String(parsedData.billToGSTIN || parsedData.bill_to_gstin || ''),
+    billToCity: String(
+      parsedData.billToCity ??
+      parsedData.bill_to_city ??
+      raw.bill_to_city ??
+      raw.billToCity ??
+      ''
+    ),
+    billToState: String(
+      parsedData.billToState ??
+      parsedData.bill_to_state ??
+      raw.bill_to_state ??
+      raw.billToState ??
+      ''
+    ),
+    billToCountry: String(
+      parsedData.billToCountry ??
+      parsedData.bill_to_country ??
+      raw.bill_to_country ??
+      raw.billToCountry ??
+      'India'
+    ),
+    billToPincode: String(
+      parsedData.billToPincode ??
+      parsedData.bill_to_pincode ??
+      raw.bill_to_pincode ??
+      raw.billToPincode ??
+      ''
+    ),
+    billToGSTIN: String(
+      parsedData.billToGSTIN ??
+      parsedData.bill_to_gstin ??
+      raw.bill_to_gstin ??
+      raw.billToGSTIN ??
+      ''
+    ),
 
     items: finalItems,
     gstRate: calculatedTaxRate,
@@ -286,6 +358,7 @@ const createEmptyForm = (
     items: [
       {
         description: '',
+        sac: '998313',
         quantity: 1,
         rate: 0,
       },
@@ -393,12 +466,13 @@ export function InvoicesPage() {
         );
 
         const partialInv: Invoice = {
+          ...item,
           id: invNum,
           client,
           amount,
           status,
           date,
-          data: typeof item.data === 'object' ? item.data : undefined,
+          data: typeof item.data === 'object' && item.data !== null ? item.data : item,
         };
 
         const fullFormData = getInvoiceFormData(partialInv, companyProfile);
@@ -637,6 +711,7 @@ export function InvoicesPage() {
         ...prev.items,
         {
           description: '',
+          sac: '998313',
           quantity: 1,
           rate: 0,
         },
@@ -808,6 +883,7 @@ export function InvoicesPage() {
           status: form.status || (editingInvoice ? editingInvoice.status : 'Pending'),
           items: safeItems.map((item) => ({
             description: item.description,
+            sac: item.sac !== undefined && item.sac !== null ? String(item.sac) : '998313',
             quantity: Number(item.quantity || 1),
             rate: Number(item.rate || 0),
             inventory_item_id: item.inventory_item_id,
@@ -1385,6 +1461,13 @@ export function InvoicesPage() {
               </button>
               <button
                 type="button"
+                onClick={() => window.print()}
+                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-xl transition shadow-xs cursor-pointer">
+                <Printer size={14} className="text-slate-700" />
+                <span>Print</span>
+              </button>
+              <button
+                type="button"
                 onClick={() => viewingInvoice && downloadInvoice(viewingInvoice)}
                 className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white rounded-xl transition shadow-xs cursor-pointer">
                 <Download size={14} />
@@ -1393,9 +1476,9 @@ export function InvoicesPage() {
             </div>
           </div>
         }>
-        <div className="flex flex-col gap-4 max-h-[80vh] overflow-y-auto p-4">
+        <div className="invoice-view-scroll flex flex-col gap-4 max-h-[80vh] overflow-y-auto p-4">
           {viewingInvoice && (
-            <div className="flex justify-center bg-slate-100 p-4 rounded-xl border border-slate-200 shadow-inner">
+            <div className="invoice-view-frame flex justify-center bg-slate-100 p-4 rounded-xl border border-slate-200 shadow-inner">
               <InvoiceTemplate invoice={getInvoiceFormData(viewingInvoice, companyProfile)} />
             </div>
           )}
