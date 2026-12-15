@@ -145,3 +145,30 @@
     box-shadow: 0 0 0 2px var(--border-hover);
   }
 }
+
+/* Collapsed sidebar navigation tooltips (always a clean dark tooltip) */
+.erp-nav-tooltip .ant-tooltip-container {
+  background: #111827;
+  color: #f8fafc;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 6px 10px;
+  animation: erpNavTooltipIn 150ms ease-out;
+}
+
+.erp-nav-tooltip .ant-tooltip-arrow {
+  color: #111827;
+}
+
+@keyframes erpNavTooltipIn {
+  from {
+    opacity: 0;
+    transform: translateX(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}

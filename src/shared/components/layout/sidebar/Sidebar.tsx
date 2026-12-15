@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
@@ -56,10 +56,17 @@ const ROUTE_RBAC_MAP: Record<string, string> = {
   '/benefits-perks': 'perk:view',
 };
 
+const isPathActive = (path: string, currentPath: string) =>
+  path === '/' ? currentPath === '/' : currentPath === path || currentPath.startsWith(path + '/');
+
 export default function Sidebar({ isOpen, onClose }: SidebarProps) {
   const { user, logout } = useAuth();
   const { hasPermission, isSuperadmin: isRbacSuperadmin } = usePermission();
   const navigate = useNavigate();
+  const location = useLocation();
+
+  // Accordion state: exactly one expandable module is open at a time.
+  const [expandedPath, setExpandedPath] = useState<string | null>(null);
   const { pendingUsers } = usePendingUsers();
   const pendingUsersCount = pendingUsers.length;
   const { data: dmConversations = [] } = useGetDMConversationsQuery(undefined, {
@@ -332,6 +339,17 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
       return canAccessPage(item.path, user, getStoredPagePermissions(), item.roles?.map(String));
     });
 
+  // Follow the route: open the module that owns the active page.
+  // Collapsing a module does not change the route, so it stays collapsed.
+  useEffect(() => {
+    const activeModule = navItemsWithBadge.find((item) =>
+      item.children?.some((child) => isPathActive(child.path, location.pathname))
+    );
+    if (!activeModule) return;
+    setExpandedPath((prev) => (prev === activeModule.path ? prev : activeModule.path));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.pathname]);
+
   return (
     <motion.aside
       custom={isMobile}
@@ -371,6 +389,8 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
             category={category}
             items={navItemsWithBadge.filter((item) => item.category === category)}
             isOpen={isOpen}
+            expandedPath={expandedPath}
+            onToggleExpanded={setExpandedPath}
             onOpenAccessControl={isSuperAdminUser ? handleOpenAccessPanel : undefined}
           />
         ))}

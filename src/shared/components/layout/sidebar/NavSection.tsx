@@ -22,11 +22,15 @@ export function NavSection({
   category,
   items,
   isOpen,
+  expandedPath,
+  onToggleExpanded,
   onOpenAccessControl,
 }: {
   category: string;
   items: NavItemType[];
   isOpen: boolean;
+  expandedPath: string | null;
+  onToggleExpanded: (path: string | null) => void;
   onOpenAccessControl?: (item: NavItemType, rect: DOMRect) => void;
 }) {
   if (items.length === 0) return null;
@@ -52,6 +56,8 @@ export function NavSection({
             key={item.path}
             item={item}
             isOpen={isOpen}
+            expanded={expandedPath === item.path}
+            onToggleExpanded={onToggleExpanded}
             onOpenAccessControl={onOpenAccessControl}
           />
         ))}

@@ -60,7 +60,7 @@ export function ChatEmojiPicker({
         fallback={
           <div
             style={{ width, height }}
-            className="flex items-center justify-center bg-[#0f172a] text-xs text-slate-400">
+            className="flex items-center justify-center bg-surface-elevated text-xs text-muted">
             Loading emojis…
           </div>
         }>

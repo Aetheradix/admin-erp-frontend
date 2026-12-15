@@ -784,7 +784,7 @@ export function FloatingMessagingDock() {
                                 msg.isDeleted
                                   ? 'bg-surface-subtle text-muted italic border border-dashed border-border-subtle'
                                   : isMine
-                                    ? 'bg-primary text-white rounded-br-xs'
+                                    ? 'bg-primary text-primary-foreground rounded-br-xs'
                                     : 'bg-surface-subtle text-foreground border border-border-subtle rounded-bl-xs'
                               }`}>
                               {msg.type === 'image' && msg.fileUrl && !msg.isDeleted && (
@@ -808,7 +808,7 @@ export function FloatingMessagingDock() {
                               <div
                                 className={`text-[9px] mt-1 flex items-center gap-1 ${
                                   isMine && !msg.isDeleted
-                                    ? 'text-white/75 justify-end'
+                                    ? 'text-primary-foreground/75 justify-end'
                                     : 'text-muted'
                                 }`}>
                                 {msg.isEncrypted && !msg.isDeleted && (
@@ -904,7 +904,7 @@ export function FloatingMessagingDock() {
                       title="Send"
                       disabled={!draft.trim()}
                       onClick={handleSendMiniMessage}
-                      className="p-2 rounded-xl bg-primary text-white disabled:opacity-40 hover:bg-primary-hover transition-colors cursor-pointer">
+                      className="p-2 rounded-xl bg-primary text-primary-foreground disabled:opacity-40 hover:bg-primary-hover transition-colors cursor-pointer">
                       <Send size={13} />
                     </button>
                   </div>
@@ -930,7 +930,7 @@ export function FloatingMessagingDock() {
                   Messaging
                 </span>
                 {totalUnread > 0 && (
-                  <span className="px-1.5 py-0.5 min-w-[18px] text-center rounded-full bg-primary text-white text-[10px] font-black leading-none animate-pulse">
+                  <span className="px-1.5 py-0.5 min-w-[18px] text-center rounded-full bg-primary text-primary-foreground text-[10px] font-black leading-none animate-pulse">
                     {totalUnread > 99 ? '99+' : totalUnread}
                   </span>
                 )}
@@ -1035,7 +1035,7 @@ export function FloatingMessagingDock() {
                       <button
                         type="button"
                         onClick={() => setIsNewChatMode(true)}
-                        className="mt-1 px-3 py-1.5 rounded-xl bg-primary text-white text-xs font-bold hover:bg-primary-hover transition-colors cursor-pointer">
+                        className="mt-1 px-3 py-1.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold hover:bg-primary-hover transition-colors cursor-pointer">
                         Start a Chat
                       </button>
                     </div>
@@ -1087,7 +1087,7 @@ export function FloatingMessagingDock() {
                                   'Start a conversation'}
                               </span>
                               {conv.unreadCount > 0 && (
-                                <span className="px-1.5 py-0.5 min-w-[18px] text-center rounded-full bg-primary text-white text-[10px] font-black leading-none shrink-0">
+                                <span className="px-1.5 py-0.5 min-w-[18px] text-center rounded-full bg-primary text-primary-foreground text-[10px] font-black leading-none shrink-0">
                                   {conv.unreadCount}
                                 </span>
                               )}

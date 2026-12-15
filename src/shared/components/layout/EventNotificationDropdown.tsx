@@ -165,7 +165,7 @@ export function EventNotificationDropdown() {
                   onClick={() => setActiveTab(tab.id)}
                   className={`px-2.5 py-1 rounded-xl text-[11px] font-bold transition-colors cursor-pointer ${
                     activeTab === tab.id
-                      ? 'bg-primary text-white'
+                      ? 'bg-primary text-primary-foreground'
                       : 'bg-surface-elevated text-muted hover:text-foreground border border-border-subtle'
                   }`}>
                   {tab.label}
@@ -207,7 +207,7 @@ export function EventNotificationDropdown() {
                           className="w-9 h-9 rounded-full object-cover shrink-0"
                         />
                       ) : (
-                        <div className="w-9 h-9 rounded-full bg-primary text-white text-xs font-bold flex items-center justify-center shrink-0">
+                        <div className="w-9 h-9 rounded-full bg-primary text-primary-foreground text-xs font-bold flex items-center justify-center shrink-0">
                           {getInitials(senderName)}
                         </div>
                       )}
@@ -226,7 +226,7 @@ export function EventNotificationDropdown() {
                               ? formatLinkPreviewText(conv.lastMessage.content)
                               : 'Sent you a message'}
                           </p>
-                          <span className="px-1.5 py-0.5 min-w-[18px] text-center rounded-full bg-primary text-white text-[10px] font-black shrink-0">
+                          <span className="px-1.5 py-0.5 min-w-[18px] text-center rounded-full bg-primary text-primary-foreground text-[10px] font-black shrink-0">
                             {conv.unreadCount}
                           </span>
                         </div>
