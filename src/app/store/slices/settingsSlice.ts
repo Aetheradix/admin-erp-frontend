@@ -33,12 +33,15 @@ const DEFAULT_STATE: SettingsState = {
   sessionTimeoutEnabled: true,
   pushNotifications: true,
   marketingDigest: false,
-  darkMode: false,
-  accentColor: '#E8583A',
+  darkMode: true,
+  accentColor: '#60A5FA',
   autoArchive: true,
   apiTokens: [],
   geminiApiKey: '',
 };
+
+const MIGRATED_LEGACY_ACCENTS = new Set(['#E8583A', '#176B53', '#4F6BED', '#34D399']);
+const MIGRATION_FLAG_KEY = 'aether_soft_sky_v1';
 
 function loadFromStorage(): SettingsState {
   try {
@@ -48,7 +51,16 @@ function loadFromStorage(): SettingsState {
       if (parsed.language === 'English') {
         parsed.language = 'English (US)';
       }
-      return { ...DEFAULT_STATE, ...parsed };
+      const restored: SettingsState = { ...DEFAULT_STATE, ...parsed };
+      if (!localStorage.getItem(MIGRATION_FLAG_KEY)) {
+        restored.darkMode = true;
+        if (!restored.accentColor || MIGRATED_LEGACY_ACCENTS.has(restored.accentColor.toUpperCase())) {
+          restored.accentColor = DEFAULT_STATE.accentColor;
+        }
+        localStorage.setItem(MIGRATION_FLAG_KEY, '1');
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(restored));
+      }
+      return restored;
     }
   } catch {
     // corrupted ΓÇô fall through to defaults
