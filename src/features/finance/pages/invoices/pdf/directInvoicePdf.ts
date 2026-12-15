@@ -259,37 +259,67 @@ export function generateDirectInvoicePdf(
   });
 
   const pageH = doc.internal.pageSize.getHeight();
-  let notesY = ((doc as AutoTableDocument).lastAutoTable?.finalY || barY + 70) + 10;
+  let footerY = ((doc as AutoTableDocument).lastAutoTable?.finalY || barY + 70) + 12;
 
-  if (invoice.notes) {
-    const wrappedNotes = doc.splitTextToSize(invoice.notes, pageW - margin * 2) as string[];
-    const neededHeight = wrappedNotes.length * 4.5 + 12;
-    if (notesY + neededHeight > pageH - 18) {
-      doc.addPage();
-      notesY = 18;
-    }
+  const trimmedNotes = (invoice.notes || '').trim();
+  const hasSignatory = Boolean(invoice.showAuthorizedSignatory);
+  const notesMaxW = hasSignatory ? pageW - margin * 2 - 68 : pageW - margin * 2;
+  const wrappedNotes = trimmedNotes
+    ? (doc.splitTextToSize(trimmedNotes, notesMaxW) as string[])
+    : [];
+  const neededNotesHeight = wrappedNotes.length * 4.5 + 8;
+  const neededSignatoryHeight = hasSignatory ? 26 : 0;
+  const neededBlockHeight = Math.max(neededNotesHeight, neededSignatoryHeight);
 
+  if ((trimmedNotes || hasSignatory) && footerY + neededBlockHeight > pageH - 16) {
+    doc.addPage();
+    footerY = 20;
+  }
+
+  if (trimmedNotes) {
     doc.setFontSize(8.5);
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(17, 24, 39);
-    doc.text('Notes / Payment Terms:', margin, notesY);
+    doc.text('Notes / Payment Terms:', margin, footerY);
     doc.setFont('helvetica', 'normal');
-    doc.text(wrappedNotes, margin, notesY + 5);
+    doc.text(wrappedNotes, margin, footerY + 5);
+  }
+
+  if (hasSignatory) {
+    const sigWidth = 54;
+    const sigRightX = pageW - margin;
+    const sigLeftX = sigRightX - sigWidth;
+    const sigCenterX = sigLeftX + sigWidth / 2;
+    const sigBaseY = Math.max(footerY + 20, footerY + neededNotesHeight);
+
+    doc.setFontSize(8.5);
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(55, 65, 81);
+    if (resolvedCompanyName) {
+      doc.text(`For ${resolvedCompanyName}`, sigCenterX, footerY, {
+        align: 'center',
+        maxWidth: sigWidth,
+      });
+    }
+
+    doc.setDrawColor(17, 24, 39);
+    doc.setLineWidth(0.4);
+    doc.line(sigLeftX, sigBaseY, sigRightX, sigBaseY);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(17, 24, 39);
+    doc.text(invoice.authorizedSignatoryName?.trim() || 'Authorised Signatory', sigCenterX, sigBaseY + 4.5, {
+      align: 'center',
+    });
   }
 
   const pageCount = doc.getNumberOfPages();
-  for (let p = 1; p <= pageCount; p++) {
-    doc.setPage(p);
-    doc.setFontSize(8);
-    doc.setTextColor(107, 114, 128);
-    doc.text(
-      `Thank you for your business! This is a system-generated computer invoice.${
-        pageCount > 1 ? `  |  Page ${p} of ${pageCount}` : ''
-      }`,
-      pageW / 2,
-      pageH - 8,
-      { align: 'center' }
-    );
+  if (pageCount > 1) {
+    for (let p = 1; p <= pageCount; p++) {
+      doc.setPage(p);
+      doc.setFontSize(8);
+      doc.setTextColor(107, 114, 128);
+      doc.text(`Page ${p} of ${pageCount}`, pageW / 2, pageH - 8, { align: 'center' });
+    }
   }
 
   return doc;

@@ -318,7 +318,19 @@ export const getInvoiceFormData = (
     cgstRate,
     sgstRate,
     notes: String(
-      parsedData.notes || 'Thank you for your business. Payment is due within 15 days.'
+      parsedData.notes ?? raw.notes ?? 'Payment is due within 15 days.'
+    ),
+    showAuthorizedSignatory: Boolean(
+      parsedData.showAuthorizedSignatory ??
+      raw.show_authorized_signatory ??
+      raw.showAuthorizedSignatory ??
+      false
+    ),
+    authorizedSignatoryName: String(
+      parsedData.authorizedSignatoryName ??
+      raw.authorized_signatory_name ??
+      raw.authorizedSignatoryName ??
+      'Authorised Signatory'
     ),
   };
 };
@@ -367,7 +379,9 @@ const createEmptyForm = (
     gstRate: 18,
     cgstRate: 9,
     sgstRate: 9,
-    notes: 'Thank you for your business. Payment is due within 15 days.',
+    notes: 'Payment is due within 15 days.',
+    showAuthorizedSignatory: false,
+    authorizedSignatoryName: 'Authorised Signatory',
   };
 };
 

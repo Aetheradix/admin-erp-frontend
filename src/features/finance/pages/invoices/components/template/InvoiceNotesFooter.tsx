@@ -1,51 +1,91 @@
 interface InvoiceNotesFooterProps {
   notes: string;
+  showAuthorizedSignatory?: boolean;
+  authorizedSignatoryName?: string;
+  companyName?: string;
 }
 
-export function InvoiceNotesFooter({ notes }: InvoiceNotesFooterProps) {
+export function InvoiceNotesFooter({
+  notes,
+  showAuthorizedSignatory = false,
+  authorizedSignatoryName = 'Authorised Signatory',
+  companyName,
+}: InvoiceNotesFooterProps) {
   const trimmedNotes = notes?.trim();
+  const signatoryLabel = authorizedSignatoryName?.trim() || 'Authorised Signatory';
+
+  if (!trimmedNotes && !showAuthorizedSignatory) {
+    return null;
+  }
 
   return (
-    <>
-      {trimmedNotes && (
-        <div
-          data-invoice-notes="true"
-          style={{
-            position: 'relative',
-            zIndex: 1,
-            marginTop: '36px',
-            paddingTop: '16px',
-            borderTop: '1.5px solid #D1D5DB',
-            color: '#111827',
-            breakInside: 'avoid',
-            pageBreakInside: 'avoid',
-          }}>
-          <p style={{ margin: 0, fontWeight: 700, color: '#111827' }}>Notes</p>
+    <div
+      data-invoice-notes="true"
+      style={{
+        position: 'relative',
+        zIndex: 1,
+        marginTop: '36px',
+        paddingTop: '18px',
+        borderTop: '1.5px solid #D1D5DB',
+        display: 'flex',
+        justifyContent: 'space-between',
+        alignItems: 'flex-end',
+        gap: '32px',
+        color: '#111827',
+        breakInside: 'avoid',
+        pageBreakInside: 'avoid',
+      }}>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        {trimmedNotes && (
+          <>
+            <p style={{ margin: 0, fontWeight: 700, color: '#111827' }}>Notes</p>
+            <p
+              style={{
+                margin: '6px 0 0 0',
+                color: '#374151',
+                whiteSpace: 'pre-line',
+                fontSize: '13px',
+                lineHeight: '1.5',
+              }}>
+              {trimmedNotes}
+            </p>
+          </>
+        )}
+      </div>
 
-          <p
+      {showAuthorizedSignatory && (
+        <div
+          data-invoice-signatory="true"
+          style={{
+            width: '220px',
+            flexShrink: 0,
+            textAlign: 'center',
+            marginLeft: 'auto',
+          }}>
+          {companyName && (
+            <p
+              style={{
+                margin: '0 0 40px 0',
+                fontSize: '12px',
+                fontWeight: 600,
+                color: '#374151',
+              }}>
+              For {companyName}
+            </p>
+          )}
+          <div
             style={{
-              margin: '6px 0 0 0',
-              color: '#374151',
-              whiteSpace: 'pre-line',
+              marginTop: companyName ? 0 : '48px',
+              paddingTop: '6px',
+              borderTop: '1.5px solid #111827',
+              fontSize: '13px',
+              fontWeight: 700,
+              color: '#111827',
             }}>
-            {trimmedNotes}
-          </p>
+            {signatoryLabel}
+          </div>
         </div>
       )}
-
-      <div
-        style={{
-          position: 'relative',
-          zIndex: 1,
-          marginTop: '36px',
-          paddingTop: '16px',
-          borderTop: '1.5px solid #D1D5DB',
-          textAlign: 'center',
-          color: '#6B7280',
-          fontSize: '13px',
-        }}>
-        Thank you for your business!
-      </div>
-    </>
+    </div>
   );
 }

@@ -77,7 +77,12 @@ const InvoiceTemplate = forwardRef<HTMLDivElement, InvoiceTemplateProps>(({ invo
         <InvoiceHeader invoice={invoice} />
         <InvoiceParties invoice={invoice} />
         <InvoiceItemsTable items={items} totals={totals} />
-        <InvoiceNotesFooter notes={invoice.notes} />
+        <InvoiceNotesFooter
+          notes={invoice.notes}
+          showAuthorizedSignatory={invoice.showAuthorizedSignatory}
+          authorizedSignatoryName={invoice.authorizedSignatoryName}
+          companyName={invoice.companyName}
+        />
       </div>
     </div>
   );

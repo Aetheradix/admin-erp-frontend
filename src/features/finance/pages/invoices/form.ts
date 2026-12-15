@@ -83,6 +83,8 @@ export function createEmptyForm(
     cgstRate: DEFAULT_GST_RATE / 2,
     sgstRate: DEFAULT_GST_RATE / 2,
     notes: DEFAULT_PAYMENT_TERMS,
+    showAuthorizedSignatory: false,
+    authorizedSignatoryName: 'Authorised Signatory',
   };
 }
 
@@ -308,7 +310,19 @@ export function getInvoiceFormData(
     gstRate: calculatedTaxRate,
     cgstRate,
     sgstRate,
-    notes: toText(DEFAULT_PAYMENT_TERMS, parsedData.notes),
+    notes: toEditableText(DEFAULT_PAYMENT_TERMS, parsedData.notes, raw.notes),
+    showAuthorizedSignatory: Boolean(
+      parsedData.showAuthorizedSignatory ??
+      raw.show_authorized_signatory ??
+      raw.showAuthorizedSignatory ??
+      false
+    ),
+    authorizedSignatoryName: toEditableText(
+      'Authorised Signatory',
+      parsedData.authorizedSignatoryName,
+      raw.authorized_signatory_name,
+      raw.authorizedSignatoryName
+    ),
   };
 }
 

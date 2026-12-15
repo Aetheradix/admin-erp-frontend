@@ -30,6 +30,7 @@ import {
   Row,
   Select,
   Space,
+  Switch,
   Tag,
   Typography,
   message,
@@ -577,874 +578,897 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
         <div className="max-h-[70vh] overflow-y-auto overscroll-contain pr-2">
           <Form layout="vertical" component="form" onFinish={() => handleFormSubmit()}>
             <div className="space-y-6 pb-2">
-          {Object.keys(errors).length > 0 && (
-            <Alert
-              type="error"
-              showIcon
-              icon={<AlertCircle size={18} />}
-              message="Please fill all required fields and check line items."
-            />
-          )}
+              {Object.keys(errors).length > 0 && (
+                <Alert
+                  type="error"
+                  showIcon
+                  icon={<AlertCircle size={18} />}
+                  message="Please fill all required fields and check line items."
+                />
+              )}
 
-          {/* Section 1: Invoice Specifications */}
-          <section>
-            <SectionTitle
-              icon={<FileText size={18} />}
-              title="Invoice Specifications"
-              description="Basic numbers, timeline, and jurisdiction."
-            />
+              {/* Section 1: Invoice Specifications */}
+              <section>
+                <SectionTitle
+                  icon={<FileText size={18} />}
+                  title="Invoice Specifications"
+                  description="Basic numbers, timeline, and jurisdiction."
+                />
 
-            <Row gutter={[16, 4]}>
-              <Col xs={24} sm={12} md={6}>
-                <Form.Item
-                  label={
-                    <div className="flex items-center justify-between w-full gap-2">
-                      <span>Invoice Number</span>
-                      {!isEditing && (
-                        <Button
-                          type="link"
-                          size="small"
-                          loading={isFetchingNumber}
-                          icon={!isFetchingNumber ? <RefreshCw size={11} /> : undefined}
-                          onClick={() => syncInvoiceNumberFromDB()}
-                          style={{ padding: 0, height: 'auto', fontSize: 11 }}>
-                          {isFetchingNumber ? 'Syncing...' : 'Sync DB'}
-                        </Button>
-                      )}
-                    </div>
-                  }
-                  required
-                  validateStatus={errors.invoiceNumber ? 'error' : ''}
-                  help={
-                    errors.invoiceNumber ||
-                    (isEditing
-                      ? 'Invoice ID is locked during editing'
-                      : 'Format: INV<YY><MM><A-ZZZ><001-099>')
-                  }>
-                  <Input
-                    value={form.invoiceNumber}
-                    onChange={(e) => updateField('invoiceNumber', e.target.value.toUpperCase())}
-                    disabled={isEditing}
-                    placeholder="e.g. INV2612A001"
-                    className="font-mono"
-                  />
-                </Form.Item>
-              </Col>
-
-              <Col xs={24} sm={12} md={6}>
-                <Form.Item label="Invoice Date" required>
-                  <Input
-                    type="date"
-                    value={form.invoiceDate}
-                    onChange={(e) => {
-                      const newDate = e.target.value;
-                      updateField('invoiceDate', newDate);
-                      if (!isEditing && newDate) {
-                        syncInvoiceNumberFromDB(newDate);
-                      }
-                    }}
-                  />
-                </Form.Item>
-              </Col>
-
-              <Col xs={24} sm={12} md={6}>
-                <Form.Item label="Due Date">
-                  <Input
-                    type="date"
-                    value={form.dueDate}
-                    onChange={(e) => updateField('dueDate', e.target.value)}
-                  />
-                </Form.Item>
-              </Col>
-
-              <Col xs={24} sm={12} md={6}>
-                <Form.Item label="Place of Supply">
-                  <Input
-                    value={form.placeOfSupply}
-                    onChange={(e) => updateField('placeOfSupply', e.target.value)}
-                    placeholder="e.g. Madhya Pradesh"
-                  />
-                </Form.Item>
-              </Col>
-
-              <Col xs={24} sm={12} md={6}>
-                <Form.Item label="GST Slab (%)">
-                  <Select
-                    value={Number(form.gstRate)}
-                    onChange={(val) => handleGstPresetChange(Number(val))}
-                    options={GST_RATE_OPTIONS}
-                  />
-                </Form.Item>
-              </Col>
-
-              <Col xs={12} sm={6} md={3}>
-                <Form.Item label="CGST (%)">
-                  <InputNumber
-                    style={{ width: '100%' }}
-                    min={0}
-                    max={50}
-                    step={0.5}
-                    suffix="%"
-                    value={cgstRate}
-                    onChange={(val) => handleSplitTaxRateChange('cgst', Number(val || 0))}
-                  />
-                </Form.Item>
-              </Col>
-
-              <Col xs={12} sm={6} md={3}>
-                <Form.Item label="SGST (%)">
-                  <InputNumber
-                    style={{ width: '100%' }}
-                    min={0}
-                    max={50}
-                    step={0.5}
-                    suffix="%"
-                    value={sgstRate}
-                    onChange={(val) => handleSplitTaxRateChange('sgst', Number(val || 0))}
-                  />
-                </Form.Item>
-              </Col>
-
-              <Col xs={24} sm={12} md={6}>
-                <Form.Item label="Payment Status">
-                  <Select
-                    value={form.status || 'Pending'}
-                    onChange={(val) => updateField('status', val)}
-                    options={PAYMENT_STATUS_OPTIONS}
-                  />
-                </Form.Item>
-              </Col>
-            </Row>
-          </section>
-
-          {/* Section 2: Bill To (Vendor / Customer Details) */}
-          <section>
-            <SectionTitle
-              icon={<User size={18} />}
-              title="Vendor / Customer Details (Bill To)"
-              description="Recipient company or vendor receiving the invoice."
-              rightElement={
-                exactVendorMatch || matchedVendor ? (
-                  <Tag icon={<CheckCircle2 size={12} className="inline mr-1" />} color="success">
-                    Database Vendor Linked
-                  </Tag>
-                ) : form.billToName?.trim() ? (
-                  <Button
-                    size="small"
-                    type="primary"
-                    ghost
-                    icon={<UserPlus size={13} />}
-                    onClick={() => setShowExtraVendorDetails((prev) => !prev)}>
-                    New Vendor
-                  </Button>
-                ) : null
-              }
-            />
-
-            <Row gutter={[16, 4]}>
-              <Col xs={24} md={16}>
-                <Form.Item
-                  label="Vendor / Customer Name"
-                  required
-                  validateStatus={errors.billToName ? 'error' : ''}
-                  help={errors.billToName}>
-                  <AutoComplete
-                    value={form.billToName}
-                    options={vendorAutoCompleteOptions}
-                    listHeight={260}
-                    style={{ width: '100%' }}
-                    getPopupContainer={() => document.body}
-                    onChange={(val) => {
-                      updateField('billToName', val);
-                      setMatchedVendor(null);
-                    }}
-                    onSelect={(_val, option) => {
-                      const chosen = (option as { vendor?: Vendor })?.vendor;
-                      if (chosen) handleSelectVendor(chosen);
-                    }}
-                    popupRender={(menu) => (
-                      <div>
-                        <div className="flex items-center justify-between px-3 py-1.5 text-[11px] font-bold text-muted uppercase tracking-wider border-b border-border-subtle">
-                          <span className="flex items-center gap-1.5">
-                            <Search size={12} /> Database Vendors ({filteredVendors.length})
-                          </span>
-                          <span className="text-[10px] font-normal">Click to autofill</span>
-                        </div>
-                        {filteredVendors.length > 0 ? (
-                          menu
-                        ) : (
-                          <div className="px-4 py-3 text-xs text-muted text-center">
-                            No registered vendor matching &quot;{form.billToName}&quot;
-                          </div>
-                        )}
-                        {!exactVendorMatch && form.billToName?.trim() && (
-                          <div className="p-2 border-t border-border-subtle">
+                <Row gutter={[16, 4]}>
+                  <Col xs={24} sm={12} md={6}>
+                    <Form.Item
+                      label={
+                        <div className="flex items-center justify-between w-full gap-2">
+                          <span>Invoice Number</span>
+                          {!isEditing && (
                             <Button
-                              block
-                              type="dashed"
-                              icon={<UserPlus size={14} />}
-                              onMouseDown={(e) => e.preventDefault()}
-                              onClick={() => setShowExtraVendorDetails(true)}>
-                              Create new vendor &quot;{form.billToName}&quot; in database
-                            </Button>
-                          </div>
-                        )}
-                      </div>
-                    )}>
-                    <Input
-                      prefix={<Search size={14} className="text-muted" />}
-                      placeholder="e.g. Acme Corporation Pvt Ltd (type to search database)"
-                    />
-                  </AutoComplete>
-                </Form.Item>
-              </Col>
-
-              <Col xs={24} md={8}>
-                <Form.Item
-                  validateStatus={errors.billToPhone ? 'error' : ''}
-                  help={errors.billToPhone}
-                  style={{ marginBottom: 12 }}>
-                  <PhoneInput
-                    label="Vendor Phone Number"
-                    value={form.billToPhone || ''}
-                    onChange={(val) => updateField('billToPhone', val)}
-                    required
-                    className="rounded-lg"
-                  />
-                </Form.Item>
-              </Col>
-
-              <Col xs={24} md={8}>
-                <Form.Item label="Vendor / Client GSTIN (Optional)">
-                  <Input
-                    value={form.billToGSTIN}
-                    onChange={(e) => updateField('billToGSTIN', e.target.value.toUpperCase())}
-                    placeholder="e.g. 23AAAAA0000A1Z5"
-                    className="font-mono"
-                  />
-                </Form.Item>
-              </Col>
-
-              <Col xs={24} md={16}>
-                <Form.Item label="Billing Address">
-                  <Input
-                    value={form.billToAddress}
-                    onChange={(e) => updateField('billToAddress', e.target.value)}
-                    placeholder="Office suite, building, street"
-                  />
-                </Form.Item>
-              </Col>
-
-              <Col xs={24} sm={12} md={6}>
-                <Form.Item label="City">
-                  <Input
-                    value={form.billToCity}
-                    onChange={(e) => updateField('billToCity', e.target.value)}
-                    placeholder="e.g. Bhopal"
-                  />
-                </Form.Item>
-              </Col>
-
-              <Col xs={24} sm={12} md={6}>
-                <Form.Item label="State">
-                  <Input
-                    value={form.billToState}
-                    onChange={(e) => updateField('billToState', e.target.value)}
-                    placeholder="e.g. Madhya Pradesh"
-                  />
-                </Form.Item>
-              </Col>
-
-              <Col xs={24} sm={12} md={6}>
-                <Form.Item label="Pincode">
-                  <Input
-                    value={form.billToPincode}
-                    onChange={(e) => updateField('billToPincode', e.target.value)}
-                    placeholder="e.g. 462001"
-                  />
-                </Form.Item>
-              </Col>
-
-              <Col xs={24} sm={12} md={6}>
-                <Form.Item label="Country">
-                  <Input
-                    value={form.billToCountry}
-                    onChange={(e) => updateField('billToCountry', e.target.value)}
-                    placeholder="India"
-                  />
-                </Form.Item>
-              </Col>
-            </Row>
-
-            {form.billToName?.trim() && !exactVendorMatch && (
-              <Card
-                size="small"
-                className="bg-primary/5 border-primary/20 rounded-xl mt-1">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-lg bg-primary text-white flex items-center justify-center shrink-0">
-                      <UserPlus size={16} />
-                    </div>
-                    <div>
-                      <div className="text-xs font-bold text-foreground">
-                        Save &quot;{form.billToName}&quot; to Vendor Database?
-                      </div>
-                      <div className="text-[11px] text-muted">
-                        Store this vendor so phone number, GSTIN, and address autofill next time.
-                      </div>
-                    </div>
-                  </div>
-                  <Space>
-                    <Button
-                      size="small"
-                      onClick={() => setShowExtraVendorDetails((prev) => !prev)}>
-                      {showExtraVendorDetails ? 'Fewer Fields' : 'More Fields'}
-                    </Button>
-                    <Button
-                      type="primary"
-                      size="small"
-                      loading={isSavingVendor}
-                      icon={<Plus size={13} />}
-                      onClick={handleCreateNewVendor}>
-                      Save Vendor to Database
-                    </Button>
-                  </Space>
-                </div>
-
-                {showExtraVendorDetails && (
-                  <Row gutter={[12, 4]} className="mt-3 pt-3 border-t border-blue-200/60">
-                    <Col xs={24} sm={8}>
-                      <Form.Item label="Vendor Email (Optional)" style={{ marginBottom: 4 }}>
-                        <Input
-                          size="small"
-                          type="email"
-                          value={newVendorEmail}
-                          onChange={(e) => setNewVendorEmail(e.target.value)}
-                          placeholder="contact@vendor.com"
-                        />
-                      </Form.Item>
-                    </Col>
-                    <Col xs={24} sm={8}>
-                      <Form.Item label="Vendor Category" style={{ marginBottom: 4 }}>
-                        <Select
-                          size="small"
-                          value={newVendorCategory}
-                          onChange={(val) => setNewVendorCategory(val)}
-                          options={VENDOR_CATEGORY_OPTIONS}
-                        />
-                      </Form.Item>
-                    </Col>
-                    <Col xs={24} sm={8}>
-                      <Form.Item label="Vendor Type" style={{ marginBottom: 4 }}>
-                        <Select
-                          size="small"
-                          value={newVendorType}
-                          onChange={(val) => setNewVendorType(val)}
-                          options={VENDOR_TYPE_OPTIONS}
-                        />
-                      </Form.Item>
-                    </Col>
-                  </Row>
-                )}
-              </Card>
-            )}
-          </section>
-
-          {/* Section 3: Issuer Business Details */}
-          <section>
-            <SectionTitle
-              icon={<Building2 size={18} />}
-              title="Issuer Business Details"
-              description="Pre-filled from Company Profile — expand or edit fields anytime."
-              rightElement={
-                <Button
-                  size="small"
-                  icon={<RefreshCw size={12} />}
-                  onClick={handleSyncFromCompanyProfile}>
-                  Sync from Profile
-                </Button>
-              }
-            />
-
-            <Collapse
-              size="small"
-              defaultActiveKey={['issuer']}
-              items={[
-                {
-                  key: 'issuer',
-                  label: (
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-gray-700">
-                      <span>
-                        <strong>Company:</strong>{' '}
-                        {form.companyName ?? invoiceCompanyDefaults.companyName}
-                      </span>
-                      <span>•</span>
-                      <span>
-                        <strong>Address:</strong>{' '}
-                        {[
-                          form.companyAddress ?? invoiceCompanyDefaults.companyAddress,
-                          form.companyCity ?? invoiceCompanyDefaults.companyCity,
-                          form.companyState ?? invoiceCompanyDefaults.companyState,
-                        ]
-                          .filter(Boolean)
-                          .join(', ') || 'Not set'}
-                      </span>
-                    </div>
-                  ),
-                  children: (
-                    <Row gutter={[16, 4]}>
-                      <Col xs={24} md={8}>
-                        <Form.Item label="Company Name">
-                          <Input
-                            value={form.companyName}
-                            onChange={(e) => {
-                              setHasEditedCompany(true);
-                              updateField('companyName', e.target.value);
-                            }}
-                          />
-                        </Form.Item>
-                      </Col>
-                      <Col xs={24} md={8}>
-                        <Form.Item label="Contact Person">
-                          <Input
-                            value={form.companyContact}
-                            onChange={(e) => {
-                              setHasEditedCompany(true);
-                              updateField('companyContact', e.target.value);
-                            }}
-                          />
-                        </Form.Item>
-                      </Col>
-                      <Col xs={24} md={8}>
-                        <Form.Item label="Company GSTIN">
-                          <Input
-                            value={form.companyGSTIN}
-                            onChange={(e) => {
-                              setHasEditedCompany(true);
-                              updateField('companyGSTIN', e.target.value);
-                            }}
-                          />
-                        </Form.Item>
-                      </Col>
-                      <Col xs={24} md={16}>
-                        <Form.Item label="Company Address (From Company Profile — Editable)">
-                          <Input
-                            value={form.companyAddress}
-                            placeholder="Street, building, suite address"
-                            onChange={(e) => {
-                              setHasEditedCompany(true);
-                              updateField('companyAddress', e.target.value);
-                            }}
-                          />
-                        </Form.Item>
-                      </Col>
-                      <Col xs={24} sm={12} md={8}>
-                        <Form.Item label="City">
-                          <Input
-                            value={form.companyCity}
-                            onChange={(e) => {
-                              setHasEditedCompany(true);
-                              updateField('companyCity', e.target.value);
-                            }}
-                          />
-                        </Form.Item>
-                      </Col>
-                      <Col xs={24} sm={12} md={8}>
-                        <Form.Item label="State">
-                          <Input
-                            value={form.companyState}
-                            onChange={(e) => {
-                              setHasEditedCompany(true);
-                              updateField('companyState', e.target.value);
-                            }}
-                          />
-                        </Form.Item>
-                      </Col>
-                      <Col xs={24} sm={12} md={8}>
-                        <Form.Item label="Pincode">
-                          <Input
-                            value={form.companyPincode}
-                            onChange={(e) => {
-                              setHasEditedCompany(true);
-                              updateField('companyPincode', e.target.value);
-                            }}
-                          />
-                        </Form.Item>
-                      </Col>
-                      <Col xs={24} sm={12} md={8}>
-                        <Form.Item label="Country">
-                          <Input
-                            value={form.companyCountry}
-                            onChange={(e) => {
-                              setHasEditedCompany(true);
-                              updateField('companyCountry', e.target.value);
-                            }}
-                          />
-                        </Form.Item>
-                      </Col>
-                    </Row>
-                  ),
-                },
-              ]}
-            />
-          </section>
-
-          {/* Section 4: Invoice Line Items */}
-          <section>
-            <SectionTitle
-              icon={<IndianRupee size={18} />}
-              title="Invoice Line Items"
-              description="Add deliverables, professional services, or products."
-            />
-
-            {errors.items && (
-              <Alert type="error" showIcon message={errors.items} className="mb-3" />
-            )}
-
-            <Card
-              size="small"
-              className="bg-surface-subtle border-border-subtle rounded-xl"
-              title={
-                <span className="font-bold text-foreground text-sm flex items-center gap-1.5">
-                  <IndianRupee size={16} className="text-emerald-600" /> Billed Items
-                </span>
-              }
-              extra={
-                <Space size={8} wrap>
-                  <Button
-                    size="small"
-                    icon={<Package size={13} />}
-                    onClick={addInventoryItem}>
-                    Add from Inventory
-                  </Button>
-                  <Button size="small" icon={<Plus size={13} />} onClick={addItem}>
-                    Add Custom Item
-                  </Button>
-                </Space>
-              }>
-              <div className="space-y-3">
-                {safeItems.map((item, idx) => {
-                  const baseAmount =
-                    Math.round(Number(item.quantity || 0) * Number(item.rate || 0) * 100) / 100;
-                  const itemCgst = Math.round(((baseAmount * cgstRate) / 100) * 100) / 100;
-                  const itemSgst = Math.round(((baseAmount * sgstRate) / 100) * 100) / 100;
-                  const lineGrandTotal = Math.round((baseAmount + itemCgst + itemSgst) * 100) / 100;
-                  const isLinkedToInventory = Boolean(item.inventory_item_id || item.asset_id);
-                  const isInsufficient =
-                    isLinkedToInventory &&
-                    item.available_stock !== undefined &&
-                    Number(item.quantity || 0) > Number(item.available_stock);
-
-                  return (
-                    <div
-                      key={idx}
-                      className={`rounded-xl border-2 overflow-hidden ${
-                        isInsufficient
-                          ? 'border-red-300 bg-red-50/70'
-                          : 'border-slate-300 bg-white'
-                      }`}>
-                      {/* Full-width inventory link bar so long inventory labels never compress inputs */}
-                      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-slate-50 border-b border-slate-200">
-                        <div className="flex items-center gap-2 flex-1 min-w-0">
-                          <Text
-                            type="secondary"
-                            className="text-xs flex items-center gap-1 shrink-0 font-semibold">
-                            <Package size={13} className="text-indigo-600" /> Source #{idx + 1}:
-                          </Text>
-                          <Select
-                            size="small"
-                            showSearch
-                            optionFilterProp="label"
-                            className="flex-1 min-w-[200px] max-w-[520px]"
-                            value={item.inventory_item_id || 0}
-                            options={inventorySelectOptions}
-                            onChange={(selectedId) => {
-                              if (!selectedId) {
-                                updateItem(idx, {
-                                  inventory_item_id: undefined,
-                                  asset_id: undefined,
-                                  available_stock: undefined,
-                                });
-                                return;
-                              }
-                              const inv = inventoryItems.find((it) => it.id === selectedId);
-                              if (inv) {
-                                updateItem(idx, {
-                                  description: inv.name,
-                                  sac: item.sac ?? '998313',
-                                  rate: Number(inv.purchase_cost) || 0,
-                                  inventory_item_id: inv.id,
-                                  asset_id: inv.asset_id,
-                                  available_stock: Number(inv.quantity),
-                                  quantity:
-                                    item.quantity && Number(item.quantity) > 0
-                                      ? Number(item.quantity)
-                                      : 1,
-                                });
-                              }
-                            }}
-                          />
-                        </div>
-
-                        <Space size={6} className="shrink-0">
-                          {isLinkedToInventory && (
-                            <>
-                              {isInsufficient ? (
-                                <Tag
-                                  color="error"
-                                  icon={<AlertCircle size={11} className="inline mr-1" />}>
-                                  Insufficient Stock! Only {item.available_stock} available
-                                </Tag>
-                              ) : (
-                                <Tag
-                                  color="success"
-                                  icon={<CheckCircle2 size={11} className="inline mr-1" />}>
-                                  In Stock ({item.available_stock})
-                                </Tag>
-                              )}
-                              <Button
-                                type="link"
-                                size="small"
-                                onClick={() =>
-                                  updateItem(idx, {
-                                    inventory_item_id: undefined,
-                                    asset_id: undefined,
-                                    available_stock: undefined,
-                                  })
-                                }
-                                style={{ padding: 0, height: 'auto', fontSize: 11 }}>
-                                Unlink
-                              </Button>
-                            </>
-                          )}
-                          {safeItems.length > 1 && (
-                            <Button
-                              type="text"
-                              danger
+                              type="link"
                               size="small"
-                              icon={<Trash2 size={15} />}
-                              onClick={() => removeItem(idx)}
-                            />
+                              loading={isFetchingNumber}
+                              icon={!isFetchingNumber ? <RefreshCw size={11} /> : undefined}
+                              onClick={() => syncInvoiceNumberFromDB()}
+                              style={{ padding: 0, height: 'auto', fontSize: 11 }}>
+                              {isFetchingNumber ? 'Syncing...' : 'Sync DB'}
+                            </Button>
                           )}
-                        </Space>
-                      </div>
+                        </div>
+                      }
+                      required
+                      validateStatus={errors.invoiceNumber ? 'error' : ''}
+                      help={
+                        errors.invoiceNumber ||
+                        (isEditing
+                          ? 'Invoice ID is locked during editing'
+                          : 'Format: INV<YY><MM><A-ZZZ><001-099>')
+                      }>
+                      <Input
+                        value={form.invoiceNumber}
+                        onChange={(e) => updateField('invoiceNumber', e.target.value.toUpperCase())}
+                        disabled={isEditing}
+                        placeholder="e.g. INV2612A001"
+                        className="font-mono"
+                      />
+                    </Form.Item>
+                  </Col>
 
-                      {/* Spacious input row: multi-line Description, wide SAC, Qty, and Rate */}
-                      <div className="p-3">
-                        <Row gutter={[12, 10]} align="top">
-                          <Col xs={24} md={10}>
-                            <Text className="text-[11px] font-semibold text-gray-600 block mb-1">
-                              Description
-                            </Text>
-                            <Input.TextArea
-                              autoSize={{ minRows: 1, maxRows: 5 }}
-                              placeholder="Item Description / Deliverable / Service"
-                              value={item.description}
-                              onChange={(e) => updateItem(idx, 'description', e.target.value)}
-                            />
-                          </Col>
-                          <Col xs={12} sm={6} md={4}>
-                            <Text className="text-[11px] font-semibold text-gray-600 block mb-1">
-                              SAC
-                            </Text>
+                  <Col xs={24} sm={12} md={6}>
+                    <Form.Item label="Invoice Date" required>
+                      <Input
+                        type="date"
+                        value={form.invoiceDate}
+                        onChange={(e) => {
+                          const newDate = e.target.value;
+                          updateField('invoiceDate', newDate);
+                          if (!isEditing && newDate) {
+                            syncInvoiceNumberFromDB(newDate);
+                          }
+                        }}
+                      />
+                    </Form.Item>
+                  </Col>
+
+                  <Col xs={24} sm={12} md={6}>
+                    <Form.Item label="Due Date">
+                      <Input
+                        type="date"
+                        value={form.dueDate}
+                        onChange={(e) => updateField('dueDate', e.target.value)}
+                      />
+                    </Form.Item>
+                  </Col>
+
+                  <Col xs={24} sm={12} md={6}>
+                    <Form.Item label="Place of Supply">
+                      <Input
+                        value={form.placeOfSupply}
+                        onChange={(e) => updateField('placeOfSupply', e.target.value)}
+                        placeholder="e.g. Madhya Pradesh"
+                      />
+                    </Form.Item>
+                  </Col>
+
+                  <Col xs={24} sm={12} md={6}>
+                    <Form.Item label="GST Slab (%)">
+                      <Select
+                        value={Number(form.gstRate)}
+                        onChange={(val) => handleGstPresetChange(Number(val))}
+                        options={GST_RATE_OPTIONS}
+                      />
+                    </Form.Item>
+                  </Col>
+
+                  <Col xs={12} sm={6} md={3}>
+                    <Form.Item label="CGST (%)">
+                      <InputNumber
+                        style={{ width: '100%' }}
+                        min={0}
+                        max={50}
+                        step={0.5}
+                        suffix="%"
+                        value={cgstRate}
+                        onChange={(val) => handleSplitTaxRateChange('cgst', Number(val || 0))}
+                      />
+                    </Form.Item>
+                  </Col>
+
+                  <Col xs={12} sm={6} md={3}>
+                    <Form.Item label="SGST (%)">
+                      <InputNumber
+                        style={{ width: '100%' }}
+                        min={0}
+                        max={50}
+                        step={0.5}
+                        suffix="%"
+                        value={sgstRate}
+                        onChange={(val) => handleSplitTaxRateChange('sgst', Number(val || 0))}
+                      />
+                    </Form.Item>
+                  </Col>
+
+                  <Col xs={24} sm={12} md={6}>
+                    <Form.Item label="Payment Status">
+                      <Select
+                        value={form.status || 'Pending'}
+                        onChange={(val) => updateField('status', val)}
+                        options={PAYMENT_STATUS_OPTIONS}
+                      />
+                    </Form.Item>
+                  </Col>
+                </Row>
+              </section>
+
+              {/* Section 2: Bill To (Vendor / Customer Details) */}
+              <section>
+                <SectionTitle
+                  icon={<User size={18} />}
+                  title="Vendor / Customer Details (Bill To)"
+                  description="Recipient company or vendor receiving the invoice."
+                  rightElement={
+                    exactVendorMatch || matchedVendor ? (
+                      <Tag icon={<CheckCircle2 size={12} className="inline mr-1" />} color="success">
+                        Database Vendor Linked
+                      </Tag>
+                    ) : form.billToName?.trim() ? (
+                      <Button
+                        size="small"
+                        type="primary"
+                        ghost
+                        icon={<UserPlus size={13} />}
+                        onClick={() => setShowExtraVendorDetails((prev) => !prev)}>
+                        New Vendor
+                      </Button>
+                    ) : null
+                  }
+                />
+
+                <Row gutter={[16, 4]}>
+                  <Col xs={24} md={16}>
+                    <Form.Item
+                      label="Vendor / Customer Name"
+                      required
+                      validateStatus={errors.billToName ? 'error' : ''}
+                      help={errors.billToName}>
+                      <AutoComplete
+                        value={form.billToName}
+                        options={vendorAutoCompleteOptions}
+                        listHeight={260}
+                        style={{ width: '100%' }}
+                        getPopupContainer={() => document.body}
+                        onChange={(val) => {
+                          updateField('billToName', val);
+                          setMatchedVendor(null);
+                        }}
+                        onSelect={(_val, option) => {
+                          const chosen = (option as { vendor?: Vendor })?.vendor;
+                          if (chosen) handleSelectVendor(chosen);
+                        }}
+                        popupRender={(menu) => (
+                          <div>
+                            <div className="flex items-center justify-between px-3 py-1.5 text-[11px] font-bold text-muted uppercase tracking-wider border-b border-border-subtle">
+                              <span className="flex items-center gap-1.5">
+                                <Search size={12} /> Database Vendors ({filteredVendors.length})
+                              </span>
+                              <span className="text-[10px] font-normal">Click to autofill</span>
+                            </div>
+                            {filteredVendors.length > 0 ? (
+                              menu
+                            ) : (
+                              <div className="px-4 py-3 text-xs text-muted text-center">
+                                No registered vendor matching &quot;{form.billToName}&quot;
+                              </div>
+                            )}
+                            {!exactVendorMatch && form.billToName?.trim() && (
+                              <div className="p-2 border-t border-border-subtle">
+                                <Button
+                                  block
+                                  type="dashed"
+                                  icon={<UserPlus size={14} />}
+                                  onMouseDown={(e) => e.preventDefault()}
+                                  onClick={() => setShowExtraVendorDetails(true)}>
+                                  Create new vendor &quot;{form.billToName}&quot; in database
+                                </Button>
+                              </div>
+                            )}
+                          </div>
+                        )}>
+                        <Input
+                          prefix={<Search size={14} className="text-muted" />}
+                          placeholder="e.g. Acme Corporation Pvt Ltd (type to search database)"
+                        />
+                      </AutoComplete>
+                    </Form.Item>
+                  </Col>
+
+                  <Col xs={24} md={8}>
+                    <Form.Item
+                      validateStatus={errors.billToPhone ? 'error' : ''}
+                      help={errors.billToPhone}
+                      style={{ marginBottom: 12 }}>
+                      <PhoneInput
+                        label="Vendor Phone Number"
+                        value={form.billToPhone || ''}
+                        onChange={(val) => updateField('billToPhone', val)}
+                        required
+                        className="rounded-lg"
+                      />
+                    </Form.Item>
+                  </Col>
+
+                  <Col xs={24} md={8}>
+                    <Form.Item label="Vendor / Client GSTIN (Optional)">
+                      <Input
+                        value={form.billToGSTIN}
+                        onChange={(e) => updateField('billToGSTIN', e.target.value.toUpperCase())}
+                        placeholder="e.g. 23AAAAA0000A1Z5"
+                        className="font-mono"
+                      />
+                    </Form.Item>
+                  </Col>
+
+                  <Col xs={24} md={16}>
+                    <Form.Item label="Billing Address">
+                      <Input
+                        value={form.billToAddress}
+                        onChange={(e) => updateField('billToAddress', e.target.value)}
+                        placeholder="Office suite, building, street"
+                      />
+                    </Form.Item>
+                  </Col>
+
+                  <Col xs={24} sm={12} md={6}>
+                    <Form.Item label="City">
+                      <Input
+                        value={form.billToCity}
+                        onChange={(e) => updateField('billToCity', e.target.value)}
+                        placeholder="e.g. Bhopal"
+                      />
+                    </Form.Item>
+                  </Col>
+
+                  <Col xs={24} sm={12} md={6}>
+                    <Form.Item label="State">
+                      <Input
+                        value={form.billToState}
+                        onChange={(e) => updateField('billToState', e.target.value)}
+                        placeholder="e.g. Madhya Pradesh"
+                      />
+                    </Form.Item>
+                  </Col>
+
+                  <Col xs={24} sm={12} md={6}>
+                    <Form.Item label="Pincode">
+                      <Input
+                        value={form.billToPincode}
+                        onChange={(e) => updateField('billToPincode', e.target.value)}
+                        placeholder="e.g. 462001"
+                      />
+                    </Form.Item>
+                  </Col>
+
+                  <Col xs={24} sm={12} md={6}>
+                    <Form.Item label="Country">
+                      <Input
+                        value={form.billToCountry}
+                        onChange={(e) => updateField('billToCountry', e.target.value)}
+                        placeholder="India"
+                      />
+                    </Form.Item>
+                  </Col>
+                </Row>
+
+                {form.billToName?.trim() && !exactVendorMatch && (
+                  <Card
+                    size="small"
+                    className="bg-primary/5 border-primary/20 rounded-xl mt-1">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-8 h-8 rounded-lg bg-primary text-white flex items-center justify-center shrink-0">
+                          <UserPlus size={16} />
+                        </div>
+                        <div>
+                          <div className="text-xs font-bold text-foreground">
+                            Save &quot;{form.billToName}&quot; to Vendor Database?
+                          </div>
+                          <div className="text-[11px] text-muted">
+                            Store this vendor so phone number, GSTIN, and address autofill next time.
+                          </div>
+                        </div>
+                      </div>
+                      <Space>
+                        <Button
+                          size="small"
+                          onClick={() => setShowExtraVendorDetails((prev) => !prev)}>
+                          {showExtraVendorDetails ? 'Fewer Fields' : 'More Fields'}
+                        </Button>
+                        <Button
+                          type="primary"
+                          size="small"
+                          loading={isSavingVendor}
+                          icon={<Plus size={13} />}
+                          onClick={handleCreateNewVendor}>
+                          Save Vendor to Database
+                        </Button>
+                      </Space>
+                    </div>
+
+                    {showExtraVendorDetails && (
+                      <Row gutter={[12, 4]} className="mt-3 pt-3 border-t border-blue-200/60">
+                        <Col xs={24} sm={8}>
+                          <Form.Item label="Vendor Email (Optional)" style={{ marginBottom: 4 }}>
                             <Input
-                              placeholder="998313"
-                              className="font-mono text-center"
-                              value={item.sac ?? '998313'}
-                              onChange={(e) => updateItem(idx, 'sac', e.target.value)}
+                              size="small"
+                              type="email"
+                              value={newVendorEmail}
+                              onChange={(e) => setNewVendorEmail(e.target.value)}
+                              placeholder="contact@vendor.com"
                             />
+                          </Form.Item>
+                        </Col>
+                        <Col xs={24} sm={8}>
+                          <Form.Item label="Vendor Category" style={{ marginBottom: 4 }}>
+                            <Select
+                              size="small"
+                              value={newVendorCategory}
+                              onChange={(val) => setNewVendorCategory(val)}
+                              options={VENDOR_CATEGORY_OPTIONS}
+                            />
+                          </Form.Item>
+                        </Col>
+                        <Col xs={24} sm={8}>
+                          <Form.Item label="Vendor Type" style={{ marginBottom: 4 }}>
+                            <Select
+                              size="small"
+                              value={newVendorType}
+                              onChange={(val) => setNewVendorType(val)}
+                              options={VENDOR_TYPE_OPTIONS}
+                            />
+                          </Form.Item>
+                        </Col>
+                      </Row>
+                    )}
+                  </Card>
+                )}
+              </section>
+
+              {/* Section 3: Issuer Business Details */}
+              <section>
+                <SectionTitle
+                  icon={<Building2 size={18} />}
+                  title="Issuer Business Details"
+                  description="Pre-filled from Company Profile — expand or edit fields anytime."
+                  rightElement={
+                    <Button
+                      size="small"
+                      icon={<RefreshCw size={12} />}
+                      onClick={handleSyncFromCompanyProfile}>
+                      Sync from Profile
+                    </Button>
+                  }
+                />
+
+                <Collapse
+                  size="small"
+                  defaultActiveKey={['issuer']}
+                  items={[
+                    {
+                      key: 'issuer',
+                      label: (
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-gray-700">
+                          <span>
+                            <strong>Company:</strong>{' '}
+                            {form.companyName ?? invoiceCompanyDefaults.companyName}
+                          </span>
+                          <span>•</span>
+                          <span>
+                            <strong>Address:</strong>{' '}
+                            {[
+                              form.companyAddress ?? invoiceCompanyDefaults.companyAddress,
+                              form.companyCity ?? invoiceCompanyDefaults.companyCity,
+                              form.companyState ?? invoiceCompanyDefaults.companyState,
+                            ]
+                              .filter(Boolean)
+                              .join(', ') || 'Not set'}
+                          </span>
+                        </div>
+                      ),
+                      children: (
+                        <Row gutter={[16, 4]}>
+                          <Col xs={24} md={8}>
+                            <Form.Item label="Company Name">
+                              <Input
+                                value={form.companyName}
+                                onChange={(e) => {
+                                  setHasEditedCompany(true);
+                                  updateField('companyName', e.target.value);
+                                }}
+                              />
+                            </Form.Item>
                           </Col>
-                          <Col xs={12} sm={6} md={3}>
-                            <Text className="text-[11px] font-semibold text-gray-600 block mb-1">
-                              Qty
-                            </Text>
-                            <InputNumber
-                              controls={false}
-                              min={1}
-                              style={{ width: '100%' }}
-                              status={isInsufficient ? 'error' : undefined}
-                              placeholder="Qty"
-                              value={item.quantity}
-                              onChange={(val) => updateItem(idx, 'quantity', Number(val || 0))}
-                            />
+                          <Col xs={24} md={8}>
+                            <Form.Item label="Contact Person">
+                              <Input
+                                value={form.companyContact}
+                                onChange={(e) => {
+                                  setHasEditedCompany(true);
+                                  updateField('companyContact', e.target.value);
+                                }}
+                              />
+                            </Form.Item>
                           </Col>
-                          <Col xs={24} sm={12} md={7}>
-                            <Text className="text-[11px] font-semibold text-gray-600 block mb-1">
-                              Rate (₹)
-                            </Text>
-                            <InputNumber
-                              controls={false}
-                              min={0}
-                              prefix="₹"
-                              style={{ width: '100%' }}
-                              placeholder="Rate"
-                              value={item.rate}
-                              onChange={(val) => updateItem(idx, 'rate', Number(val || 0))}
-                            />
+                          <Col xs={24} md={8}>
+                            <Form.Item label="Company GSTIN">
+                              <Input
+                                value={form.companyGSTIN}
+                                onChange={(e) => {
+                                  setHasEditedCompany(true);
+                                  updateField('companyGSTIN', e.target.value);
+                                }}
+                              />
+                            </Form.Item>
+                          </Col>
+                          <Col xs={24} md={16}>
+                            <Form.Item label="Company Address (From Company Profile — Editable)">
+                              <Input
+                                value={form.companyAddress}
+                                placeholder="Street, building, suite address"
+                                onChange={(e) => {
+                                  setHasEditedCompany(true);
+                                  updateField('companyAddress', e.target.value);
+                                }}
+                              />
+                            </Form.Item>
+                          </Col>
+                          <Col xs={24} sm={12} md={8}>
+                            <Form.Item label="City">
+                              <Input
+                                value={form.companyCity}
+                                onChange={(e) => {
+                                  setHasEditedCompany(true);
+                                  updateField('companyCity', e.target.value);
+                                }}
+                              />
+                            </Form.Item>
+                          </Col>
+                          <Col xs={24} sm={12} md={8}>
+                            <Form.Item label="State">
+                              <Input
+                                value={form.companyState}
+                                onChange={(e) => {
+                                  setHasEditedCompany(true);
+                                  updateField('companyState', e.target.value);
+                                }}
+                              />
+                            </Form.Item>
+                          </Col>
+                          <Col xs={24} sm={12} md={8}>
+                            <Form.Item label="Pincode">
+                              <Input
+                                value={form.companyPincode}
+                                onChange={(e) => {
+                                  setHasEditedCompany(true);
+                                  updateField('companyPincode', e.target.value);
+                                }}
+                              />
+                            </Form.Item>
+                          </Col>
+                          <Col xs={24} sm={12} md={8}>
+                            <Form.Item label="Country">
+                              <Input
+                                value={form.companyCountry}
+                                onChange={(e) => {
+                                  setHasEditedCompany(true);
+                                  updateField('companyCountry', e.target.value);
+                                }}
+                              />
+                            </Form.Item>
                           </Col>
                         </Row>
-                      </div>
+                      ),
+                    },
+                  ]}
+                />
+              </section>
 
-                      {/* Bordered tax & total table bar per item */}
-                      <div className="overflow-x-auto border-t border-slate-300 bg-slate-50/90">
-                        <table className="w-full border-collapse text-xs">
-                          <tbody>
-                            <tr>
-                              <td className="px-3 py-1.5 border-r border-slate-300 text-slate-600">
-                                Taxable:{' '}
-                                <span className="font-mono font-semibold text-slate-900">
-                                  ₹{baseAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                                </span>
-                              </td>
-                              <td className="px-3 py-1.5 border-r border-slate-300 text-slate-600">
-                                CGST ({cgstRate}%):{' '}
-                                <span className="font-mono font-semibold text-slate-900">
-                                  ₹{itemCgst.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                                </span>
-                              </td>
-                              <td className="px-3 py-1.5 border-r border-slate-300 text-slate-600">
-                                SGST ({sgstRate}%):{' '}
-                                <span className="font-mono font-semibold text-slate-900">
-                                  ₹{itemSgst.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                                </span>
-                              </td>
-                              <td className="px-3 py-1.5 text-right font-semibold text-slate-700">
-                                Item Total:{' '}
-                                <span className="font-mono font-bold text-slate-950">
-                                  ₹
-                                  {lineGrandTotal.toLocaleString('en-IN', {
-                                    minimumFractionDigits: 2,
-                                  })}
-                                </span>
-                              </td>
-                            </tr>
-                          </tbody>
-                        </table>
+              {/* Section 4: Invoice Line Items */}
+              <section>
+                <SectionTitle
+                  icon={<IndianRupee size={18} />}
+                  title="Invoice Line Items"
+                  description="Add deliverables, professional services, or products."
+                />
+
+                {errors.items && (
+                  <Alert type="error" showIcon message={errors.items} className="mb-3" />
+                )}
+
+                <Card
+                  size="small"
+                  className="bg-surface-subtle border-border-subtle rounded-xl"
+                  title={
+                    <span className="font-bold text-foreground text-sm flex items-center gap-1.5">
+                      <IndianRupee size={16} className="text-emerald-600" /> Billed Items
+                    </span>
+                  }
+                  extra={
+                    <Space size={8} wrap>
+                      <Button
+                        size="small"
+                        icon={<Package size={13} />}
+                        onClick={addInventoryItem}>
+                        Add from Inventory
+                      </Button>
+                      <Button size="small" icon={<Plus size={13} />} onClick={addItem}>
+                        Add Custom Item
+                      </Button>
+                    </Space>
+                  }>
+                  <div className="space-y-3">
+                    {safeItems.map((item, idx) => {
+                      const baseAmount =
+                        Math.round(Number(item.quantity || 0) * Number(item.rate || 0) * 100) / 100;
+                      const itemCgst = Math.round(((baseAmount * cgstRate) / 100) * 100) / 100;
+                      const itemSgst = Math.round(((baseAmount * sgstRate) / 100) * 100) / 100;
+                      const lineGrandTotal = Math.round((baseAmount + itemCgst + itemSgst) * 100) / 100;
+                      const isLinkedToInventory = Boolean(item.inventory_item_id || item.asset_id);
+                      const isInsufficient =
+                        isLinkedToInventory &&
+                        item.available_stock !== undefined &&
+                        Number(item.quantity || 0) > Number(item.available_stock);
+
+                      return (
+                        <div
+                          key={idx}
+                          className={`rounded-xl border-2 overflow-hidden ${isInsufficient
+                              ? 'border-red-300 bg-red-50/70'
+                              : 'border-slate-300 bg-white'
+                            }`}>
+                          {/* Full-width inventory link bar so long inventory labels never compress inputs */}
+                          <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-slate-50 border-b border-slate-200">
+                            <div className="flex items-center gap-2 flex-1 min-w-0">
+                              <Text
+                                type="secondary"
+                                className="text-xs flex items-center gap-1 shrink-0 font-semibold">
+                                <Package size={13} className="text-indigo-600" /> Source #{idx + 1}:
+                              </Text>
+                              <Select
+                                size="small"
+                                showSearch
+                                optionFilterProp="label"
+                                className="flex-1 min-w-[200px] max-w-[520px]"
+                                value={item.inventory_item_id || 0}
+                                options={inventorySelectOptions}
+                                onChange={(selectedId) => {
+                                  if (!selectedId) {
+                                    updateItem(idx, {
+                                      inventory_item_id: undefined,
+                                      asset_id: undefined,
+                                      available_stock: undefined,
+                                    });
+                                    return;
+                                  }
+                                  const inv = inventoryItems.find((it) => it.id === selectedId);
+                                  if (inv) {
+                                    updateItem(idx, {
+                                      description: inv.name,
+                                      sac: item.sac ?? '998313',
+                                      rate: Number(inv.purchase_cost) || 0,
+                                      inventory_item_id: inv.id,
+                                      asset_id: inv.asset_id,
+                                      available_stock: Number(inv.quantity),
+                                      quantity:
+                                        item.quantity && Number(item.quantity) > 0
+                                          ? Number(item.quantity)
+                                          : 1,
+                                    });
+                                  }
+                                }}
+                              />
+                            </div>
+
+                            <Space size={6} className="shrink-0">
+                              {isLinkedToInventory && (
+                                <>
+                                  {isInsufficient ? (
+                                    <Tag
+                                      color="error"
+                                      icon={<AlertCircle size={11} className="inline mr-1" />}>
+                                      Insufficient Stock! Only {item.available_stock} available
+                                    </Tag>
+                                  ) : (
+                                    <Tag
+                                      color="success"
+                                      icon={<CheckCircle2 size={11} className="inline mr-1" />}>
+                                      In Stock ({item.available_stock})
+                                    </Tag>
+                                  )}
+                                  <Button
+                                    type="link"
+                                    size="small"
+                                    onClick={() =>
+                                      updateItem(idx, {
+                                        inventory_item_id: undefined,
+                                        asset_id: undefined,
+                                        available_stock: undefined,
+                                      })
+                                    }
+                                    style={{ padding: 0, height: 'auto', fontSize: 11 }}>
+                                    Unlink
+                                  </Button>
+                                </>
+                              )}
+                              {safeItems.length > 1 && (
+                                <Button
+                                  type="text"
+                                  danger
+                                  size="small"
+                                  icon={<Trash2 size={15} />}
+                                  onClick={() => removeItem(idx)}
+                                />
+                              )}
+                            </Space>
+                          </div>
+
+                          {/* Spacious input row: multi-line Description, wide SAC, Qty, and Rate */}
+                          <div className="p-3">
+                            <Row gutter={[12, 10]} align="top">
+                              <Col xs={24} md={10}>
+                                <Text className="text-[11px] font-semibold text-gray-600 block mb-1">
+                                  Description
+                                </Text>
+                                <Input.TextArea
+                                  autoSize={{ minRows: 1, maxRows: 5 }}
+                                  placeholder="Item Description / Deliverable / Service"
+                                  value={item.description}
+                                  onChange={(e) => updateItem(idx, 'description', e.target.value)}
+                                />
+                              </Col>
+                              <Col xs={12} sm={6} md={4}>
+                                <Text className="text-[11px] font-semibold text-gray-600 block mb-1">
+                                  SAC
+                                </Text>
+                                <Input
+                                  placeholder="998313"
+                                  className="font-mono text-center"
+                                  value={item.sac ?? '998313'}
+                                  onChange={(e) => updateItem(idx, 'sac', e.target.value)}
+                                />
+                              </Col>
+                              <Col xs={12} sm={6} md={3}>
+                                <Text className="text-[11px] font-semibold text-gray-600 block mb-1">
+                                  Qty
+                                </Text>
+                                <InputNumber
+                                  controls={false}
+                                  min={1}
+                                  style={{ width: '100%' }}
+                                  status={isInsufficient ? 'error' : undefined}
+                                  placeholder="Qty"
+                                  value={item.quantity}
+                                  onChange={(val) => updateItem(idx, 'quantity', Number(val || 0))}
+                                />
+                              </Col>
+                              <Col xs={24} sm={12} md={7}>
+                                <Text className="text-[11px] font-semibold text-gray-600 block mb-1">
+                                  Rate (₹)
+                                </Text>
+                                <InputNumber
+                                  controls={false}
+                                  min={0}
+                                  prefix="₹"
+                                  style={{ width: '100%' }}
+                                  placeholder="Rate"
+                                  value={item.rate}
+                                  onChange={(val) => updateItem(idx, 'rate', Number(val || 0))}
+                                />
+                              </Col>
+                            </Row>
+                          </div>
+
+                          {/* Bordered tax & total table bar per item */}
+                          <div className="overflow-x-auto border-t border-slate-300 bg-slate-50/90">
+                            <table className="w-full border-collapse text-xs">
+                              <tbody>
+                                <tr>
+                                  <td className="px-3 py-1.5 border-r border-slate-300 text-slate-600">
+                                    Taxable:{' '}
+                                    <span className="font-mono font-semibold text-slate-900">
+                                      ₹{baseAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                                    </span>
+                                  </td>
+                                  <td className="px-3 py-1.5 border-r border-slate-300 text-slate-600">
+                                    CGST ({cgstRate}%):{' '}
+                                    <span className="font-mono font-semibold text-slate-900">
+                                      ₹{itemCgst.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                                    </span>
+                                  </td>
+                                  <td className="px-3 py-1.5 border-r border-slate-300 text-slate-600">
+                                    SGST ({sgstRate}%):{' '}
+                                    <span className="font-mono font-semibold text-slate-900">
+                                      ₹{itemSgst.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                                    </span>
+                                  </td>
+                                  <td className="px-3 py-1.5 text-right font-semibold text-slate-700">
+                                    Item Total:{' '}
+                                    <span className="font-mono font-bold text-slate-950">
+                                      ₹
+                                      {lineGrandTotal.toLocaleString('en-IN', {
+                                        minimumFractionDigits: 2,
+                                      })}
+                                    </span>
+                                  </td>
+                                </tr>
+                              </tbody>
+                            </table>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Overall invoice breakdown table */}
+                  <div className="mt-3 overflow-x-auto rounded-xl border-2 border-slate-300 bg-white">
+                    <table className="w-full border-collapse text-xs">
+                      <tbody>
+                        <tr className="border-b border-slate-200 font-semibold text-slate-800">
+                          <td className="px-3 py-2 text-right border-r border-slate-200">
+                            Sub Total (Excl. Tax)
+                          </td>
+                          <td className="px-3 py-2 text-right font-mono w-[180px]">
+                            ₹{subTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                          </td>
+                        </tr>
+                        <tr className="border-b border-slate-200 font-semibold text-slate-700">
+                          <td className="px-3 py-2 text-right border-r border-slate-200">
+                            CGST ({cgstRate}%)
+                          </td>
+                          <td className="px-3 py-2 text-right font-mono w-[180px]">
+                            ₹{cgstAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                          </td>
+                        </tr>
+                        <tr className="border-b border-slate-300 font-semibold text-slate-700">
+                          <td className="px-3 py-2 text-right border-r border-slate-200">
+                            SGST ({sgstRate}%)
+                          </td>
+                          <td className="px-3 py-2 text-right font-mono w-[180px]">
+                            ₹{sgstAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                          </td>
+                        </tr>
+                        <tr className="bg-slate-100 font-black text-slate-900">
+                          <td className="px-3 py-2.5 text-right border-r border-slate-300">
+                            Grand Total (Incl. CGST &amp; SGST)
+                          </td>
+                          <td className="px-3 py-2.5 text-right font-mono w-[180px]">
+                            ₹{total.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </Card>
+              </section>
+
+              {/* Section 5: Calculation Summary & Notes */}
+              <Row gutter={[16, 16]}>
+                <Col xs={24} md={12}>
+                  <SectionTitle
+                    icon={<FileText size={18} />}
+                    title="Notes & Payment Terms"
+                    description="Editable terms displayed at the bottom of the invoice."
+                  />
+                  <Input.TextArea
+                    rows={3}
+                    allowClear
+                    value={form.notes}
+                    onChange={(e) => updateField('notes', e.target.value)}
+                    placeholder="Enter custom notes or payment terms (leave blank to omit)"
+                  />
+
+                  <div className="mt-3 p-3 rounded-xl border border-border-subtle bg-surface-subtle space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <div className="text-xs font-bold text-foreground">Authorised Signatory</div>
+                        <div className="text-[11px] text-muted">
+                          Toggle on to include a signature block at the bottom right.
+                        </div>
+                      </div>
+                      <Switch
+                        checked={Boolean(form.showAuthorizedSignatory)}
+                        onChange={(checked) => updateField('showAuthorizedSignatory', checked)}
+                      />
+                    </div>
+                    {form.showAuthorizedSignatory && (
+                      <Input
+                        size="small"
+                        placeholder="Authorised Signatory"
+                        value={form.authorizedSignatoryName ?? 'Authorised Signatory'}
+                        onChange={(e) => updateField('authorizedSignatoryName', e.target.value)}
+                      />
+                    )}
+                  </div>
+                </Col>
+
+                <Col xs={24} md={12}>
+                  <Card
+                    size="small"
+                    className="bg-surface-subtle border-border-subtle rounded-xl h-full">
+                    <div className="space-y-2 text-xs">
+                      <div className="flex justify-between items-center text-muted">
+                        <span>Sub Total (Taxable Value)</span>
+                        <span className="font-mono font-semibold text-foreground">
+                          ₹{subTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                        </span>
+                      </div>
+                      <div className="flex justify-between items-center text-muted">
+                        <span>CGST ({cgstRate}%)</span>
+                        <span className="font-mono font-semibold text-foreground">
+                          ₹{cgstAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                        </span>
+                      </div>
+                      <div className="flex justify-between items-center text-muted">
+                        <span>SGST ({sgstRate}%)</span>
+                        <span className="font-mono font-semibold text-foreground">
+                          ₹{sgstAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                        </span>
+                      </div>
+                      <div className="flex justify-between items-center text-muted pt-1 border-t border-border-subtle/60">
+                        <span>Total GST ({cgstRate + sgstRate}%)</span>
+                        <span className="font-mono font-semibold text-foreground">
+                          ₹{gstAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                        </span>
                       </div>
                     </div>
-                  );
-                })}
-              </div>
 
-              {/* Overall invoice breakdown table */}
-              <div className="mt-3 overflow-x-auto rounded-xl border-2 border-slate-300 bg-white">
-                <table className="w-full border-collapse text-xs">
-                  <tbody>
-                    <tr className="border-b border-slate-200 font-semibold text-slate-800">
-                      <td className="px-3 py-2 text-right border-r border-slate-200">
-                        Sub Total (Excl. Tax)
-                      </td>
-                      <td className="px-3 py-2 text-right font-mono w-[180px]">
-                        ₹{subTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                      </td>
-                    </tr>
-                    <tr className="border-b border-slate-200 font-semibold text-slate-700">
-                      <td className="px-3 py-2 text-right border-r border-slate-200">
-                        CGST ({cgstRate}%)
-                      </td>
-                      <td className="px-3 py-2 text-right font-mono w-[180px]">
-                        ₹{cgstAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                      </td>
-                    </tr>
-                    <tr className="border-b border-slate-300 font-semibold text-slate-700">
-                      <td className="px-3 py-2 text-right border-r border-slate-200">
-                        SGST ({sgstRate}%)
-                      </td>
-                      <td className="px-3 py-2 text-right font-mono w-[180px]">
-                        ₹{sgstAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                      </td>
-                    </tr>
-                    <tr className="bg-slate-100 font-black text-slate-900">
-                      <td className="px-3 py-2.5 text-right border-r border-slate-300">
-                        Grand Total (Incl. CGST &amp; SGST)
-                      </td>
-                      <td className="px-3 py-2.5 text-right font-mono w-[180px]">
+                    <Divider style={{ margin: '12px 0' }} />
+
+                    <div className="flex justify-between items-baseline">
+                      <div>
+                        <span className="text-xs font-bold uppercase tracking-wider text-muted block">
+                          Total Amount Due
+                        </span>
+                        <span className="text-[11px] text-muted">
+                          Includes all applicable taxes
+                        </span>
+                      </div>
+                      <span className="text-2xl font-black font-mono text-foreground">
                         ₹{total.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </Card>
-          </section>
+                      </span>
+                    </div>
+                  </Card>
+                </Col>
+              </Row>
 
-          {/* Section 5: Calculation Summary & Notes */}
-          <Row gutter={[16, 16]}>
-            <Col xs={24} md={12}>
-              <SectionTitle
-                icon={<FileText size={18} />}
-                title="Notes & Payment Terms"
-                description="Optional terms displayed on the invoice."
-              />
-              <Input.TextArea
-                rows={4}
-                value={form.notes}
-                onChange={(e) => updateField('notes', e.target.value)}
-                placeholder="e.g. Thank you for your business. Payment is due within 15 days."
-              />
-            </Col>
-
-            <Col xs={24} md={12}>
-              <Card
-                size="small"
-                className="bg-surface-subtle border-border-subtle rounded-xl h-full">
-                <div className="space-y-2 text-xs">
-                  <div className="flex justify-between items-center text-muted">
-                    <span>Sub Total (Taxable Value)</span>
-                    <span className="font-mono font-semibold text-foreground">
-                      ₹{subTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center text-muted">
-                    <span>CGST ({cgstRate}%)</span>
-                    <span className="font-mono font-semibold text-foreground">
-                      ₹{cgstAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center text-muted">
-                    <span>SGST ({sgstRate}%)</span>
-                    <span className="font-mono font-semibold text-foreground">
-                      ₹{sgstAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center text-muted pt-1 border-t border-border-subtle/60">
-                    <span>Total GST ({cgstRate + sgstRate}%)</span>
-                    <span className="font-mono font-semibold text-foreground">
-                      ₹{gstAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                    </span>
-                  </div>
-                </div>
-
-                <Divider style={{ margin: '12px 0' }} />
-
-                <div className="flex justify-between items-baseline">
-                  <div>
-                    <span className="text-xs font-bold uppercase tracking-wider text-muted block">
-                      Total Amount Due
-                    </span>
-                    <span className="text-[11px] text-muted">
-                      Includes all applicable taxes
-                    </span>
-                  </div>
-                  <span className="text-2xl font-black font-mono text-foreground">
+              {/* Net Amount Banner */}
+              <div className="p-4 rounded-xl bg-primary/10 border border-primary/20 flex justify-between items-center">
+                <div>
+                  <p className="text-xs text-muted font-medium m-0">Total Invoice Amount</p>
+                  <p className="text-xl font-bold font-mono text-primary mt-0.5 m-0">
                     ₹{total.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                  </span>
+                  </p>
                 </div>
-              </Card>
-            </Col>
-          </Row>
-
-          {/* Net Amount Banner */}
-          <div className="p-4 rounded-xl bg-primary/10 border border-primary/20 flex justify-between items-center">
-            <div>
-              <p className="text-xs text-muted font-medium m-0">Total Invoice Amount</p>
-              <p className="text-xl font-bold font-mono text-primary mt-0.5 m-0">
-                ₹{total.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-              </p>
+              </div>
             </div>
-          </div>
-        </div>
-      </Form>
+          </Form>
         </div>
       </ConfigProvider>
     </Modal>

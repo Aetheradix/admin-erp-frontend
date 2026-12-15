@@ -38,6 +38,8 @@ export interface InvoiceForm {
   cgstRate?: number;
   sgstRate?: number;
   notes: string;
+  showAuthorizedSignatory?: boolean;
+  authorizedSignatoryName?: string;
 }
 
 export interface Invoice {
