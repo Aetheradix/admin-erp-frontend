@@ -2,11 +2,10 @@ import { useState, useEffect, useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X } from 'lucide-react';
-import { useAuth } from '../../../../hooks/useAuth';
+import { useAuth } from '@/hooks/useAuth';
 import { navItems, type NavItem as NavItemType } from '@/config/navItems';
-import { Button } from '@/shared/components/ui/primitives/Button';
 import { usePendingUsers } from '@/hooks/usePendingUsers';
-// eslint-disable-next-line no-restricted-imports -- TRANSITIONAL: shared layout composes operations widgets until moved into app composition
+// eslint-disable-next-line no-restricted-imports -- TRANSITIONAL: shared layout composes feature widgets until this composition moves into the app layer
 import { useGetDMConversationsQuery } from '@/features/operations';
 import { SidebarLogo } from './SidebarLogo';
 import { NavSection } from './NavSection';
@@ -18,8 +17,7 @@ import {
   isSuperAdmin,
   getUserRoles,
   normalizeRole,
-  type PagePermissionMap,
-} from '@/domain/permissions';
+} from '@/domain/permissions/pageAccess';
 import {
   getStoredPagePermissions,
   syncRemotePermissions,
@@ -58,11 +56,17 @@ const ROUTE_RBAC_MAP: Record<string, string> = {
   '/benefits-perks': 'perk:view',
 };
 
+const isPathActive = (path: string, currentPath: string) =>
+  path === '/' ? currentPath === '/' : currentPath === path || currentPath.startsWith(path + '/');
+
 export default function Sidebar({ isOpen, onClose }: SidebarProps) {
   const { user, logout } = useAuth();
   const { hasPermission, isSuperadmin: isRbacSuperadmin } = usePermission();
-  const location = useLocation();
   const navigate = useNavigate();
+  const location = useLocation();
+
+  // Accordion state: exactly one expandable module is open at a time.
+  const [expandedPath, setExpandedPath] = useState<string | null>(null);
   const { pendingUsers } = usePendingUsers();
   const pendingUsersCount = pendingUsers.length;
   const { data: dmConversations = [] } = useGetDMConversationsQuery(undefined, {
@@ -209,10 +213,6 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
 
   const isSuperAdminUser = isSuperAdmin(user) || isRbacSuperadmin;
 
-  // Page access rules are read from storage on every render so the sidebar
-  // reacts to permission changes (the config listener bumps `configVersion`).
-  const storedPagePermissions: PagePermissionMap = getStoredPagePermissions();
-
   // 1. Initial filter by base roles, global sections, and dynamic role permissions
   const filteredNavItems = navItems.filter((item) => {
     // Automatically hide Complete Profile once profile is 100% complete
@@ -295,7 +295,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
             if (ROUTE_RBAC_MAP[child.path]) {
               return hasPermission(ROUTE_RBAC_MAP[child.path]);
             }
-            return canAccessPage(child.path, user, storedPagePermissions, child.roles?.map(String));
+            return canAccessPage(child.path, user, getStoredPagePermissions(), child.roles?.map(String));
           })
           .map((child) => ({
             ...child,
@@ -329,52 +329,34 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
         if (ROUTE_RBAC_MAP[item.path]) {
           return hasPermission(ROUTE_RBAC_MAP[item.path]);
         }
-        return canAccessPage(item.path, user, storedPagePermissions, item.roles?.map(String));
+        return canAccessPage(item.path, user, getStoredPagePermissions(), item.roles?.map(String));
       }
 
       // Single-page module (no sub-pages, e.g. Tasks, Blogs, Gallery):
       if (ROUTE_RBAC_MAP[item.path]) {
         return hasPermission(ROUTE_RBAC_MAP[item.path]);
       }
-      return canAccessPage(item.path, user, storedPagePermissions, item.roles?.map(String));
+      return canAccessPage(item.path, user, getStoredPagePermissions(), item.roles?.map(String));
     });
 
-  const activeDropdownItemPath = useMemo(() => {
-    const matched = navItemsWithBadge.find((item) => {
-      if (!item.children || item.children.length === 0) return false;
-      if (location.pathname === item.path) return true;
-      return item.children.some((child) =>
-        child.path === item.path
-          ? location.pathname === child.path
-          : location.pathname === child.path ||
-            (child.path !== '/' && location.pathname.startsWith(child.path + '/'))
-      );
-    });
-    return matched ? matched.path : null;
-  }, [navItemsWithBadge, location.pathname]);
-
-  const [openDropdownPath, setOpenDropdownPath] = useState<string | null>(activeDropdownItemPath);
-  const [prevPathname, setPrevPathname] = useState(location.pathname);
-
-  if (location.pathname !== prevPathname) {
-    setPrevPathname(location.pathname);
-    setOpenDropdownPath(activeDropdownItemPath);
-  }
-
-  const handleToggleDropdown = (path: string, forceOpen = false) => {
-    setOpenDropdownPath((prev) => {
-      if (forceOpen) return path;
-      return prev === path ? null : path;
-    });
-  };
+  // Follow the route: open the module that owns the active page.
+  // Collapsing a module does not change the route, so it stays collapsed.
+  useEffect(() => {
+    const activeModule = navItemsWithBadge.find((item) =>
+      item.children?.some((child) => isPathActive(child.path, location.pathname))
+    );
+    if (!activeModule) return;
+    setExpandedPath((prev) => (prev === activeModule.path ? prev : activeModule.path));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.pathname]);
 
   return (
     <motion.aside
       custom={isMobile}
       variants={sidebarVariants}
       animate={isOpen ? 'open' : 'closed'}
-      transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-      className="fixed lg:static inset-y-0 left-0 z-40 h-full bg-[#0d0d0d] flex flex-col border-r border-white/5 overflow-hidden">
+      transition={{ duration: 0.15, ease: 'easeOut' }}
+      className="app-sidebar fixed lg:static inset-y-0 left-0 z-40 h-full bg-background flex flex-col border-r border-border-subtle overflow-hidden">
       {/* Mobile close */}
       <AnimatePresence>
         {isOpen && (
@@ -383,14 +365,15 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="absolute top-4 right-4 lg:hidden z-50">
-            <Button
-              variant="ghost"
+            transition={{ duration: 0.15 }}
+            className="absolute top-3.5 right-3 lg:hidden z-50">
+            <button
+              type="button"
               onClick={onClose}
-              className="p-2 text-white/50 hover:text-white transition-colors"
+              className="erp-icon-btn"
               aria-label="Close sidebar">
-              <X size={20} />
-            </Button>
+              <X size={18} />
+            </button>
           </motion.div>
         )}
       </AnimatePresence>
@@ -406,8 +389,8 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
             category={category}
             items={navItemsWithBadge.filter((item) => item.category === category)}
             isOpen={isOpen}
-            openDropdownPath={openDropdownPath}
-            onToggleDropdown={handleToggleDropdown}
+            expandedPath={expandedPath}
+            onToggleExpanded={setExpandedPath}
             onOpenAccessControl={isSuperAdminUser ? handleOpenAccessPanel : undefined}
           />
         ))}

@@ -171,8 +171,8 @@ function UserAvatar({ name, avatar, size = 40, color, isOnline }: UserAvatarProp
             width: size * 0.28,
             height: size * 0.28,
             borderRadius: '50%',
-            background: isOnline ? '#22c55e' : '#64748b',
-            border: '2px solid #0d1526',
+            background: isOnline ? 'var(--success)' : 'var(--text-muted)',
+            border: '2px solid var(--bg-card)',
           }}
         />
       )}
@@ -200,14 +200,14 @@ function ConversationListItem({ item, isActive, onClick }: ConversationListItemP
         gap: 10,
         padding: '10px 14px',
         borderRadius: 10,
-        background: isActive ? 'rgba(99,102,241,0.14)' : 'transparent',
+        background: isActive ? 'color-mix(in srgb, var(--accent) 14%, transparent)' : 'transparent',
         border: 'none',
         cursor: 'pointer',
         textAlign: 'left',
         transition: 'background 0.15s',
       }}
       onMouseEnter={(e) => {
-        if (!isActive) e.currentTarget.style.background = 'rgba(255,255,255,0.04)';
+        if (!isActive) e.currentTarget.style.background = 'color-mix(in srgb, var(--text) 4%, transparent)';
       }}
       onMouseLeave={(e) => {
         if (!isActive) e.currentTarget.style.background = 'transparent';
@@ -225,7 +225,7 @@ function ConversationListItem({ item, isActive, onClick }: ConversationListItemP
             style={{
               fontSize: 14,
               fontWeight: item.unreadCount > 0 ? 600 : 500,
-              color: isActive ? '#818cf8' : item.unreadCount > 0 ? '#f1f5f9' : '#cbd5e1',
+              color: isActive ? 'var(--accent)' : item.unreadCount > 0 ? 'var(--text)' : 'var(--text)',
               overflow: 'hidden',
               textOverflow: 'ellipsis',
               whiteSpace: 'nowrap',
@@ -233,7 +233,7 @@ function ConversationListItem({ item, isActive, onClick }: ConversationListItemP
             {item.name}
           </span>
           {item.lastActivity && (
-            <span style={{ fontSize: 11, color: '#64748b', flexShrink: 0 }}>
+            <span style={{ fontSize: 11, color: 'var(--text-muted)', flexShrink: 0 }}>
               {timeAgo(item.lastActivity)}
             </span>
           )}
@@ -249,7 +249,7 @@ function ConversationListItem({ item, isActive, onClick }: ConversationListItemP
           <span
             style={{
               fontSize: 12,
-              color: item.unreadCount > 0 ? '#cbd5e1' : '#64748b',
+              color: item.unreadCount > 0 ? 'var(--text)' : 'var(--text-muted)',
               fontWeight: item.unreadCount > 0 ? 500 : 400,
               overflow: 'hidden',
               textOverflow: 'ellipsis',
@@ -260,8 +260,8 @@ function ConversationListItem({ item, isActive, onClick }: ConversationListItemP
           {item.unreadCount > 0 && (
             <span
               style={{
-                background: '#6366f1',
-                color: '#fff',
+                background: 'var(--accent)',
+                color: 'var(--accent-contrast)',
                 borderRadius: 999,
                 fontSize: 10,
                 fontWeight: 700,
@@ -328,7 +328,7 @@ function MessageBubble({ msg, isMine, showAvatar, onReply, onEdit, onDelete }: M
       <div style={{ maxWidth: '65%', minWidth: 0 }}>
         {showAvatar && !isMine && (
           <div style={{ marginBottom: 3 }}>
-            <span style={{ fontSize: 12, fontWeight: 600, color: '#94a3b8' }}>
+            <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-muted)' }}>
               {msg.senderName}
             </span>
           </div>
@@ -338,12 +338,12 @@ function MessageBubble({ msg, isMine, showAvatar, onReply, onEdit, onDelete }: M
         {msg.replyToMessage && !msg.isDeleted && (
           <div
             style={{
-              borderLeft: '3px solid #6366f1',
+              borderLeft: '3px solid var(--accent)',
               paddingLeft: 8,
               marginBottom: 4,
               opacity: 0.75,
               fontSize: 11,
-              color: '#94a3b8',
+              color: 'var(--text-muted)',
             }}>
             <strong>{msg.replyToMessage.senderName}:</strong>{' '}
             {formatLinkPreviewText(msg.replyToMessage.content).slice(0, 60)}
@@ -354,11 +354,11 @@ function MessageBubble({ msg, isMine, showAvatar, onReply, onEdit, onDelete }: M
         <div
           style={{
             background: msg.isDeleted
-              ? 'rgba(255,255,255,0.03)'
+              ? 'color-mix(in srgb, var(--text) 3%, transparent)'
               : isMine
-                ? 'linear-gradient(135deg, #6366f1, #818cf8)'
-                : 'rgba(255,255,255,0.07)',
-            border: msg.isDeleted ? '1px dashed rgba(255,255,255,0.1)' : 'none',
+                ? 'linear-gradient(135deg, var(--accent), var(--accent))'
+                : 'color-mix(in srgb, var(--text) 7%, transparent)',
+            border: msg.isDeleted ? '1px dashed color-mix(in srgb, var(--text) 10%, transparent)' : 'none',
             borderRadius: isMine ? '18px 18px 4px 18px' : '18px 18px 18px 4px',
             padding: '10px 14px',
             position: 'relative',
@@ -387,12 +387,12 @@ function MessageBubble({ msg, isMine, showAvatar, onReply, onEdit, onDelete }: M
               margin: 0,
               fontSize: 14,
               color: msg.isDeleted
-                ? '#64748b'
+                ? 'var(--text-muted)'
                 : msg.decryptionFailed
-                  ? '#94a3b8'
+                  ? 'var(--text-muted)'
                   : isMine
-                    ? '#fff'
-                    : '#e2e8f0',
+                    ? 'var(--accent-contrast)'
+                    : 'var(--text)',
               fontStyle: msg.isDeleted || msg.decryptionFailed ? 'italic' : 'normal',
               lineHeight: 1.5,
               wordBreak: 'break-word',
@@ -423,10 +423,10 @@ function MessageBubble({ msg, isMine, showAvatar, onReply, onEdit, onDelete }: M
                   display: 'inline-flex',
                   alignItems: 'center',
                   color: msg.decryptionFailed
-                    ? '#f59e0b'
+                    ? 'var(--warning)'
                     : isMine
-                      ? 'rgba(255,255,255,0.68)'
-                      : '#818cf8',
+                      ? 'color-mix(in srgb, var(--accent-contrast) 68%, transparent)'
+                      : 'var(--accent)',
                 }}>
                 <Lock size={10} />
               </span>
@@ -434,7 +434,7 @@ function MessageBubble({ msg, isMine, showAvatar, onReply, onEdit, onDelete }: M
             <span
               style={{
                 fontSize: 10,
-                color: msg.isDeleted ? '#475569' : isMine ? 'rgba(255,255,255,0.65)' : '#64748b',
+                color: msg.isDeleted ? 'var(--text-subtle)' : isMine ? 'color-mix(in srgb, var(--accent-contrast) 65%, transparent)' : 'var(--text-muted)',
               }}>
               {isPending ? 'Sending…' : formatTime(msg.createdAt)}
             </span>
@@ -442,7 +442,7 @@ function MessageBubble({ msg, isMine, showAvatar, onReply, onEdit, onDelete }: M
               <span
                 style={{
                   fontSize: 10,
-                  color: isMine ? 'rgba(255,255,255,0.55)' : '#64748b',
+                  color: isMine ? 'color-mix(in srgb, var(--accent-contrast) 55%, transparent)' : 'var(--text-muted)',
                   fontStyle: 'italic',
                 }}>
                 edited
@@ -466,8 +466,8 @@ function MessageBubble({ msg, isMine, showAvatar, onReply, onEdit, onDelete }: M
               top: -14,
               display: 'flex',
               gap: 1,
-              background: 'rgba(15,23,42,0.95)',
-              border: '1px solid rgba(255,255,255,0.1)',
+              background: 'var(--surface-elevated)',
+              border: '1px solid color-mix(in srgb, var(--text) 10%, transparent)',
               borderRadius: 8,
               padding: '3px',
               zIndex: 10,
@@ -478,7 +478,7 @@ function MessageBubble({ msg, isMine, showAvatar, onReply, onEdit, onDelete }: M
             </button>
             {!msg.decryptionFailed && (
               <button type="button" title="Copy" onClick={handleCopy} style={actionBtnStyle}>
-                {copied ? <Check size={13} color="#22c55e" /> : <Copy size={13} />}
+                {copied ? <Check size={13} color="var(--success)" /> : <Copy size={13} />}
               </button>
             )}
             {isMine && (
@@ -492,7 +492,7 @@ function MessageBubble({ msg, isMine, showAvatar, onReply, onEdit, onDelete }: M
                   type="button"
                   title="Delete"
                   onClick={onDelete}
-                  style={{ ...actionBtnStyle, color: '#f87171' }}>
+                  style={{ ...actionBtnStyle, color: 'var(--error)' }}>
                   <Trash2 size={13} />
                 </button>
               </>
@@ -508,7 +508,7 @@ const actionBtnStyle: CSSProperties = {
   background: 'transparent',
   border: 'none',
   cursor: 'pointer',
-  color: '#94a3b8',
+  color: 'var(--text-muted)',
   padding: '4px 5px',
   borderRadius: 5,
   display: 'flex',
@@ -564,8 +564,8 @@ function NewDMModal({ onClose, onSelect, currentUserId }: NewDMModalProps) {
         exit={{ opacity: 0, scale: 0.92 }}
         onClick={(e) => e.stopPropagation()}
         style={{
-          background: '#0f172a',
-          border: '1px solid rgba(255,255,255,0.1)',
+          background: 'var(--bg-card)',
+          border: '1px solid color-mix(in srgb, var(--text) 10%, transparent)',
           borderRadius: 20,
           padding: 24,
           width: '100%',
@@ -582,7 +582,7 @@ function NewDMModal({ onClose, onSelect, currentUserId }: NewDMModalProps) {
             justifyContent: 'space-between',
             marginBottom: 16,
           }}>
-          <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: '#f1f5f9' }}>
+          <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: 'var(--text)' }}>
             New Direct Message
           </h2>
           <button
@@ -592,7 +592,7 @@ function NewDMModal({ onClose, onSelect, currentUserId }: NewDMModalProps) {
               background: 'transparent',
               border: 'none',
               cursor: 'pointer',
-              color: '#64748b',
+              color: 'var(--text-muted)',
               padding: 4,
             }}>
             <X size={18} />
@@ -607,7 +607,7 @@ function NewDMModal({ onClose, onSelect, currentUserId }: NewDMModalProps) {
               left: 12,
               top: '50%',
               transform: 'translateY(-50%)',
-              color: '#475569',
+              color: 'var(--text-subtle)',
             }}
           />
           <input
@@ -619,9 +619,9 @@ function NewDMModal({ onClose, onSelect, currentUserId }: NewDMModalProps) {
               width: '100%',
               padding: '10px 12px 10px 34px',
               borderRadius: 10,
-              background: 'rgba(255,255,255,0.05)',
-              border: '1px solid rgba(255,255,255,0.1)',
-              color: '#f1f5f9',
+              background: 'color-mix(in srgb, var(--text) 5%, transparent)',
+              border: '1px solid color-mix(in srgb, var(--text) 10%, transparent)',
+              color: 'var(--text)',
               fontSize: 14,
               outline: 'none',
               boxSizing: 'border-box',
@@ -631,11 +631,11 @@ function NewDMModal({ onClose, onSelect, currentUserId }: NewDMModalProps) {
 
         <div style={{ flex: 1, overflowY: 'auto' }}>
           {isLoading ? (
-            <p style={{ textAlign: 'center', color: '#64748b', fontSize: 13, marginTop: 24 }}>
+            <p style={{ textAlign: 'center', color: 'var(--text-muted)', fontSize: 13, marginTop: 24 }}>
               Loading users…
             </p>
           ) : filtered.length === 0 ? (
-            <p style={{ textAlign: 'center', color: '#475569', fontSize: 13, marginTop: 24 }}>
+            <p style={{ textAlign: 'center', color: 'var(--text-subtle)', fontSize: 13, marginTop: 24 }}>
               No users found
             </p>
           ) : (
@@ -669,7 +669,7 @@ function NewDMModal({ onClose, onSelect, currentUserId }: NewDMModalProps) {
                     transition: 'background 0.15s',
                   }}
                   onMouseEnter={(e) => {
-                    e.currentTarget.style.background = 'rgba(99,102,241,0.1)';
+                    e.currentTarget.style.background = 'color-mix(in srgb, var(--accent) 10%, transparent)';
                   }}
                   onMouseLeave={(e) => {
                     e.currentTarget.style.background = 'transparent';
@@ -680,7 +680,7 @@ function NewDMModal({ onClose, onSelect, currentUserId }: NewDMModalProps) {
                       style={{
                         fontSize: 14,
                         fontWeight: 500,
-                        color: '#e2e8f0',
+                        color: 'var(--text)',
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',
                         whiteSpace: 'nowrap',
@@ -691,7 +691,7 @@ function NewDMModal({ onClose, onSelect, currentUserId }: NewDMModalProps) {
                       <div
                         style={{
                           fontSize: 12,
-                          color: '#64748b',
+                          color: 'var(--text-muted)',
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
                           whiteSpace: 'nowrap',
@@ -1264,7 +1264,7 @@ export default function ChannelsPage() {
       style={{
         display: 'flex',
         height: 'calc(100vh - 64px)',
-        background: '#0a0f1e',
+        background: 'var(--bg-page)',
         overflow: 'hidden',
       }}>
       {/* ── LEFT SIDEBAR: Conversations ── */}
@@ -1272,15 +1272,15 @@ export default function ChannelsPage() {
         style={{
           width: 300,
           flexShrink: 0,
-          background: '#0d1526',
-          borderRight: '1px solid rgba(255,255,255,0.06)',
+          background: 'var(--bg-card)',
+          borderRight: '1px solid color-mix(in srgb, var(--text) 6%, transparent)',
           display: 'flex',
           flexDirection: 'column',
           overflow: 'hidden',
         }}>
         {/* Header */}
         <div
-          style={{ padding: '16px 16px 12px', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
+          style={{ padding: '16px 16px 12px', borderBottom: '1px solid color-mix(in srgb, var(--text) 6%, transparent)' }}>
           <div
             style={{
               display: 'flex',
@@ -1289,19 +1289,19 @@ export default function ChannelsPage() {
               marginBottom: 12,
             }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <MessageSquare size={18} color="#6366f1" />
-              <span style={{ fontWeight: 700, fontSize: 16, color: '#f1f5f9' }}>Messages</span>
+              <MessageSquare size={18} color="var(--accent)" />
+              <span style={{ fontWeight: 700, fontSize: 16, color: 'var(--text)' }}>Messages</span>
             </div>
             <button
               type="button"
               onClick={() => setShowNewDM(true)}
               title="New Message"
               style={{
-                background: 'rgba(99,102,241,0.15)',
-                border: '1px solid rgba(99,102,241,0.3)',
+                background: 'color-mix(in srgb, var(--accent) 15%, transparent)',
+                border: '1px solid color-mix(in srgb, var(--accent) 30%, transparent)',
                 borderRadius: 8,
                 cursor: 'pointer',
-                color: '#818cf8',
+                color: 'var(--accent)',
                 padding: '6px 10px',
                 display: 'flex',
                 alignItems: 'center',
@@ -1322,7 +1322,7 @@ export default function ChannelsPage() {
                 left: 10,
                 top: '50%',
                 transform: 'translateY(-50%)',
-                color: '#475569',
+                color: 'var(--text-subtle)',
               }}
             />
             <input
@@ -1333,9 +1333,9 @@ export default function ChannelsPage() {
                 width: '100%',
                 padding: '8px 10px 8px 30px',
                 borderRadius: 8,
-                background: 'rgba(255,255,255,0.05)',
-                border: '1px solid rgba(255,255,255,0.08)',
-                color: '#f1f5f9',
+                background: 'color-mix(in srgb, var(--text) 5%, transparent)',
+                border: '1px solid color-mix(in srgb, var(--text) 8%, transparent)',
+                color: 'var(--text)',
                 fontSize: 13,
                 outline: 'none',
                 boxSizing: 'border-box',
@@ -1348,7 +1348,7 @@ export default function ChannelsPage() {
         <div style={{ flex: 1, overflowY: 'auto', padding: '6px 6px' }}>
           {isLoadingConversations ? (
             <div
-              style={{ textAlign: 'center', padding: '40px 16px', color: '#64748b', fontSize: 13 }}>
+              style={{ textAlign: 'center', padding: '40px 16px', color: 'var(--text-muted)', fontSize: 13 }}>
               Loading conversations…
             </div>
           ) : filteredDMs.length === 0 ? (
@@ -1356,7 +1356,7 @@ export default function ChannelsPage() {
               style={{
                 textAlign: 'center',
                 padding: '40px 16px',
-                color: '#475569',
+                color: 'var(--text-subtle)',
               }}>
               <MessageSquare
                 size={40}
@@ -1392,28 +1392,28 @@ export default function ChannelsPage() {
               alignItems: 'center',
               justifyContent: 'center',
               gap: 12,
-              color: '#475569',
+              color: 'var(--text-subtle)',
             }}>
             <div
               style={{
                 width: 80,
                 height: 80,
                 borderRadius: '50%',
-                background: 'rgba(99,102,241,0.1)',
+                background: 'color-mix(in srgb, var(--accent) 10%, transparent)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
               }}>
-              <MessageSquare size={36} color="#6366f1" style={{ opacity: 0.6 }} />
+              <MessageSquare size={36} color="var(--accent)" style={{ opacity: 0.6 }} />
             </div>
-            <h3 style={{ margin: 0, fontSize: 18, fontWeight: 600, color: '#94a3b8' }}>
+            <h3 style={{ margin: 0, fontSize: 18, fontWeight: 600, color: 'var(--text-muted)' }}>
               Direct Messages
             </h3>
             <p
               style={{
                 margin: 0,
                 fontSize: 14,
-                color: '#475569',
+                color: 'var(--text-subtle)',
                 maxWidth: 320,
                 textAlign: 'center',
               }}>
@@ -1426,8 +1426,8 @@ export default function ChannelsPage() {
                 marginTop: 8,
                 padding: '10px 24px',
                 borderRadius: 10,
-                background: '#6366f1',
-                color: '#fff',
+                background: 'var(--accent)',
+                color: 'var(--accent-contrast)',
                 border: 'none',
                 cursor: 'pointer',
                 fontWeight: 600,
@@ -1450,8 +1450,8 @@ export default function ChannelsPage() {
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                borderBottom: '1px solid rgba(255,255,255,0.06)',
-                background: '#0d1526',
+                borderBottom: '1px solid color-mix(in srgb, var(--text) 6%, transparent)',
+                background: 'var(--bg-card)',
                 flexShrink: 0,
               }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -1462,10 +1462,10 @@ export default function ChannelsPage() {
                   isOnline={activeRecipient.isOnline}
                 />
                 <div>
-                  <div style={{ fontWeight: 700, fontSize: 15, color: '#f1f5f9' }}>
+                  <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--text)' }}>
                     {activeRecipient.username}
                   </div>
-                  <div style={{ fontSize: 12, color: '#64748b' }}>
+                  <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
                     {activeRecipient.designation || activeRecipient.email || 'Direct Message'}
                   </div>
                 </div>
@@ -1491,20 +1491,20 @@ export default function ChannelsPage() {
                     fontSize: 11,
                     fontWeight: 600,
                     background: isCustomKeyActive
-                      ? 'rgba(16,185,129,0.14)'
+                      ? 'color-mix(in srgb, var(--success) 14%, transparent)'
                       : encryptionSupported
-                        ? 'rgba(99,102,241,0.12)'
-                        : 'rgba(245,158,11,0.14)',
+                        ? 'color-mix(in srgb, var(--accent) 12%, transparent)'
+                        : 'color-mix(in srgb, var(--warning) 14%, transparent)',
                     border: isCustomKeyActive
-                      ? '1px solid rgba(16,185,129,0.35)'
+                      ? '1px solid color-mix(in srgb, var(--success) 35%, transparent)'
                       : encryptionSupported
-                        ? '1px solid rgba(99,102,241,0.3)'
-                        : '1px solid rgba(245,158,11,0.35)',
+                        ? '1px solid color-mix(in srgb, var(--accent) 30%, transparent)'
+                        : '1px solid color-mix(in srgb, var(--warning) 35%, transparent)',
                     color: isCustomKeyActive
-                      ? '#34d399'
+                      ? 'var(--success)'
                       : encryptionSupported
-                        ? '#a5b4fc'
-                        : '#fbbf24',
+                        ? 'var(--accent)'
+                        : 'var(--warning)',
                   }}>
                   {isCustomKeyActive ? <KeyRound size={12} /> : <ShieldCheck size={12} />}
                   <span>
@@ -1524,8 +1524,8 @@ export default function ChannelsPage() {
                       right: 0,
                       width: 310,
                       zIndex: 30,
-                      background: '#0f172a',
-                      border: '1px solid rgba(99,102,241,0.35)',
+                      background: 'var(--bg-card)',
+                      border: '1px solid color-mix(in srgb, var(--accent) 35%, transparent)',
                       borderRadius: 14,
                       padding: 14,
                       boxShadow: '0 16px 40px rgba(0,0,0,0.55)',
@@ -1541,12 +1541,12 @@ export default function ChannelsPage() {
                         style={{
                           fontSize: 12,
                           fontWeight: 700,
-                          color: '#f1f5f9',
+                          color: 'var(--text)',
                           display: 'inline-flex',
                           alignItems: 'center',
                           gap: 6,
                         }}>
-                        <Lock size={13} color="#818cf8" />
+                        <Lock size={13} color="var(--accent)" />
                         Chat Message Encryption
                       </span>
                       <button
@@ -1555,14 +1555,14 @@ export default function ChannelsPage() {
                         style={{
                           background: 'transparent',
                           border: 'none',
-                          color: '#64748b',
+                          color: 'var(--text-muted)',
                           cursor: 'pointer',
                           padding: 2,
                         }}>
                         <X size={13} />
                       </button>
                     </div>
-                    <p style={{ margin: '0 0 8px', fontSize: 11, color: '#94a3b8', lineHeight: 1.45 }}>
+                    <p style={{ margin: '0 0 8px', fontSize: 11, color: 'var(--text-muted)', lineHeight: 1.45 }}>
                       Messages are encrypted client-side with AES-256-GCM before leaving your browser.
                       Optionally set a shared secret passphrase with {activeRecipient.username}.
                     </p>
@@ -1570,9 +1570,9 @@ export default function ChannelsPage() {
                       style={{
                         fontSize: 10,
                         fontFamily: 'monospace',
-                        color: '#a5b4fc',
-                        background: 'rgba(99,102,241,0.1)',
-                        border: '1px solid rgba(99,102,241,0.2)',
+                        color: 'var(--accent)',
+                        background: 'color-mix(in srgb, var(--accent) 10%, transparent)',
+                        border: '1px solid color-mix(in srgb, var(--accent) 20%, transparent)',
                         borderRadius: 8,
                         padding: '5px 8px',
                         marginBottom: 10,
@@ -1595,9 +1595,9 @@ export default function ChannelsPage() {
                         boxSizing: 'border-box',
                         padding: '7px 10px',
                         borderRadius: 8,
-                        background: 'rgba(255,255,255,0.06)',
-                        border: '1px solid rgba(255,255,255,0.12)',
-                        color: '#f1f5f9',
+                        background: 'color-mix(in srgb, var(--text) 6%, transparent)',
+                        border: '1px solid color-mix(in srgb, var(--text) 12%, transparent)',
+                        color: 'var(--text)',
                         fontSize: 12,
                         outline: 'none',
                         marginBottom: 8,
@@ -1609,9 +1609,9 @@ export default function ChannelsPage() {
                           type="button"
                           onClick={handleClearPassphrase}
                           style={{
-                            background: 'rgba(255,255,255,0.06)',
-                            border: '1px solid rgba(255,255,255,0.12)',
-                            color: '#cbd5e1',
+                            background: 'color-mix(in srgb, var(--text) 6%, transparent)',
+                            border: '1px solid color-mix(in srgb, var(--text) 12%, transparent)',
+                            color: 'var(--text)',
                             borderRadius: 8,
                             padding: '5px 10px',
                             fontSize: 11,
@@ -1625,9 +1625,9 @@ export default function ChannelsPage() {
                         type="button"
                         onClick={handleSavePassphrase}
                         style={{
-                          background: '#6366f1',
+                          background: 'var(--accent)',
                           border: 'none',
-                          color: '#fff',
+                          color: 'var(--accent-contrast)',
                           borderRadius: 8,
                           padding: '5px 12px',
                           fontSize: 11,
@@ -1648,7 +1648,7 @@ export default function ChannelsPage() {
                     background: 'transparent',
                     border: 'none',
                     cursor: 'pointer',
-                    color: '#94a3b8',
+                    color: 'var(--text-muted)',
                     padding: 8,
                     borderRadius: 8,
                     display: 'flex',
@@ -1672,9 +1672,9 @@ export default function ChannelsPage() {
                       gap: 6,
                       padding: '6px 14px',
                       borderRadius: 999,
-                      background: 'rgba(99,102,241,0.12)',
-                      border: '1px solid rgba(99,102,241,0.25)',
-                      color: '#818cf8',
+                      background: 'color-mix(in srgb, var(--accent) 12%, transparent)',
+                      border: '1px solid color-mix(in srgb, var(--accent) 25%, transparent)',
+                      color: 'var(--accent)',
                       fontSize: 12,
                       fontWeight: 600,
                       cursor: isLoadingOlder ? 'wait' : 'pointer',
@@ -1690,7 +1690,7 @@ export default function ChannelsPage() {
                   style={{
                     textAlign: 'center',
                     padding: '60px 20px',
-                    color: '#64748b',
+                    color: 'var(--text-muted)',
                     fontSize: 13,
                   }}>
                   Loading messages…
@@ -1700,7 +1700,7 @@ export default function ChannelsPage() {
                   style={{
                     textAlign: 'center',
                     padding: '60px 20px',
-                    color: '#475569',
+                    color: 'var(--text-subtle)',
                     display: 'flex',
                     flexDirection: 'column',
                     alignItems: 'center',
@@ -1710,7 +1710,7 @@ export default function ChannelsPage() {
                     avatar={activeRecipient.avatar}
                     size={64}
                   />
-                  <h4 style={{ margin: '16px 0 4px', color: '#94a3b8', fontWeight: 600 }}>
+                  <h4 style={{ margin: '16px 0 4px', color: 'var(--text-muted)', fontWeight: 600 }}>
                     {activeRecipient.username}
                   </h4>
                   <p style={{ fontSize: 13, margin: 0 }}>
@@ -1728,20 +1728,20 @@ export default function ChannelsPage() {
                         gap: 12,
                         padding: '12px 24px',
                       }}>
-                      <div style={{ flex: 1, height: 1, background: 'rgba(255,255,255,0.06)' }} />
+                      <div style={{ flex: 1, height: 1, background: 'color-mix(in srgb, var(--text) 6%, transparent)' }} />
                       <span
                         style={{
                           fontSize: 11,
                           fontWeight: 600,
-                          color: '#475569',
+                          color: 'var(--text-subtle)',
                           whiteSpace: 'nowrap',
-                          background: '#0a0f1e',
+                          background: 'var(--bg-page)',
                           padding: '2px 10px',
                           borderRadius: 10,
                         }}>
                         {date}
                       </span>
-                      <div style={{ flex: 1, height: 1, background: 'rgba(255,255,255,0.06)' }} />
+                      <div style={{ flex: 1, height: 1, background: 'color-mix(in srgb, var(--text) 6%, transparent)' }} />
                     </div>
 
                     {msgs.map((msg, idx) => {
@@ -1758,8 +1758,8 @@ export default function ChannelsPage() {
                           <div key={msg.id} style={{ padding: '4px 20px' }}>
                             <div
                               style={{
-                                background: 'rgba(99,102,241,0.08)',
-                                border: '1px solid rgba(99,102,241,0.25)',
+                                background: 'color-mix(in srgb, var(--accent) 8%, transparent)',
+                                border: '1px solid color-mix(in srgb, var(--accent) 25%, transparent)',
                                 borderRadius: 12,
                                 padding: '10px 14px',
                                 maxWidth: '65%',
@@ -1777,7 +1777,7 @@ export default function ChannelsPage() {
                                   width: '100%',
                                   background: 'transparent',
                                   border: 'none',
-                                  color: '#f1f5f9',
+                                  color: 'var(--text)',
                                   fontSize: 14,
                                   outline: 'none',
                                 }}
@@ -1788,7 +1788,7 @@ export default function ChannelsPage() {
                                   gap: 8,
                                   marginTop: 8,
                                   fontSize: 12,
-                                  color: '#64748b',
+                                  color: 'var(--text-muted)',
                                 }}>
                                 <span>Enter to save · Esc to cancel</span>
                                 <button
@@ -1798,7 +1798,7 @@ export default function ChannelsPage() {
                                     background: 'transparent',
                                     border: 'none',
                                     cursor: 'pointer',
-                                    color: '#f87171',
+                                    color: 'var(--error)',
                                     fontSize: 12,
                                   }}>
                                   Cancel
@@ -1810,7 +1810,7 @@ export default function ChannelsPage() {
                                     background: 'transparent',
                                     border: 'none',
                                     cursor: 'pointer',
-                                    color: '#6366f1',
+                                    color: 'var(--accent)',
                                     fontSize: 12,
                                     fontWeight: 600,
                                   }}>
@@ -1850,8 +1850,8 @@ export default function ChannelsPage() {
             <div
               style={{
                 padding: '12px 20px 16px',
-                background: '#0d1526',
-                borderTop: '1px solid rgba(255,255,255,0.06)',
+                background: 'var(--bg-card)',
+                borderTop: '1px solid color-mix(in srgb, var(--text) 6%, transparent)',
                 flexShrink: 0,
                 position: 'relative',
               }}>
@@ -1866,22 +1866,22 @@ export default function ChannelsPage() {
                       display: 'flex',
                       alignItems: 'center',
                       gap: 10,
-                      background: 'rgba(99,102,241,0.08)',
-                      border: '1px solid rgba(99,102,241,0.2)',
+                      background: 'color-mix(in srgb, var(--accent) 8%, transparent)',
+                      border: '1px solid color-mix(in srgb, var(--accent) 20%, transparent)',
                       borderRadius: 10,
                       padding: '8px 12px',
                       marginBottom: 10,
                     }}>
-                    <Reply size={14} color="#6366f1" />
+                    <Reply size={14} color="var(--accent)" />
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <span style={{ fontSize: 12, fontWeight: 600, color: '#6366f1' }}>
+                      <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--accent)' }}>
                         Replying to {replyTo.senderName}
                       </span>
                       <p
                         style={{
                           margin: 0,
                           fontSize: 12,
-                          color: '#64748b',
+                          color: 'var(--text-muted)',
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
                           whiteSpace: 'nowrap',
@@ -1896,7 +1896,7 @@ export default function ChannelsPage() {
                         background: 'transparent',
                         border: 'none',
                         cursor: 'pointer',
-                        color: '#64748b',
+                        color: 'var(--text-muted)',
                       }}>
                       <X size={14} />
                     </button>
@@ -1966,9 +1966,9 @@ export default function ChannelsPage() {
                             fontWeight: 600,
                             padding: '3px 9px',
                             borderRadius: 999,
-                            background: 'rgba(99,102,241,0.14)',
-                            border: '1px solid rgba(99,102,241,0.3)',
-                            color: '#a5b4fc',
+                            background: 'color-mix(in srgb, var(--accent) 14%, transparent)',
+                            border: '1px solid color-mix(in srgb, var(--accent) 30%, transparent)',
+                            color: 'var(--accent)',
                             cursor: 'pointer',
                           }}>
                           🔗 {l.textInInput} ({l.mode}) · edit
@@ -1982,8 +1982,8 @@ export default function ChannelsPage() {
                   display: 'flex',
                   alignItems: 'center',
                   gap: 10,
-                  background: 'rgba(255,255,255,0.05)',
-                  border: '1px solid rgba(255,255,255,0.1)',
+                  background: 'color-mix(in srgb, var(--text) 5%, transparent)',
+                  border: '1px solid color-mix(in srgb, var(--text) 10%, transparent)',
                   borderRadius: 14,
                   padding: '4px 8px 4px 16px',
                 }}>
@@ -2003,7 +2003,7 @@ export default function ChannelsPage() {
                     flex: 1,
                     background: 'transparent',
                     border: 'none',
-                    color: '#f1f5f9',
+                    color: 'var(--text)',
                     fontSize: 14,
                     outline: 'none',
                     padding: '8px 0',
@@ -2018,7 +2018,7 @@ export default function ChannelsPage() {
                     background: 'transparent',
                     border: 'none',
                     cursor: isUploadingImage ? 'wait' : 'pointer',
-                    color: isUploadingImage ? '#818cf8' : '#64748b',
+                    color: isUploadingImage ? 'var(--accent)' : 'var(--text-muted)',
                     padding: '6px',
                     display: 'flex',
                   }}>
@@ -2033,7 +2033,7 @@ export default function ChannelsPage() {
                     background: 'transparent',
                     border: 'none',
                     cursor: 'pointer',
-                    color: showEmojiPicker ? '#818cf8' : '#64748b',
+                    color: showEmojiPicker ? 'var(--accent)' : 'var(--text-muted)',
                     padding: '6px',
                     display: 'flex',
                   }}>
@@ -2044,11 +2044,11 @@ export default function ChannelsPage() {
                   onClick={handleSend}
                   disabled={!messageInput.trim()}
                   style={{
-                    background: messageInput.trim() ? '#6366f1' : 'rgba(99,102,241,0.2)',
+                    background: messageInput.trim() ? 'var(--accent)' : 'color-mix(in srgb, var(--accent) 20%, transparent)',
                     border: 'none',
                     borderRadius: 10,
                     cursor: messageInput.trim() ? 'pointer' : 'default',
-                    color: '#fff',
+                    color: 'var(--accent-contrast)',
                     padding: '8px 14px',
                     display: 'flex',
                     alignItems: 'center',
