@@ -12,7 +12,7 @@ import { Tooltip } from 'antd';
 import { Sparkles, Calendar, ChevronRight, X, AlertTriangle } from 'lucide-react';
 import { useSessionTimeout } from '@/hooks/useSessionTimeout';
 // eslint-disable-next-line no-restricted-imports -- TRANSITIONAL: shared layout composes feature widgets until this composition moves into the app layer
-import { useGetEventsQuery } from '@/features/operations';
+import { getRelevantHappeningEvent, useEventClock, useGetEventsQuery } from '@/features/operations';
 // eslint-disable-next-line no-restricted-imports -- TRANSITIONAL: shared layout composes feature widgets until this composition moves into the app layer
 import { PageAccessGuard } from '@/app/guards/PageAccessGuard';
 import { useAuth } from '@/hooks/useAuth';
@@ -37,6 +37,7 @@ export default function AppLayout() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(() => window.innerWidth >= 1024);
   const [isCopilotOpen, setIsCopilotOpen] = useState(false);
   const [showBanner, setShowBanner] = useState(true);
+  const [dismissedEventId, setDismissedEventId] = useState<string | null>(null);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [isWelcomeModalOpen, setIsWelcomeModalOpen] = useState(false);
   const [profileRefresh, setProfileRefresh] = useState(0);
@@ -60,7 +61,9 @@ export default function AppLayout() {
     // Try email first (profiles are stored by email in seeded/localStorage data)
     const byEmail = user.email ? getEmployeeProfile(user.email) : null;
     return byEmail ?? (user.id ? getEmployeeProfile(user.id) : null);
-  }, [user?.id, user?.email, isProfileModalOpen, profileRefresh]);
+    // Profile data is stored outside React and refreshed by these signals.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, isProfileModalOpen, profileRefresh]);
 
   const formConfig = useMemo(() => getFormConfiguration(), []);
 
@@ -81,7 +84,16 @@ export default function AppLayout() {
   }, [user, location.pathname]);
 
   const { data: events = [] } = useGetEventsQuery();
-  const activeEvent = events.length > 0 ? events[0] : null;
+  const eventNow = useEventClock(events);
+  const activeEvent = useMemo(
+    () => getRelevantHappeningEvent(events, eventNow),
+    [events, eventNow]
+  );
+  const shouldShowRevisionBanner =
+    showBanner &&
+    empProfile?.status === 'changes_required' &&
+    location.pathname !== '/profile-completion';
+  const shouldShowEventBanner = activeEvent !== null && String(activeEvent.id) !== dismissedEventId;
 
   useSessionTimeout();
 
@@ -127,76 +139,70 @@ export default function AppLayout() {
         />
 
         {/* Single Slim Dismissible Strip (prioritizes urgent revisions, else active event) */}
-        {showBanner &&
-          ((empProfile?.status === 'changes_required' &&
-            location.pathname !== '/profile-completion') ||
-            activeEvent) && (
-            <div className="bg-surface-elevated border-b border-border-subtle px-4 sm:px-6 h-10 flex items-center justify-between gap-3">
-              {empProfile?.status === 'changes_required' &&
-              location.pathname !== '/profile-completion' ? (
-                <>
-                  <div className="flex items-center gap-2.5 min-w-0 text-xs">
-                    <AlertTriangle size={14} className="text-warning shrink-0" />
-                    <span className="font-medium text-warning shrink-0">Revisions required</span>
-                    <span className="text-muted truncate">
-                      {empProfile.reviewNotes ||
-                        'Hiring team requested updates to your submitted onboarding documents.'}
+        {(shouldShowRevisionBanner || shouldShowEventBanner) && (
+          <div className="bg-surface-elevated border-b border-border-subtle px-4 sm:px-6 h-10 flex items-center justify-between gap-3">
+            {shouldShowRevisionBanner ? (
+              <>
+                <div className="flex items-center gap-2.5 min-w-0 text-xs">
+                  <AlertTriangle size={14} className="text-warning shrink-0" />
+                  <span className="font-medium text-warning shrink-0">Revisions required</span>
+                  <span className="text-muted truncate">
+                    {empProfile.reviewNotes ||
+                      'Hiring team requested updates to your submitted onboarding documents.'}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setIsProfileModalOpen(true)}
+                    className="px-2.5 py-1 rounded-[10px] text-xs font-medium text-foreground hover:bg-surface-hover transition-colors duration-150 flex items-center gap-1 cursor-pointer">
+                    <span>Fix now</span>
+                    <ChevronRight size={13} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowBanner(false)}
+                    className="w-7 h-7 rounded-full flex items-center justify-center text-muted hover:text-foreground hover:bg-surface-hover transition-colors duration-150 cursor-pointer"
+                    aria-label="Dismiss notification strip">
+                    <X size={14} />
+                  </button>
+                </div>
+              </>
+            ) : shouldShowEventBanner && activeEvent ? (
+              <>
+                <div className="flex items-center gap-2.5 min-w-0 text-xs">
+                  <span className="w-2 h-2 rounded-full bg-primary shrink-0" aria-hidden="true" />
+                  <Calendar size={13} className="text-muted shrink-0" />
+                  <span className="font-medium text-muted shrink-0 hidden sm:inline">
+                    Happening event
+                  </span>
+                  <span className="text-foreground font-medium truncate">{activeEvent.title}</span>
+                  {activeEvent.time && (
+                    <span className="text-muted hidden md:inline shrink-0">
+                      · {activeEvent.time}
                     </span>
-                  </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => setIsProfileModalOpen(true)}
-                      className="px-2.5 py-1 rounded-[10px] text-xs font-medium text-foreground hover:bg-surface-hover transition-colors duration-150 flex items-center gap-1 cursor-pointer">
-                      <span>Fix now</span>
-                      <ChevronRight size={13} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setShowBanner(false)}
-                      className="w-7 h-7 rounded-full flex items-center justify-center text-muted hover:text-foreground hover:bg-surface-hover transition-colors duration-150 cursor-pointer"
-                      aria-label="Dismiss notification strip">
-                      <X size={14} />
-                    </button>
-                  </div>
-                </>
-              ) : activeEvent ? (
-                <>
-                  <div className="flex items-center gap-2.5 min-w-0 text-xs">
-                    <span className="w-2 h-2 rounded-full bg-primary shrink-0" aria-hidden="true" />
-                    <Calendar size={13} className="text-muted shrink-0" />
-                    <span className="font-medium text-muted shrink-0 hidden sm:inline">
-                      Happening event
-                    </span>
-                    <span className="text-foreground font-medium truncate">
-                      {activeEvent.title}
-                    </span>
-                    {activeEvent.time && (
-                      <span className="text-muted hidden md:inline shrink-0">
-                        · {activeEvent.time}
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => navigate('/events')}
-                      className="px-2.5 py-1 rounded-[10px] text-xs font-medium text-foreground hover:bg-surface-hover transition-colors duration-150 flex items-center gap-1 cursor-pointer">
-                      <span>View Event</span>
-                      <ChevronRight size={13} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setShowBanner(false)}
-                      className="w-7 h-7 rounded-full flex items-center justify-center text-muted hover:text-foreground hover:bg-surface-hover transition-colors duration-150 cursor-pointer"
-                      aria-label="Dismiss event notification banner">
-                      <X size={14} />
-                    </button>
-                  </div>
-                </>
-              ) : null}
-            </div>
-          )}
+                  )}
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => navigate('/events')}
+                    className="px-2.5 py-1 rounded-[10px] text-xs font-medium text-foreground hover:bg-surface-hover transition-colors duration-150 flex items-center gap-1 cursor-pointer">
+                    <span>View Event</span>
+                    <ChevronRight size={13} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDismissedEventId(String(activeEvent.id))}
+                    className="w-7 h-7 rounded-full flex items-center justify-center text-muted hover:text-foreground hover:bg-surface-hover transition-colors duration-150 cursor-pointer"
+                    aria-label="Dismiss event notification banner">
+                    <X size={14} />
+                  </button>
+                </div>
+              </>
+            ) : null}
+          </div>
+        )}
 
         <GlobalBreadcrumb />
 

@@ -90,11 +90,18 @@ a {
   max-width: 100%;
 }
 
+.app-header,
+.app-sidebar-header {
+  box-sizing: border-box;
+  height: 64px;
+  min-height: 64px;
+  flex: 0 0 64px;
+  border-bottom: 1px solid var(--border);
+}
+
 .app-header {
   flex: 0 0 64px;
-  min-height: 64px;
   background: var(--bg-page);
-  border-bottom: 1px solid var(--border);
 }
 
 .app-main {
@@ -277,7 +284,9 @@ a {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: border-color 150ms ease-out, box-shadow 150ms ease-out;
+  transition:
+    border-color 150ms ease-out,
+    box-shadow 150ms ease-out;
 }
 
 .erp-accent-dot.is-selected {
@@ -420,7 +429,10 @@ a {
   border-color: var(--border) !important;
   color: var(--text) !important;
   box-shadow: none !important;
-  transition: border-color 150ms ease-out, box-shadow 150ms ease-out, background-color 150ms ease-out !important;
+  transition:
+    border-color 150ms ease-out,
+    box-shadow 150ms ease-out,
+    background-color 150ms ease-out !important;
 }
 
 @media (hover: hover) {
@@ -446,7 +458,9 @@ a {
 /* Toggle track */
 .ant-switch {
   background-color: var(--bg-toggle-off) !important;
-  transition: background-color 150ms ease-out, filter 150ms ease-out !important;
+  transition:
+    background-color 150ms ease-out,
+    filter 150ms ease-out !important;
 }
 
 .ant-switch.ant-switch-checked {
@@ -474,7 +488,9 @@ a {
 .ant-select-item {
   border-radius: 8px !important;
   color: var(--text) !important;
-  transition: background-color 150ms ease-out, color 150ms ease-out !important;
+  transition:
+    background-color 150ms ease-out,
+    color 150ms ease-out !important;
 }
 
 @media (hover: hover) {

@@ -31,6 +31,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { useEventClock } from './hooks/useEventClock';
 import { EventCard } from './components/EventCard';
 import { EventFilterDrawer } from './components/EventFilterDrawer';
 import { EventForm } from './components/EventForm';
@@ -61,6 +62,7 @@ const Events = () => {
 
   const { data: filterOptions } = useGetFilterOptionsQuery();
   const { data: events = [], isLoading } = useGetEventsQuery(filters);
+  const eventNow = useEventClock(events);
   const [createEvent] = useCreateEventMutation();
   const [updateEvent] = useUpdateEventMutation();
   const [deleteEvent] = useDeleteEventMutation();
@@ -96,7 +98,7 @@ const Events = () => {
 
       events.forEach((evt) => {
         const st = (evt.status || '').toLowerCase();
-        if (st === 'completed' || isPastEvent(evt)) {
+        if (st === 'completed' || isPastEvent(evt, eventNow)) {
           previous.push(evt);
         } else {
           upcoming.push(evt);
@@ -118,7 +120,9 @@ const Events = () => {
         displayedEvents: currentList,
         mandatoryUpcomingEvents: mandatory,
       };
-    }, [events, eventScope, localUpdateTick]);
+      // Local registration data changes without changing the event query result.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [events, eventScope, localUpdateTick, eventNow]);
 
   const handleCategoryChange = (cat: string) => {
     setFilters((prev) => ({ ...prev, category: cat }));

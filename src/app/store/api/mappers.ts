@@ -143,6 +143,9 @@ export const mapEvent = (event: Record<string, unknown>): ERPEvent => {
     title: String(event.title ?? ''),
     description: String(event.description ?? ''),
     event_date: eventDate,
+    start_date:
+      event.start_date || event.startDate ? String(event.start_date ?? event.startDate) : undefined,
+    end_date: event.end_date || event.endDate ? String(event.end_date ?? event.endDate) : undefined,
     time: String(event.time ?? ''),
     location: String(event.location ?? ''),
     category: String(event.category ?? 'Meeting'),
