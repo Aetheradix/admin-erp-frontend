@@ -6,13 +6,13 @@ import {
   AVAILABLE_ROLES,
   getEffectivePageRoles,
   normalizeRole,
-  type PageRoleDefinition,
-} from '@/domain/permissions';
+  type PageRoleDefinition as RoleDefinition,
+} from '@/domain/permissions/pageAccess';
 import {
   getStoredPagePermissions,
   saveStoredPagePermissions,
 } from '@/infrastructure/permissions/permissionStorage';
-// eslint-disable-next-line no-restricted-imports -- TRANSITIONAL: shared layout accesses permissions API until moved into app/permissions feature composition
+// eslint-disable-next-line no-restricted-imports -- TRANSITIONAL: shared layout composes feature widgets until this composition moves into the app layer
 import { useGetRolesQuery } from '@/features/permissions';
 import { showToast } from '@/shared/components/ui/composed/Toast.utils';
 
@@ -32,7 +32,7 @@ export function PageAccessPanel({ moduleItem, triggerRect, onClose }: PageAccess
   const { data: rolesData, isLoading: rolesLoading } = useGetRolesQuery();
 
   // Load roles directly from the backend API, falling back only when offline / not loaded
-  const combinedRoles: PageRoleDefinition[] = useMemo(() => {
+  const combinedRoles: RoleDefinition[] = useMemo(() => {
     if (rolesData?.data && rolesData.data.length > 0) {
       return rolesData.data.map((backendRole) => {
         const isSuper =
