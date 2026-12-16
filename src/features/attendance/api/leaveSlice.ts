@@ -196,7 +196,7 @@ export const leaveSlice = apiSlice.injectEndpoints({
         method: 'POST',
         body: leaveData,
       }),
-      invalidatesTags: ['Leaves', 'Attendance'],
+      invalidatesTags: ['Leaves', 'Attendance', 'Dashboard'],
     }),
     updateLeaveStatus: builder.mutation<
       AttendanceRequest,
@@ -207,7 +207,7 @@ export const leaveSlice = apiSlice.injectEndpoints({
         method: 'PUT',
         body: { status, comment },
       }),
-      invalidatesTags: ['Leaves', 'Attendance', 'DayApprovals', 'ApprovalLogs'],
+      invalidatesTags: ['Leaves', 'Attendance', 'Dashboard', 'DayApprovals', 'ApprovalLogs'],
     }),
 
     deleteLeaveRequest: builder.mutation<{ success: boolean }, string | number>({
@@ -215,7 +215,7 @@ export const leaveSlice = apiSlice.injectEndpoints({
         url: `/leaves/${id}`,
         method: 'DELETE',
       }),
-      invalidatesTags: ['Leaves'],
+      invalidatesTags: ['Leaves', 'Attendance', 'Dashboard'],
     }),
 
     // Day-Wise Approval Endpoints
@@ -250,6 +250,8 @@ export const leaveSlice = apiSlice.injectEndpoints({
       invalidatesTags: (_result, _err, { leaveRequestId }) => [
         { type: 'DayApprovals', id: String(leaveRequestId) },
         'Leaves',
+        'Attendance',
+        'Dashboard',
       ],
     }),
 
@@ -265,6 +267,8 @@ export const leaveSlice = apiSlice.injectEndpoints({
       invalidatesTags: (_result, _err, { leaveRequestId }) => [
         { type: 'DayApprovals', id: String(leaveRequestId) },
         'Leaves',
+        'Attendance',
+        'Dashboard',
       ],
     }),
 
@@ -280,6 +284,8 @@ export const leaveSlice = apiSlice.injectEndpoints({
       invalidatesTags: (_result, _err, { leaveRequestId }) => [
         { type: 'DayApprovals', id: String(leaveRequestId) },
         'Leaves',
+        'Attendance',
+        'Dashboard',
       ],
     }),
 
@@ -295,6 +301,8 @@ export const leaveSlice = apiSlice.injectEndpoints({
       invalidatesTags: (_result, _err, { leaveRequestId }) => [
         { type: 'DayApprovals', id: String(leaveRequestId) },
         'Leaves',
+        'Attendance',
+        'Dashboard',
       ],
     }),
 

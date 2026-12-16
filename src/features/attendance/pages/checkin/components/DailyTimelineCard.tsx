@@ -305,7 +305,14 @@ export const DailyTimelineCard: React.FC<DailyTimelineCardProps> = ({ selectedDa
                   <div className="flex-1 bg-surface-subtle p-3 rounded-2xl border border-border-subtle">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-black text-foreground">Last Check-Out</span>
-                      <span className="text-xs font-black text-muted">{record.checkOut}</span>
+                      <span className="flex items-center gap-2 text-xs font-black text-muted">
+                        {record.checkoutSource === 'AUTO' && (
+                          <span className="rounded-md bg-slate-500/10 px-1.5 py-0.5 text-[9px] text-slate-500">
+                            Auto
+                          </span>
+                        )}
+                        {record.checkOut}
+                      </span>
                     </div>
                     <div className="flex items-center justify-between text-[10px] font-bold text-muted mt-1">
                       <span>Completed Shift</span>
