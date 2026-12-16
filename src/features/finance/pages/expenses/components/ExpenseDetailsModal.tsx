@@ -1,6 +1,8 @@
-import { FileText } from 'lucide-react';
+import { Download, ExternalLink, FileText, Paperclip } from 'lucide-react';
 import type { ExpenseRecord } from '../../../api/expenseSlice';
 import { formatCurrency } from '@/shared/utils/formatCurrency';
+import { downloadImageFile, resolveImageUrl } from '@/utils/imageUrl';
+import { isPdfAsset } from '@/utils/storageMode';
 import { getExpenseParticipants, getExpenseStatusBadge } from '../utils';
 
 interface ExpenseDetailsModalProps {
@@ -67,6 +69,51 @@ export function ExpenseDetailsModal({
                     {participant.participantName}
                   </span>
                 ))}
+              </div>
+            </div>
+          )}
+
+          {Array.isArray(expense.receipts) && expense.receipts.length > 0 && (
+            <div className="col-span-2 pt-2 border-t border-gray-100 space-y-2">
+              <p className="text-xs text-gray-500 font-medium flex items-center gap-1">
+                <Paperclip size={12} /> Uploaded Receipts ({expense.receipts.length})
+              </p>
+              <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                {expense.receipts.map((rec) => {
+                  const resolved = resolveImageUrl(rec.file_url);
+                  const pdf = isPdfAsset(rec.file_url, rec.file_type, rec.file_name);
+                  return (
+                    <div
+                      key={rec.id}
+                      className="rounded-lg border border-gray-200 bg-gray-50 p-2 flex flex-col gap-2">
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="font-medium text-gray-800 truncate">{rec.file_name}</span>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <a
+                            href={resolved}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 text-blue-600 hover:underline font-semibold">
+                            <ExternalLink size={12} /> Open
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => downloadImageFile(rec.file_url, rec.file_name)}
+                            className="inline-flex items-center gap-1 text-gray-700 hover:text-gray-900 font-semibold cursor-pointer">
+                            <Download size={12} />
+                          </button>
+                        </div>
+                      </div>
+                      {!pdf && resolved && (
+                        <img
+                          src={resolved}
+                          alt={rec.file_name}
+                          className="max-h-40 w-full object-contain rounded bg-white"
+                        />
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}

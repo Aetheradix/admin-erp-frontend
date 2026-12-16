@@ -1,4 +1,4 @@
-import { FileText, CheckCircle2, XCircle, ChevronRight } from 'lucide-react';
+import { FileText, CheckCircle2, XCircle, ChevronRight, Paperclip } from 'lucide-react';
 import { cn } from '@/utils/cn';
 import { formatCurrency } from '@/shared/utils/formatCurrency';
 import type { Reimbursement } from '../reimbursements/types';
@@ -9,9 +9,15 @@ interface ReimbursementCardProps {
   request: Reimbursement;
   onApprove: (id: string) => void;
   onReject: (id: string) => void;
+  onViewDetails: (request: Reimbursement) => void;
 }
 
-export function ReimbursementCard({ request, onApprove, onReject }: ReimbursementCardProps) {
+export function ReimbursementCard({
+  request,
+  onApprove,
+  onReject,
+  onViewDetails,
+}: ReimbursementCardProps) {
   const StatusIcon = REIMBURSEMENT_STATUS_ICONS[(request.status ?? '').toLowerCase()] ?? null;
 
   return (
@@ -56,6 +62,16 @@ export function ReimbursementCard({ request, onApprove, onReject }: Reimbursemen
           "{request.description}"
         </p>
 
+        {request.receiptUrl && (
+          <button
+            type="button"
+            onClick={() => onViewDetails(request)}
+            className="inline-flex items-center gap-1.5 self-start px-3 py-1 rounded-lg bg-primary/5 text-primary text-[11px] font-bold hover:bg-primary/10 transition-colors cursor-pointer">
+            <Paperclip size={12} />
+            <span>Receipt Attached — Click to View</span>
+          </button>
+        )}
+
         <div className="pt-6 border-t border-border-subtle/50">
           <div className="flex items-center justify-between">
             <div
@@ -69,7 +85,8 @@ export function ReimbursementCard({ request, onApprove, onReject }: Reimbursemen
 
             <button
               type="button"
-              className="flex items-center gap-2 text-[10px] font-black text-primary uppercase tracking-widest hover:underline group/btn"
+              onClick={() => onViewDetails(request)}
+              className="flex items-center gap-2 text-[10px] font-black text-primary uppercase tracking-widest hover:underline group/btn cursor-pointer"
               aria-label={`View details for ${request.item} reimbursement`}>
               View Details
               <ChevronRight

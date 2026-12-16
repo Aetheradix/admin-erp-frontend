@@ -1,8 +1,8 @@
 import { FileUpload } from '@/shared/components/ui/composed/FileUpload';
 import { StorageDestinationSelector } from '@/shared/components/ui/composed/StorageDestinationSelector';
-import { getPreferredStorageMode, type StorageModeTier } from '@/utils/storageMode';
+import { getPreferredStorageMode, isPdfAsset, type StorageModeTier } from '@/utils/storageMode';
 import { Button, Card, Col, Form, Input, InputNumber, Row, Select } from 'antd';
-import { CheckCircle2, FileText } from 'lucide-react';
+import { CheckCircle2, FileText, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import type { Reimbursement } from '../reimbursements/types';
 import { REIMBURSEMENT_FORM_CATEGORIES } from '../reimbursements/constants';
@@ -15,6 +15,8 @@ interface FinanceFormProps {
 export const FinanceForm = ({ onSubmit, onCancel }: FinanceFormProps) => {
   const [form] = Form.useForm<Partial<Reimbursement>>();
   const [receiptUrl, setReceiptUrl] = useState('');
+  const [receiptName, setReceiptName] = useState('');
+  const [receiptMime, setReceiptMime] = useState('');
   const [storageMode, setStorageMode] = useState<StorageModeTier>(
     () => getPreferredStorageMode() || 'paid'
   );
@@ -89,20 +91,43 @@ export const FinanceForm = ({ onSubmit, onCancel }: FinanceFormProps) => {
             size="small"
             style={{ borderStyle: 'dashed', borderRadius: 16, background: '#F8FAFC' }}
             className="relative overflow-hidden group">
-            <span className="text-xs font-bold text-slate-500 uppercase tracking-widest">
-              Evidence Upload (PDF / Image)
-            </span>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-slate-500 uppercase tracking-widest">
+                Evidence Upload (PDF / Image)
+              </span>
+              {receiptUrl && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setReceiptUrl('');
+                    setReceiptName('');
+                    setReceiptMime('');
+                  }}
+                  className="relative z-10 inline-flex items-center gap-1 text-[11px] font-bold text-red-600 hover:underline cursor-pointer">
+                  <Trash2 size={12} /> Clear
+                </button>
+              )}
+            </div>
             <div className="flex flex-col items-center justify-center py-5 gap-2">
-              <div className="w-11 h-11 rounded-xl bg-white flex items-center justify-center text-blue-600 shadow-sm">
-                {receiptUrl ? (
-                  <CheckCircle2 size={22} className="text-emerald-600" />
-                ) : (
-                  <FileText size={20} />
-                )}
-              </div>
-              <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider text-center">
+              {receiptUrl && !isPdfAsset(receiptUrl, receiptMime, receiptName) ? (
+                <img
+                  src={receiptUrl}
+                  alt={receiptName || 'Receipt preview'}
+                  className="h-24 w-auto max-w-full rounded-lg object-contain border border-slate-200 bg-white p-1"
+                />
+              ) : (
+                <div className="w-11 h-11 rounded-xl bg-white flex items-center justify-center text-blue-600 shadow-sm">
+                  {receiptUrl ? (
+                    <CheckCircle2 size={22} className="text-emerald-600" />
+                  ) : (
+                    <FileText size={20} />
+                  )}
+                </div>
+              )}
+              <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider text-center max-w-full truncate px-2">
                 {receiptUrl
-                  ? 'Receipt attached successfully'
+                  ? `${receiptName || 'Receipt'} attached`
                   : 'Click to upload PDF receipt or image'}
               </span>
             </div>
@@ -111,7 +136,11 @@ export const FinanceForm = ({ onSubmit, onCancel }: FinanceFormProps) => {
               auto
               accept="image/*,.pdf,application/pdf"
               className="absolute inset-0 opacity-0 cursor-pointer"
-              onUpload={(e) => setReceiptUrl(e.base64 || '')}
+              onUpload={(e) => {
+                setReceiptUrl(e.base64 || '');
+                setReceiptName(e.files?.[0]?.name || '');
+                setReceiptMime(e.files?.[0]?.type || '');
+              }}
             />
           </Card>
         </Col>

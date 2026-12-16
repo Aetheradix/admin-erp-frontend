@@ -5,6 +5,7 @@ import { ExplorerBar } from '@/shared/components/ui/composed/ExplorerBar';
 import { Dialog } from '@/shared/components/ui/composed/Dialog';
 import { FinanceStats } from './components/FinanceStats';
 import { ReimbursementCard } from './components/ReimbursementCard';
+import { ReimbursementDetailsModal } from './components/ReimbursementDetailsModal';
 import { FinanceForm } from './components/FinanceForm';
 import { useFinancePage } from './hooks/useFinancePage';
 import { REIMBURSEMENT_CATEGORIES, REIMBURSEMENT_STATUSES } from './reimbursements/constants';
@@ -18,6 +19,10 @@ export function FinancePage() {
     isLoading,
     showForm,
     setShowForm,
+    selectedExpense,
+    showDetailModal,
+    openExpenseDetail,
+    closeExpenseDetail,
     activeCategory,
     setActiveCategory,
     activeStatus,
@@ -75,6 +80,7 @@ export function FinancePage() {
               request={request}
               onApprove={handleApprove}
               onReject={handleReject}
+              onViewDetails={openExpenseDetail}
             />
           ))}
 
@@ -112,6 +118,14 @@ export function FinancePage() {
         }}>
         <FinanceForm onSubmit={handleRequestSubmit} onCancel={() => setShowForm(false)} />
       </Dialog>
+
+      <ReimbursementDetailsModal
+        visible={showDetailModal}
+        request={selectedExpense}
+        onHide={closeExpenseDetail}
+        onApprove={handleApprove}
+        onReject={handleReject}
+      />
     </div>
   );
 }
