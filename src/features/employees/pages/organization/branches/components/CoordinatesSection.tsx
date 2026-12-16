@@ -38,7 +38,7 @@ export function CoordinatesSection({
 
         <Row gutter={[12, 4]}>
           <Col xs={24} sm={8}>
-            <Form.Item label="Latitude" required style={{ marginBottom: 4 }}>
+            <Form.Item label="Latitude" style={{ marginBottom: 4 }}>
               <InputNumber
                 style={{ width: '100%' }}
                 step={0.0001}
@@ -55,7 +55,7 @@ export function CoordinatesSection({
           </Col>
 
           <Col xs={24} sm={8}>
-            <Form.Item label="Longitude" required style={{ marginBottom: 4 }}>
+            <Form.Item label="Longitude" style={{ marginBottom: 4 }}>
               <InputNumber
                 style={{ width: '100%' }}
                 step={0.0001}

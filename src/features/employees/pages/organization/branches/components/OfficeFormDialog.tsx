@@ -12,6 +12,7 @@ interface OfficeFormDialogProps {
   formData: OfficeFormData;
   setFormData: Dispatch<SetStateAction<OfficeFormData>>;
   isDetectingLocation: boolean;
+  isResolvingAddress: boolean;
   isCreating: boolean;
   isUpdating: boolean;
   searchQuery: string;
@@ -25,6 +26,7 @@ interface OfficeFormDialogProps {
   onSubmit: (e: React.FormEvent) => void;
   onSelectLocation: (place: GeocodingResult) => void;
   onDetectLocation: () => void;
+  onAddressBlur: () => void;
 }
 
 export function OfficeFormDialog({
@@ -33,6 +35,7 @@ export function OfficeFormDialog({
   formData,
   setFormData,
   isDetectingLocation,
+  isResolvingAddress,
   isCreating,
   isUpdating,
   searchQuery,
@@ -46,6 +49,7 @@ export function OfficeFormDialog({
   onSubmit,
   onSelectLocation,
   onDetectLocation,
+  onAddressBlur,
 }: OfficeFormDialogProps) {
   const isBusy = isCreating || isUpdating;
 
@@ -125,6 +129,8 @@ export function OfficeFormDialog({
             placeholder="e.g. 100 Feet Road, HAL 2nd Stage, Indiranagar, Bengaluru"
             value={formData.address}
             onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+            onBlur={onAddressBlur}
+            suffix={isResolvingAddress ? 'Locating…' : undefined}
           />
         </Form.Item>
 

@@ -252,14 +252,18 @@ export const useAttendance = () => {
     }
     // If user has coords, find closest office automatically
     if (geoLocation.latitude && geoLocation.longitude) {
-      let closest = offices[0];
+      const officesWithCoords = offices.filter(
+        (office) => office.latitude !== null && office.longitude !== null
+      );
+      if (officesWithCoords.length === 0) return offices[0];
+      let closest = officesWithCoords[0];
       let minDist = Infinity;
-      for (const off of offices) {
+      for (const off of officesWithCoords) {
         const d = computeDistanceMeters(
           geoLocation.latitude,
           geoLocation.longitude,
-          off.latitude,
-          off.longitude
+          Number(off.latitude),
+          Number(off.longitude)
         );
         if (d < minDist) {
           minDist = d;
@@ -273,14 +277,20 @@ export const useAttendance = () => {
 
   // Live distance from active office
   const distanceToOffice: number | null = useMemo(() => {
-    if (!activeOffice || geoLocation.latitude === null || geoLocation.longitude === null) {
+    if (
+      !activeOffice ||
+      activeOffice.latitude === null ||
+      activeOffice.longitude === null ||
+      geoLocation.latitude === null ||
+      geoLocation.longitude === null
+    ) {
       return null;
     }
     return computeDistanceMeters(
       geoLocation.latitude,
       geoLocation.longitude,
-      activeOffice.latitude,
-      activeOffice.longitude
+      Number(activeOffice.latitude),
+      Number(activeOffice.longitude)
     );
   }, [activeOffice, geoLocation.latitude, geoLocation.longitude]);
 
