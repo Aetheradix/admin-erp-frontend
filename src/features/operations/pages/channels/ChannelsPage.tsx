@@ -19,10 +19,17 @@ import {
   Lock,
   ShieldCheck,
   KeyRound,
+  FileText,
+  ExternalLink,
 } from 'lucide-react';
 import { message as antMessage } from 'antd';
 import { useAuth } from '@/features/auth';
-import { useUploadImageMutation } from '@/app/store/api/uploadSlice';
+import {
+  useUploadImageMutation,
+  useUploadFileMutation,
+} from '@/app/store/api/uploadSlice';
+import { isPdfAsset } from '@/utils/storageMode';
+import { StorageDestinationSelector } from '@/shared/components/ui/composed/StorageDestinationSelector';
 import {
   useGetDMUsersQuery,
   useGetDMConversationsQuery,
@@ -363,7 +370,7 @@ function MessageBubble({ msg, isMine, showAvatar, onReply, onEdit, onDelete }: M
             padding: '10px 14px',
             position: 'relative',
           }}>
-          {msg.type === 'image' && msg.fileUrl && !msg.isDeleted && (
+          {msg.fileUrl && !msg.isDeleted && (msg.type === 'image' && !isPdfAsset(msg.fileUrl) ? (
             <a
               href={resolveImageUrl(msg.fileUrl)}
               target="_blank"
@@ -381,7 +388,31 @@ function MessageBubble({ msg, isMine, showAvatar, onReply, onEdit, onDelete }: M
                 }}
               />
             </a>
-          )}
+          ) : (
+            <a
+              href={resolveImageUrl(msg.fileUrl)}
+              target="_blank"
+              rel="noreferrer"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                padding: '8px 10px',
+                borderRadius: 10,
+                background: isMine ? 'rgba(255,255,255,0.16)' : 'rgba(15,23,42,0.06)',
+                color: isMine ? 'var(--accent-contrast)' : 'var(--text)',
+                textDecoration: 'none',
+                fontSize: 13,
+                fontWeight: 600,
+                marginBottom: msg.content ? 6 : 0,
+              }}>
+              <FileText size={16} />
+              <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {isPdfAsset(msg.fileUrl) ? 'PDF Document' : 'Attachment'}
+              </span>
+              <ExternalLink size={14} />
+            </a>
+          ))}
           <p
             style={{
               margin: 0,
@@ -801,6 +832,8 @@ export default function ChannelsPage() {
   const [deleteDMMessage] = useDeleteDMMessageMutation();
   const [markDMRead] = useMarkDMReadMutation();
   const [uploadImage, { isLoading: isUploadingImage }] = useUploadImageMutation();
+  const [uploadFile, { isLoading: isUploadingFile }] = useUploadFileMutation();
+  const isUploadingMedia = isUploadingImage || isUploadingFile;
 
   // Build DM sidebar items from backend conversations
   const dmSidebarItems: DMConversationSidebarItem[] = useMemo(() => {
@@ -1136,17 +1169,29 @@ export default function ChannelsPage() {
     if (!file || !activeConversationId) return;
 
     const convId = activeConversationId;
+    const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
     try {
-      const uploaded = await uploadImage({
-        file,
-        category: 'general',
-        entityType: 'dm',
-        entityId: convId,
-      }).unwrap();
+      let fileUrl: string | undefined;
+      if (isPdf) {
+        const uploaded = await uploadFile({
+          file,
+          category: 'chat',
+          entityType: 'dm',
+          entityId: convId,
+        }).unwrap();
+        fileUrl = uploaded.data?.url || uploaded.url;
+      } else {
+        const uploaded = await uploadImage({
+          file,
+          category: 'chat',
+          entityType: 'dm',
+          entityId: convId,
+        }).unwrap();
+        fileUrl = uploaded.data?.url;
+      }
 
-      const fileUrl = uploaded.data?.url;
       if (!fileUrl) {
-        antMessage.error('Image upload succeeded but URL was missing');
+        antMessage.error('Upload succeeded but URL was missing');
         return;
       }
 
@@ -1154,7 +1199,7 @@ export default function ChannelsPage() {
       await sendDMMessage({
         conversationId: convId,
         content: encryptedCaption,
-        type: 'image',
+        type: isPdf ? 'file' : 'image',
         fileUrl,
         replyToId: replyTo?.id ?? null,
       }).unwrap();
@@ -1162,7 +1207,7 @@ export default function ChannelsPage() {
       setMessageInput('');
       setReplyTo(null);
     } catch (err: unknown) {
-      antMessage.error(getErrorMessage(err, 'Failed to send image'));
+      antMessage.error(getErrorMessage(err, 'Failed to send attachment'));
     }
   };
 
@@ -1930,7 +1975,7 @@ export default function ChannelsPage() {
               <input
                 ref={fileInputRef}
                 type="file"
-                accept="image/*"
+                accept="image/*,.pdf,application/pdf"
                 style={{ display: 'none' }}
                 onChange={handleImageUpload}
               />
@@ -2009,16 +2054,17 @@ export default function ChannelsPage() {
                     padding: '8px 0',
                   }}
                 />
+                <StorageDestinationSelector compact className="mr-1" />
                 <button
                   type="button"
-                  title="Attach image"
-                  disabled={isUploadingImage}
+                  title="Attach image or PDF"
+                  disabled={isUploadingMedia}
                   onClick={() => fileInputRef.current?.click()}
                   style={{
                     background: 'transparent',
                     border: 'none',
-                    cursor: isUploadingImage ? 'wait' : 'pointer',
-                    color: isUploadingImage ? 'var(--accent)' : 'var(--text-muted)',
+                    cursor: isUploadingMedia ? 'wait' : 'pointer',
+                    color: isUploadingMedia ? 'var(--accent)' : 'var(--text-muted)',
                     padding: '6px',
                     display: 'flex',
                   }}>

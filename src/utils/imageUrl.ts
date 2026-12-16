@@ -67,7 +67,8 @@ export const downloadImageFile = async (
   const resolved = resolveImageUrl(url);
   if (!resolved) return;
 
-  const fallbackName = `asset-${Date.now()}.jpg`;
+  const fallbackExt = /\.pdf($|\?|#)/i.test(resolved) ? 'pdf' : 'jpg';
+  const fallbackName = `asset-${Date.now()}.${fallbackExt}`;
   const filename = customFilename || fallbackName;
 
   try {

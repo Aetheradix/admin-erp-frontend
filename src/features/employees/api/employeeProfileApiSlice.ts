@@ -1,4 +1,5 @@
 import { apiSlice } from '@/app/store/api/apiSlice';
+import { getPreferredStorageMode } from '@/utils/storageMode';
 
 /**
  * Employee Profile Completion API Slice
@@ -161,6 +162,8 @@ export const employeeProfileApiSlice = apiSlice.injectEndpoints({
         const formData = new FormData();
         formData.append('image', file);
         formData.append('category', 'users');
+        const mode = getPreferredStorageMode();
+        if (mode) formData.append('storageMode', mode);
         return {
           url: '/uploads/image',
           method: 'POST',

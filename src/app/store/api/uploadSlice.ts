@@ -1,4 +1,5 @@
 import { apiSlice } from './apiSlice';
+import { getPreferredStorageMode, type StorageModeTier } from '@/utils/storageMode';
 
 export interface SalarySlipItem {
   id: number;
@@ -31,6 +32,7 @@ export interface UploadSalarySlipArgs {
   monthYear?: string;
   netSalary?: number;
   paidDays?: number;
+  storageMode?: StorageModeTier;
 }
 
 /** Response structure when uploading a salary slip */
@@ -42,6 +44,8 @@ export interface UploadSalarySlipResponse {
     userId: number;
     salarySlipUrl: string;
     createdBy: number;
+    provider?: string;
+    storageMode?: StorageModeTier;
   };
 }
 
@@ -52,6 +56,8 @@ export interface UploadInvoiceResponse {
   data: {
     id: number;
     invoiceUrl: string;
+    provider?: string;
+    storageMode?: StorageModeTier;
   };
 }
 
@@ -63,29 +69,53 @@ export interface GetSalarySlipsResponse {
 
 export interface UploadImageArgs {
   file: File | Blob;
-  category?: 'blogs' | 'events' | 'gallery' | 'users' | 'general' | string;
+  category?:
+    | 'blogs'
+    | 'events'
+    | 'gallery'
+    | 'users'
+    | 'general'
+    | 'documents'
+    | 'reimbursements'
+    | 'chat'
+    | string;
   entityType?: string;
   entityId?: number;
+  storageMode?: StorageModeTier;
+}
+
+export interface UploadedAssetData {
+  id: number | string;
+  fileId?: string;
+  url: string;
+  externalUrl?: string | null;
+  filename: string;
+  originalName: string;
+  category: string;
+  provider?: string;
+  storageMode?: StorageModeTier;
+  sizeBytes: number;
+  mimetype: string;
+  createdAt: string;
 }
 
 export interface UploadImageResponse {
   success: boolean;
   message: string;
-  data: {
-    id: number;
-    url: string;
-    filename: string;
-    originalName: string;
-    category: string;
-    sizeBytes: number;
-    mimetype: string;
-    createdAt: string;
-  };
+  data: UploadedAssetData;
+}
+
+export interface UploadFileResponse {
+  success: boolean;
+  message: string;
+  url: string;
+  data: UploadedAssetData;
 }
 
 export interface UploadMultipleImagesArgs {
   files: (File | Blob)[];
   category?: 'blogs' | 'events' | 'gallery' | 'users' | 'general' | string;
+  storageMode?: StorageModeTier;
 }
 
 export interface UploadMultipleImagesResponse {
@@ -93,12 +123,23 @@ export interface UploadMultipleImagesResponse {
   message: string;
   count: number;
   data: Array<{
-    id: number;
+    id: number | string;
+    fileId?: string;
     url: string;
+    externalUrl?: string | null;
     filename: string;
     originalName: string;
     category: string;
+    provider?: string;
+    storageMode?: StorageModeTier;
   }>;
+}
+
+function appendStorageMode(formData: FormData, explicit?: StorageModeTier) {
+  const mode = explicit || getPreferredStorageMode();
+  if (mode) {
+    formData.append('storageMode', mode);
+  }
 }
 
 export const uploadApiSlice = apiSlice.injectEndpoints({
@@ -112,6 +153,7 @@ export const uploadApiSlice = apiSlice.injectEndpoints({
         if (args.category) formData.append('category', args.category);
         if (args.entityType) formData.append('entityType', args.entityType);
         if (args.entityId !== undefined) formData.append('entityId', String(args.entityId));
+        appendStorageMode(formData, args.storageMode);
 
         return {
           url: '/uploads/image',
@@ -127,6 +169,7 @@ export const uploadApiSlice = apiSlice.injectEndpoints({
         const formData = new FormData();
         args.files.forEach((file) => formData.append('images', file));
         if (args.category) formData.append('category', args.category);
+        appendStorageMode(formData, args.storageMode);
 
         return {
           url: '/uploads/images',
@@ -135,6 +178,39 @@ export const uploadApiSlice = apiSlice.injectEndpoints({
         };
       },
       invalidatesTags: ['Gallery'],
+    }),
+
+    /** Generic PDF or Image upload to Paid Bucket or Free Google Drive */
+    uploadFile: builder.mutation<UploadFileResponse, UploadImageArgs>({
+      query: (args) => {
+        const formData = new FormData();
+        formData.append('file', args.file);
+        if (args.category) formData.append('category', args.category);
+        if (args.entityType) formData.append('entityType', args.entityType);
+        if (args.entityId !== undefined) formData.append('entityId', String(args.entityId));
+        appendStorageMode(formData, args.storageMode);
+
+        return {
+          url: '/upload/file',
+          method: 'POST',
+          body: formData,
+        };
+      },
+    }),
+
+    /** List uploaded PDFs & images across configured storage providers */
+    getUploads: builder.query<
+      { success: boolean; count: number; data: UploadedAssetData[] },
+      { category?: string; provider?: string; limit?: number } | void
+    >({
+      query: (params) => {
+        const qs = new URLSearchParams();
+        if (params?.category) qs.set('category', params.category);
+        if (params?.provider) qs.set('provider', params.provider);
+        if (params?.limit) qs.set('limit', String(params.limit));
+        const suffix = qs.toString();
+        return suffix ? `/uploads?${suffix}` : '/uploads';
+      },
     }),
 
     /** Upload new salary slip PDF + metadata */
@@ -159,6 +235,7 @@ export const uploadApiSlice = apiSlice.injectEndpoints({
         if (args.paidDays !== undefined) {
           formData.append('paidDays', String(args.paidDays));
         }
+        appendStorageMode(formData, args.storageMode);
 
         return {
           url: '/upload/salary-slip',
@@ -170,10 +247,14 @@ export const uploadApiSlice = apiSlice.injectEndpoints({
     }),
 
     /** Upload invoice document */
-    uploadInvoice: builder.mutation<UploadInvoiceResponse, { file: Blob }>({
-      query: ({ file }) => {
+    uploadInvoice: builder.mutation<
+      UploadInvoiceResponse,
+      { file: Blob; storageMode?: StorageModeTier }
+    >({
+      query: ({ file, storageMode }) => {
         const formData = new FormData();
         formData.append('file', file, 'invoice.pdf');
+        appendStorageMode(formData, storageMode);
 
         return {
           url: '/upload/invoice',
@@ -212,6 +293,8 @@ export const uploadApiSlice = apiSlice.injectEndpoints({
 export const {
   useUploadImageMutation,
   useUploadImagesMutation,
+  useUploadFileMutation,
+  useGetUploadsQuery,
   useUploadSalarySlipMutation,
   useUploadInvoiceMutation,
   useGetSalarySlipsQuery,

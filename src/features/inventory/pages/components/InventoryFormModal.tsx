@@ -17,6 +17,7 @@ import {
 } from 'antd';
 import { useUploadImageMutation } from '@/app/store/api/uploadSlice';
 import { resolveImageUrl } from '@/utils/imageUrl';
+import { StorageDestinationSelector } from '@/shared/components/ui/composed/StorageDestinationSelector';
 import { showToast } from '@/shared/components/ui/composed/Toast.utils';
 import { WORLD_CURRENCIES, getCurrencySymbol, formatPriceWithCurrency } from '@/shared/utils/currency';
 import {
@@ -451,9 +452,12 @@ export const InventoryFormModal: React.FC<InventoryFormModalProps> = ({
 
         <Divider style={{ margin: '12px 0' }} />
 
-        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
-          <ImageIcon size={13} className="text-blue-600" />
-          <span>Asset Visual / Photograph</span>
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
+            <ImageIcon size={13} className="text-blue-600" />
+            <span>Asset Visual / Photograph</span>
+          </div>
+          <StorageDestinationSelector compact />
         </div>
 
         <Card size="small" style={{ borderStyle: 'dashed', borderRadius: 12, background: '#F8FAFC' }}>

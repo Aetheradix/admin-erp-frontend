@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { message } from 'antd';
-import { useUploadImageMutation } from '@/app/store/api/uploadSlice';
+import { useUploadFileMutation } from '@/app/store/api/uploadSlice';
 import { DOCUMENTS_STORAGE_KEY, INITIAL_DOCUMENTS, INITIAL_POLICIES } from '../constants';
 import type { CompanyDocument, UploadDocumentForm } from '../types';
 
@@ -38,7 +38,7 @@ export function useDocumentVault(canManageOrg: boolean) {
     return documents.filter((doc) => doc.visibility === 'Public');
   }, [canManageOrg, documents]);
 
-  const [uploadImage, { isLoading: isUploading }] = useUploadImageMutation();
+  const [uploadFile, { isLoading: isUploading }] = useUploadFileMutation();
   const [showUploadModal, setShowUploadModal] = useState(false);
   const [uploadDocForm, setUploadDocForm] = useState<UploadDocumentForm>(EMPTY_UPLOAD_FORM);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -59,8 +59,8 @@ export function useDocumentVault(canManageOrg: boolean) {
     if (selectedFile) {
       fileSizeStr = `${(selectedFile.size / (1024 * 1024)).toFixed(1)} MB`;
       try {
-        const res = await uploadImage({ file: selectedFile, category: 'general' }).unwrap();
-        if (res.data?.url) downloadUrl = res.data.url;
+        const res = await uploadFile({ file: selectedFile, category: 'documents' }).unwrap();
+        if (res.data?.url || res.url) downloadUrl = res.data?.url || res.url;
       } catch {
         // Fallback to local URL for offline / sandbox
         downloadUrl = URL.createObjectURL(selectedFile);

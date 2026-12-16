@@ -1,4 +1,5 @@
 import type { Reimbursement } from '@/types/models';
+import type { StorageModeTier } from '@/utils/storageMode';
 
 export type { Reimbursement };
 
@@ -21,4 +22,7 @@ export interface FinanceStats {
 }
 
 export type CreateReimbursementPayload =
-  FormData | Partial<Omit<Reimbursement, 'id' | 'created_at' | 'updated_at' | 'approved_at'>>;
+  | FormData
+  | (Partial<Omit<Reimbursement, 'id' | 'created_at' | 'updated_at' | 'approved_at'>> & {
+      storageMode?: StorageModeTier;
+    });

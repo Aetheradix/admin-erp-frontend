@@ -20,6 +20,8 @@ import {
   removeEventAttachmentLocally,
 } from '../utils/eventUtils';
 import { API_URL } from '@/config/env';
+import { getPreferredStorageMode } from '@/utils/storageMode';
+import { StorageDestinationSelector } from '@/shared/components/ui/composed/StorageDestinationSelector';
 
 interface EventMediaUploaderProps {
   eventId: string | number;
@@ -57,6 +59,9 @@ export const EventMediaUploader = ({
     const token = localStorage.getItem('token');
     const formData = new FormData();
     formData.append('file', file);
+    formData.append('category', 'events');
+    const mode = getPreferredStorageMode();
+    if (mode) formData.append('storageMode', mode);
 
     const res = await fetch(`${API_URL}/upload/file`, {
       method: 'POST',
@@ -173,12 +178,13 @@ export const EventMediaUploader = ({
           )}
         </div>
         {!isReadOnly && (
-          <div>
+          <div className="flex items-center gap-2 flex-wrap">
+            <StorageDestinationSelector compact />
             <input
               type="file"
               ref={fileInputRef}
               onChange={handleFileChange}
-              accept="image/*,.pdf,.doc,.docx,.ppt,.pptx,.zip,.xls,.xlsx,.csv,.mp4,.mp3,.wav"
+              accept="image/*,.pdf,application/pdf"
               multiple
               className="hidden"
             />

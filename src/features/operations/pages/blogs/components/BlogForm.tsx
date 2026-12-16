@@ -22,6 +22,7 @@ import {
 
 import { useUploadImageMutation } from '@/app/store/api/uploadSlice';
 import { FormField } from '@/shared/components/ui/composed/FormField';
+import { StorageDestinationSelector } from '@/shared/components/ui/composed/StorageDestinationSelector';
 import { RichEditor } from '@/shared/components/ui/composed/RichEditor';
 import { Button } from '@/shared/components/ui/primitives/Button';
 import { Select } from '@/shared/components/ui/primitives/Select';
@@ -144,7 +145,7 @@ export const BlogForm = ({ initialData, onSubmit, isLoading }: BlogFormProps) =>
     showToast({
       severity: 'info',
       summary: 'Uploading...',
-      detail: 'Image is being uploaded to Hostinger storage.',
+      detail: 'Uploading image to cloud storage...',
       life: 2000,
     });
 
@@ -162,7 +163,10 @@ export const BlogForm = ({ initialData, onSubmit, isLoading }: BlogFormProps) =>
         showToast({
           severity: 'success',
           summary: 'Uploaded Successfully',
-          detail: 'Image saved to Hostinger storage.',
+          detail:
+            res.data?.storageMode === 'free'
+              ? 'Image saved to Free Google Drive.'
+              : 'Image saved to Cloud Storage.',
           life: 2500,
         });
       }
@@ -472,7 +476,7 @@ export const BlogForm = ({ initialData, onSubmit, isLoading }: BlogFormProps) =>
 
         {/* Featured Image Asset Card */}
         <div className="bg-white/80 backdrop-blur-2xl p-7 rounded-[2.5rem] border border-border-subtle/80 shadow-soft">
-          <div className="flex items-center justify-between mb-5">
+          <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2">
               <ImageIcon size={16} className="text-primary" />
               <h3 className="text-xs font-black text-foreground uppercase tracking-wider">
@@ -486,6 +490,9 @@ export const BlogForm = ({ initialData, onSubmit, isLoading }: BlogFormProps) =>
               <LinkIcon size={12} />
               {showUrlInput ? 'Upload' : 'Paste URL'}
             </button>
+          </div>
+          <div className="mb-4">
+            <StorageDestinationSelector compact />
           </div>
 
           {showUrlInput ? (

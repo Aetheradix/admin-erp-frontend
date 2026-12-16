@@ -5,6 +5,7 @@ import { Input } from '@/shared/components/ui/primitives/Input';
 import { Select } from '@/shared/components/ui/primitives/Select';
 import { FormField } from '@/shared/components/ui/composed/FormField';
 import { FileUpload } from '@/shared/components/ui/composed/FileUpload';
+import { StorageDestinationSelector } from '@/shared/components/ui/composed/StorageDestinationSelector';
 import { Button } from '@/shared/components/ui/primitives/Button';
 import { showToast } from '@/shared/components/ui/composed/Toast.utils';
 import type { GalleryItem } from '@/types/models';
@@ -81,9 +82,12 @@ export const GalleryForm = ({ initialData, onSubmit, onCancel }: GalleryFormProp
       <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
         {/* Left: Upload Area */}
         <div className="flex flex-col gap-4">
-          <label className="text-sm font-black text-foreground uppercase tracking-widest">
-            Media Asset
-          </label>
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <label className="text-sm font-black text-foreground uppercase tracking-widest">
+              Media Asset
+            </label>
+            <StorageDestinationSelector compact />
+          </div>
           <div className="aspect-square w-full rounded-4xl border-2 border-dashed border-border-subtle bg-surface-subtle flex flex-col items-center justify-center gap-4 group hover:border-primary/50 hover:bg-primary/5 transition-all overflow-hidden relative shadow-inner">
             {previewUrl || formData.image_url ? (
               <>

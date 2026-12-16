@@ -14,6 +14,7 @@ import { AppearanceSettingsSection } from './components/sections/AppearanceSetti
 import { AdvancedSettingsSection } from './components/sections/AdvancedSettingsSection';
 import { DangerZoneSection } from './components/sections/DangerZoneSection';
 import { PayrollSettingsSection } from './components/sections/PayrollSettingsSection';
+import { StorageSettingsSection } from './components/sections/StorageSettingsSection';
 
 export function SettingsPage() {
   const { t } = useTranslation();
@@ -100,6 +101,10 @@ export function SettingsPage() {
           onAutoArchiveChange={updateAutoArchive}
           onOpenTokenModal={() => setTokenModalVisible(true)}
         />
+
+        <div className="col-span-1 lg:col-span-2">
+          <StorageSettingsSection />
+        </div>
 
         <div className="col-span-1 lg:col-span-2">
           <PayrollSettingsSection />

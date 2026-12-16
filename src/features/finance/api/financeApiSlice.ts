@@ -365,7 +365,7 @@ export const financeApiSlice = apiSlice.injectEndpoints({
     // Create a reimbursement claim
     createReimbursement: builder.mutation<
       Reimbursement,
-      FormData | Partial<Omit<Reimbursement, 'id' | 'created_at' | 'updated_at' | 'approved_at'>>
+      FormData | (Partial<Omit<Reimbursement, 'id' | 'created_at' | 'updated_at' | 'approved_at'>> & { storageMode?: 'free' | 'paid' })
     >({
       query: (data) => ({
         url: '/reimbursements/create-claim',

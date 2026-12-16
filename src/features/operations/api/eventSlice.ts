@@ -1,5 +1,6 @@
 import type { ERPEvent, EventFilters, FilterOptions } from '@/types/models';
 import { apiSlice } from '@/app/store/api/apiSlice';
+import { getPreferredStorageMode } from '@/utils/storageMode';
 import { mapEvent } from '@/app/store/api/mappers';
 
 export interface RegisterEventPayload {
@@ -120,6 +121,9 @@ export const eventSlice = apiSlice.injectEndpoints({
       query: (file) => {
         const formData = new FormData();
         formData.append('file', file);
+        formData.append('category', 'events');
+        const mode = getPreferredStorageMode();
+        if (mode) formData.append('storageMode', mode);
         return {
           url: '/upload/file',
           method: 'POST',
