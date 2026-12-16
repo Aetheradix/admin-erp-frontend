@@ -83,6 +83,58 @@ export interface CheckOutPayload {
   location_accuracy?: number | null;
 }
 
+export type DailyAttendanceStatusCode =
+  | 'HOLIDAY'
+  | 'WEEKEND'
+  | 'LEAVE'
+  | 'LEAVE_PENDING'
+  | 'WFH'
+  | 'WFH_PENDING'
+  | 'PRESENT'
+  | 'LATE'
+  | 'ABSENT'
+  | 'UPCOMING';
+
+export interface DailyAttendanceStatus {
+  date: string;
+  status: DailyAttendanceStatusCode;
+  requestStatus: string | null;
+  requestType: string | null;
+  holidayName: string | null;
+  attendanceId: number | null;
+  checkIn: string | null;
+  checkOut: string | null;
+  isPresent: boolean;
+  isAbsent: boolean;
+  isWfh: boolean;
+  isLate: boolean;
+  lateMinutes: number;
+  breakMinutes: number;
+  netMinutes: number;
+  overtimeMinutes: number;
+  checkoutSource: string | null;
+}
+
+export interface AttendanceSummaryRange {
+  range: { startDate: string; endDate: string };
+  days: DailyAttendanceStatus[];
+  totals: {
+    present: number;
+    late: number;
+    wfh: number;
+    leave: number;
+    pendingLeave: number;
+    pendingWfh: number;
+    holiday: number;
+    weekend: number;
+    absent: number;
+    totalBreakMinutes: number;
+    totalNetMinutes: number;
+    totalOvertimeMinutes: number;
+    averageNetMinutes: number;
+  };
+}
+
 export const attendanceSlice = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
     getAttendanceStatus: builder.query<AttendanceStatus, void>({
@@ -190,6 +242,45 @@ export const attendanceSlice = apiSlice.injectEndpoints({
           ? data.map((item) => mapAttendanceRecord(item as Record<string, unknown>))
           : [];
       },
+    }),
+
+    getDailyAttendanceStatus: builder.query<DailyAttendanceStatus, string>({
+      query: (date) => `/attendance/daily-status?date=${encodeURIComponent(date)}`,
+      transformResponse: (response: { data: DailyAttendanceStatus }) => response.data,
+      providesTags: ['Attendance', 'Leaves', 'Dashboard'],
+    }),
+
+    getAttendanceSummary: builder.query<AttendanceSummaryRange, { startDate: string; endDate: string }>({
+      query: ({ startDate, endDate }) =>
+        `/attendance/summary?startDate=${encodeURIComponent(startDate)}&endDate=${encodeURIComponent(endDate)}`,
+      transformResponse: (response: { data: AttendanceSummaryRange }) => response.data,
+      providesTags: ['Attendance', 'Leaves', 'Dashboard'],
+    }),
+
+    createOvertimeRequest: builder.mutation<
+      { id: number; status: string; date: string; requestedMinutes: number; reason: string },
+      { date: string; requestedMinutes: number; reason: string }
+    >({
+      query: (body) => ({ url: '/attendance/overtime', method: 'POST', body }),
+      invalidatesTags: ['Attendance', 'Dashboard'],
+    }),
+
+    getOvertimeRequests: builder.query<Record<string, unknown>[], void>({
+      query: () => '/attendance/overtime',
+      transformResponse: (response: { data: Record<string, unknown>[] }) => response.data,
+      providesTags: ['Attendance', 'Dashboard'],
+    }),
+
+    updateOvertimeStatus: builder.mutation<
+      Record<string, unknown>,
+      { id: number | string; status: 'APPROVED' | 'REJECTED' | 'CANCELLED' }
+    >({
+      query: ({ id, status }) => ({
+        url: `/attendance/overtime/${id}/status`,
+        method: 'PUT',
+        body: { status },
+      }),
+      invalidatesTags: ['Attendance', 'Dashboard'],
     }),
 
     takeBreak: builder.mutation<
@@ -303,6 +394,11 @@ export const {
   useCheckOutMutation,
   useGetAttendanceStatusQuery,
   useGetAttendanceHistoryQuery,
+  useGetDailyAttendanceStatusQuery,
+  useGetAttendanceSummaryQuery,
+  useCreateOvertimeRequestMutation,
+  useGetOvertimeRequestsQuery,
+  useUpdateOvertimeStatusMutation,
   useGetAttendanceStatsQuery,
   useEndBreakMutation,
   useTakeBreakMutation,

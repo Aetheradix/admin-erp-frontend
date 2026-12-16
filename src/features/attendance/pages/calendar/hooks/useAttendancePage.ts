@@ -1,5 +1,8 @@
 import { useState } from 'react';
-import { useGetAttendanceHistoryQuery } from '../../../api/attendanceSlice';
+import {
+  useGetAttendanceHistoryQuery,
+  useGetAttendanceSummaryQuery,
+} from '../../../api/attendanceSlice';
 import {
   useGetLeavesQuery,
   useCreateLeaveRequestMutation,
@@ -19,6 +22,13 @@ export const useAttendancePage = () => {
   );
 
   const { data: records = [], isLoading: recordsLoading } = useGetAttendanceHistoryQuery();
+  const today = new Date();
+  const monthStart = `${today.getFullYear()}-01-01`;
+  const monthEnd = `${today.getFullYear()}-12-31`;
+  const { data: attendanceSummary, isLoading: summaryLoading } = useGetAttendanceSummaryQuery({
+    startDate: monthStart,
+    endDate: monthEnd,
+  });
   const { data: requests = [], isLoading: requestsLoading } = useGetLeavesQuery();
   const [createLeaveRequest, { isLoading: isSubmittingRequest }] = useCreateLeaveRequestMutation();
   const [updateLeaveStatus, { isLoading: isUpdatingStatus }] = useUpdateLeaveStatusMutation();
@@ -26,6 +36,17 @@ export const useAttendancePage = () => {
   const [showRequestForm, setShowRequestForm] = useState(false);
   const [submissionError, setSubmissionError] = useState<string | null>(null);
   const [selectedDate, setSelectedDate] = useState(new Date());
+
+  const resolvedRecords = attendanceSummary?.days?.map((day) => ({
+    id: day.attendanceId ?? `status-${day.date}`,
+    date: day.date,
+    type: day.status,
+    status: day.status,
+    checkIn: day.checkIn ?? undefined,
+    checkOut: day.checkOut ?? undefined,
+    is_wfh: day.isWfh,
+    work_mode: day.isWfh ? ('wfh' as const) : ('office' as const),
+  })) ?? records;
 
   // Show requests on calendar for both employee and admin
   const calendarRequests = requests;
@@ -110,11 +131,11 @@ export const useAttendancePage = () => {
   return {
     user,
     isAdmin,
-    records,
     requests,
     pendingRequests,
     calendarRequests,
-    isLoading: recordsLoading || requestsLoading,
+    records: resolvedRecords,
+    isLoading: recordsLoading || requestsLoading || summaryLoading,
     isSubmittingRequest,
     isUpdatingStatus,
     showRequestForm,

@@ -6,12 +6,17 @@ import {
   useTakeBreakMutation,
   useEndBreakMutation,
   useGetAttendanceHistoryQuery,
+  useGetAttendanceSummaryQuery,
   useGetActiveOfficesQuery,
   type Office,
 } from '../../../api/attendanceSlice';
 import { useSubmitMoodMutation } from '@/features/operations';
 import { showToast } from '@/shared/components/ui/composed/Toast.utils';
-import { generateMonthAttendanceRecords, calculateMonthSummary } from '../utils/attendanceUtils';
+import {
+  createEmptyMonthAttendanceRecords,
+  calculateMonthSummary,
+  type DayDetailedRecord,
+} from '../utils/attendanceUtils';
 import { reverseGeocode } from '@/services/geocodingService';
 import { getUltraAccuratePosition } from '@/utils/highAccuracyGeolocation';
 
@@ -109,6 +114,16 @@ export const useAttendance = () => {
 
   const { data: status, isLoading: isFetching } = useGetAttendanceStatusQuery();
   const { data: history = [] } = useGetAttendanceHistoryQuery();
+  const summaryRange = useMemo(() => {
+    const year = currentMonth.getFullYear();
+    const month = currentMonth.getMonth();
+    const pad = (value: number) => String(value).padStart(2, '0');
+    return {
+      startDate: `${year}-${pad(month + 1)}-01`,
+      endDate: `${year}-${pad(month + 1)}-${pad(new Date(year, month + 1, 0).getDate())}`,
+    };
+  }, [currentMonth]);
+  const { data: attendanceSummary } = useGetAttendanceSummaryQuery(summaryRange);
 
   const [checkIn, { isLoading: isCheckingIn }] = useCheckInMutation();
   const [checkOut, { isLoading: isCheckingOut }] = useCheckOutMutation();
@@ -192,10 +207,57 @@ export const useAttendance = () => {
   }, []);
 
   // Generate monthly records (merging API data if present with standard month generator)
-  const monthRecords = useMemo(() => {
+  const monthRecords = useMemo<DayDetailedRecord[]>(() => {
     const year = currentMonth.getFullYear();
     const month = currentMonth.getMonth();
-    const generated = generateMonthAttendanceRecords(year, month);
+    const generated = createEmptyMonthAttendanceRecords(year, month);
+
+    if (attendanceSummary?.days?.length) {
+      return attendanceSummary.days.map((day) => {
+        const checkIn = day.checkIn ? formatTimeDisplay(day.checkIn) : undefined;
+        const checkOut = day.checkOut ? formatTimeDisplay(day.checkOut) : undefined;
+        const grossMinutes = day.checkIn && day.checkOut
+          ? Math.max(0, Math.round((new Date(day.checkOut).getTime() - new Date(day.checkIn).getTime()) / 60000))
+          : day.netMinutes + day.breakMinutes;
+        const status: DayDetailedRecord['status'] =
+          day.status === 'LEAVE' || day.status === 'LEAVE_PENDING'
+            ? 'On Leave'
+            : day.status === 'HOLIDAY'
+              ? 'Holiday'
+              : day.status === 'WEEKEND'
+                ? 'Weekend'
+                : day.status === 'LATE'
+                  ? 'Late'
+                  : day.status === 'PRESENT' || day.status === 'WFH'
+                    ? 'Present'
+                    : 'Absent';
+
+        return {
+          id: day.attendanceId || `status-${day.date}`,
+          date: day.date,
+          status,
+          shift: 'Configured shift',
+          shiftStart: '—',
+          shiftEnd: '—',
+          checkIn,
+          checkOut,
+          breaks: [],
+          totalBreakMinutes: day.breakMinutes,
+          grossWorkingHours: Number((grossMinutes / 60).toFixed(2)),
+          netWorkingHours: Number((day.netMinutes / 60).toFixed(2)),
+          isLate: day.isLate,
+          lateMinutes: day.lateMinutes,
+          earlyDepartureMinutes: 0,
+          overtimeHours: Number((day.overtimeMinutes / 60).toFixed(2)),
+          work_mode: day.isWfh ? 'wfh' : 'office',
+          is_wfh: day.isWfh,
+          checkoutSource: day.checkoutSource,
+          check_in_location: null,
+          check_out_location: null,
+          notes: day.holidayName || (day.requestStatus ? `${day.requestType} (${day.requestStatus})` : undefined),
+        };
+      });
+    }
 
     // Overlay real API history items if date matches
     if (Array.isArray(history) && history.length > 0) {
@@ -236,7 +298,7 @@ export const useAttendance = () => {
     }
 
     return generated;
-  }, [currentMonth, history]);
+  }, [attendanceSummary, currentMonth, history]);
 
   // Aggregate monthly stats summary
   const monthSummary = useMemo(() => {

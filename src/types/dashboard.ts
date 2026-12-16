@@ -117,6 +117,7 @@ export interface DashboardCalendarAndLeave {
   upcomingEvents: UpcomingEventItem[];
   myUpcomingLeaves: MyUpcomingLeaveItem[];
   pendingLeavesCount: number;
+  approvedLeaveDaysThisMonth?: number;
   wfhStats: WfhStats;
 }
 
