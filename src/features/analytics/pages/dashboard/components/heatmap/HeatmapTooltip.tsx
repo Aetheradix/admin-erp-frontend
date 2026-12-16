@@ -13,7 +13,7 @@ export function HeatmapTooltip({ hovered }: { hovered: HeatmapHoverState }) {
         transform: 'translate(-50%, -100%)',
         zIndex: 9999,
       }}
-      className="bg-zinc-900 text-white text-[10px] font-medium p-2.5 rounded-xl shadow-xl border border-zinc-700/80 pointer-events-none whitespace-nowrap animate-in fade-in zoom-in-95 duration-100 flex flex-col gap-1">
+      className="bg-zinc-950 text-white text-xs font-medium p-3 rounded-xl shadow-xl border border-zinc-700/80 pointer-events-none whitespace-nowrap animate-in fade-in zoom-in-95 duration-100 flex flex-col gap-1.5">
       <div className="flex items-center justify-between gap-3 font-bold border-b border-zinc-800 pb-1">
         <span>
           {new Date(cell.date).toLocaleDateString('en-US', {
@@ -22,7 +22,7 @@ export function HeatmapTooltip({ hovered }: { hovered: HeatmapHoverState }) {
             year: 'numeric',
           })}
         </span>
-        <span className="text-primary font-black uppercase text-[8px]">{cell.status}</span>
+        <span className="text-primary font-bold uppercase text-[10px]">{cell.status}</span>
       </div>
       {cell.workingHours > 0 && (
         <div className="flex items-center gap-1 text-zinc-300">
@@ -41,6 +41,9 @@ export function HeatmapTooltip({ hovered }: { hovered: HeatmapHoverState }) {
             ? ` • Out: ${new Date(cell.checkOutTime).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}`
             : ''}
         </div>
+      )}
+      {!cell.checkInTime && cell.workingHours <= 0 && (
+        <span className="text-[11px] text-zinc-400">No check-in recorded</span>
       )}
     </div>
   );
