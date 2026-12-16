@@ -32,15 +32,28 @@ function formatBytesToGb(bytesStr?: string): string {
 }
 
 export const StorageSettingsSection: React.FC = () => {
-  const { user } = useAuth();
+  const { user, roles, isSuperadmin, hasPermission } = useAuth();
   const roleLower = String(user?.role || '').toLowerCase();
-  const canManage =
+  const hasAdminRole =
+    isSuperadmin ||
     roleLower.includes('admin') ||
     roleLower.includes('superadmin') ||
     roleLower === 'director' ||
+    roles.some((r) => {
+      const name = r.toLowerCase();
+      return name.includes('admin') || name.includes('superadmin') || name === 'director';
+    });
+  const canManage =
+    hasAdminRole ||
+    hasPermission('settings:manage') ||
     Boolean(user?.permissions?.includes?.('settings:manage'));
 
-  const { data: serverSettings, isLoading } = useGetStorageSettingsQuery(undefined, {
+  const {
+    data: serverSettings,
+    isLoading,
+    isError,
+    error,
+  } = useGetStorageSettingsQuery(undefined, {
     skip: !canManage,
   });
   const [updateSettings, { isLoading: isSaving }] = useUpdateStorageSettingsMutation();
@@ -105,6 +118,20 @@ export const StorageSettingsSection: React.FC = () => {
       showToast({ severity: 'error', summary: 'Connection Failed', detail: msg });
     }
   };
+
+  if (isError) {
+    const errMsg =
+      (error as { data?: { message?: string }; message?: string })?.data?.message ||
+      'Unable to load storage configuration. Ensure the backend is updated and your account has settings:manage permission.';
+    return (
+      <SettingSection title="Cloud Storage & Bucket Settings (PDF & Images)">
+        <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-700 flex items-center gap-2">
+          <AlertCircle size={15} className="shrink-0" />
+          <span>{errMsg}</span>
+        </div>
+      </SettingSection>
+    );
+  }
 
   if (isLoading || !form) {
     return (
