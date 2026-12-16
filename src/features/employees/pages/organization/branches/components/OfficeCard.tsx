@@ -88,15 +88,19 @@ export function OfficeCard({ office, index, canManage, onEdit, onDelete }: Offic
             <Navigation size={13} className="text-primary" />
             Coordinates
           </span>
-          <a
-            href={`https://maps.google.com/?q=${office.latitude},${office.longitude}`}
-            target="_blank"
-            rel="noreferrer"
-            title="Open in Google Maps"
-            className="text-primary hover:underline font-mono text-[11px] inline-flex items-center gap-1">
-            {Number(office.latitude).toFixed(4)}°, {Number(office.longitude).toFixed(4)}°
-            <ExternalLink size={11} />
-          </a>
+          {office.latitude != null && office.longitude != null ? (
+            <a
+              href={`https://maps.google.com/?q=${office.latitude},${office.longitude}`}
+              target="_blank"
+              rel="noreferrer"
+              title="Open in Google Maps"
+              className="text-primary hover:underline font-mono text-[11px] inline-flex items-center gap-1">
+              {office.latitude.toFixed(4)}°, {office.longitude.toFixed(4)}°
+              <ExternalLink size={11} />
+            </a>
+          ) : (
+            <span className="text-muted font-mono text-[11px]">Coordinates not set</span>
+          )}
         </div>
 
         {office.timezone && (
@@ -112,8 +116,8 @@ export function OfficeCard({ office, index, canManage, onEdit, onDelete }: Offic
 
       {/* Mini Pinpoint Map Preview */}
       <LocationPinpointMap
-        latitude={Number(office.latitude)}
-        longitude={Number(office.longitude)}
+        latitude={office.latitude}
+        longitude={office.longitude}
         radius={office.radius}
         locationName={office.name}
         height="120px"
