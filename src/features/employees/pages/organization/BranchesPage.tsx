@@ -88,6 +88,7 @@ export function BranchesPage({
         formData={officeModal.formData}
         setFormData={officeModal.setFormData}
         isDetectingLocation={officeModal.isDetectingLocation}
+        isResolvingAddress={officeModal.isResolvingAddress}
         isCreating={officeModal.isCreating}
         isUpdating={officeModal.isUpdating}
         searchQuery={officeModal.searchQuery}
@@ -101,6 +102,7 @@ export function BranchesPage({
         onSubmit={officeModal.handleSubmit}
         onSelectLocation={officeModal.handleSelectLocation}
         onDetectLocation={officeModal.handleDetectLocation}
+        onAddressBlur={officeModal.handleAddressBlur}
       />
 
       <DeleteOfficeDialog

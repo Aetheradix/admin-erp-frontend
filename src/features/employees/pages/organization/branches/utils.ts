@@ -9,8 +9,8 @@ export function officeToFormData(office: Office): OfficeFormData {
     id: office.id,
     name: office.name,
     address: office.address || '',
-    latitude: office.latitude,
-    longitude: office.longitude,
+    latitude: office.latitude ?? '',
+    longitude: office.longitude ?? '',
     radius: office.radius,
     timezone: office.timezone || DEFAULT_OFFICE_TIMEZONE,
     is_active: active,
@@ -27,17 +27,19 @@ export function validateOfficeForm(formData: OfficeFormData): OfficeValidationIs
   if (!formData.name.trim()) {
     return { severity: 'warn', detail: 'Office name is required.' };
   }
-  if (formData.latitude === '' || formData.longitude === '') {
-    return { severity: 'warn', detail: 'Latitude and longitude coordinates are required.' };
+  const hasLatitude = formData.latitude !== '';
+  const hasLongitude = formData.longitude !== '';
+  if (hasLatitude !== hasLongitude) {
+    return { severity: 'warn', detail: 'Enter both latitude and longitude, or leave both blank.' };
   }
 
   const lat = Number(formData.latitude);
   const lon = Number(formData.longitude);
 
-  if (isNaN(lat) || lat < -90 || lat > 90) {
+  if (hasLatitude && (isNaN(lat) || lat < -90 || lat > 90)) {
     return { severity: 'error', detail: 'Latitude must be between -90 and 90.' };
   }
-  if (isNaN(lon) || lon < -180 || lon > 180) {
+  if (hasLongitude && (isNaN(lon) || lon < -180 || lon > 180)) {
     return { severity: 'error', detail: 'Longitude must be between -180 and 180.' };
   }
   if (formData.radius < 20 || formData.radius > 5000) {
@@ -46,12 +48,12 @@ export function validateOfficeForm(formData: OfficeFormData): OfficeValidationIs
   return null;
 }
 
-export function buildOfficePayload(formData: OfficeFormData, latitude: number, longitude: number) {
+export function buildOfficePayload(formData: OfficeFormData) {
   return {
     name: formData.name.trim(),
     address: formData.address.trim(),
-    latitude,
-    longitude,
+    latitude: formData.latitude === '' ? null : Number(formData.latitude),
+    longitude: formData.longitude === '' ? null : Number(formData.longitude),
     radius: Number(formData.radius),
     timezone: formData.timezone,
     is_active: formData.is_active,

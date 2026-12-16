@@ -5,7 +5,7 @@ import {
   type Office,
 } from '@/features/attendance';
 import { showToast } from '@/shared/components/ui/composed/Toast.utils';
-import { reverseGeocode, type GeocodingResult } from '@/services/geocodingService';
+import { reverseGeocode, searchLocations, type GeocodingResult } from '@/services/geocodingService';
 import { getUltraAccuratePosition } from '@/utils/highAccuracyGeolocation';
 import { getApiErrorMessage } from '@/shared/utils/apiError';
 import { EMPTY_OFFICE_FORM } from '../constants';
@@ -21,6 +21,7 @@ export function useOfficeModal() {
   const [editingOffice, setEditingOffice] = useState<Office | null>(null);
   const [formData, setFormData] = useState<OfficeFormData>(EMPTY_OFFICE_FORM);
   const [isDetectingLocation, setIsDetectingLocation] = useState(false);
+  const [isResolvingAddress, setIsResolvingAddress] = useState(false);
 
   const placeSearch = usePlaceSearch();
   const {
@@ -122,6 +123,30 @@ export function useOfficeModal() {
     }
   };
 
+  const handleAddressBlur = async () => {
+    const address = formData.address.trim();
+    if (address.length < 4 || formData.latitude !== '' || formData.longitude !== '') return;
+
+    setIsResolvingAddress(true);
+    try {
+      const [match] = await searchLocations(address, 1);
+      if (match) {
+        setFormData((prev) => ({
+          ...prev,
+          latitude: match.latitude,
+          longitude: match.longitude,
+        }));
+        showToast({
+          severity: 'success',
+          summary: 'Map Location Found',
+          detail: 'Coordinates were populated from the complete address.',
+        });
+      }
+    } finally {
+      setIsResolvingAddress(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const issue = validateOfficeForm(formData);
@@ -130,9 +155,7 @@ export function useOfficeModal() {
       return;
     }
 
-    const lat = Number(formData.latitude);
-    const lon = Number(formData.longitude);
-    const payload = buildOfficePayload(formData, lat, lon);
+    const payload = buildOfficePayload(formData);
 
     try {
       if (editingOffice) {
@@ -167,6 +190,7 @@ export function useOfficeModal() {
     formData,
     setFormData,
     isDetectingLocation,
+    isResolvingAddress,
     isCreating,
     isUpdating,
     searchQuery,
@@ -181,6 +205,7 @@ export function useOfficeModal() {
     closeModal,
     handleSelectLocation,
     handleDetectLocation,
+    handleAddressBlur,
     handleSubmit,
   };
 }

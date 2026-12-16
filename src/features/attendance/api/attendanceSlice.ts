@@ -14,8 +14,8 @@ export interface Office {
   id: number;
   name: string;
   address?: string | null;
-  latitude: number;
-  longitude: number;
+  latitude: number | null;
+  longitude: number | null;
   radius: number;
   is_hq?: boolean;
   isHq?: boolean;
