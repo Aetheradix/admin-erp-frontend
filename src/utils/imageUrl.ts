@@ -38,6 +38,27 @@ export const resolveImageUrl = (url?: string | null): string => {
   // Data URLs (base64) and Blob URLs load directly
   if (trimmed.startsWith('blob:') || trimmed.startsWith('data:')) return trimmed;
 
+  // Normalize direct Google Drive share URLs into backend /uploads/gdrive/:id proxy
+  const driveFileMatch = trimmed.match(/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]{10,128})/i);
+  if (driveFileMatch) {
+    const base = (API_BASE_URL || '').replace(/\/$/, '');
+    const proxy = `/uploads/gdrive/${driveFileMatch[1]}`;
+    return base ? `${base}${proxy}` : proxy;
+  }
+  if (trimmed.includes('drive.google.com')) {
+    try {
+      const parsed = new URL(trimmed);
+      const qId = parsed.searchParams.get('id');
+      if (qId && /^[A-Za-z0-9_-]{10,128}$/.test(qId)) {
+        const base = (API_BASE_URL || '').replace(/\/$/, '');
+        const proxy = `/uploads/gdrive/${qId}`;
+        return base ? `${base}${proxy}` : proxy;
+      }
+    } catch {
+      // Ignore malformed URL
+    }
+  }
+
   // 1. Strip Hostinger / remote origin from /uploads/ path if present
   const cleaned = cleanUploadPath(trimmed);
 

@@ -1,9 +1,7 @@
-import { useState } from 'react';
 import { Dialog } from '@/shared/components/ui/composed/Dialog';
+import { ReceiptPreviewBox } from '@/shared/components/ui/composed/ReceiptPreviewBox';
 import { cn } from '@/utils/cn';
 import { formatCurrency } from '@/shared/utils/formatCurrency';
-import { downloadImageFile, resolveImageUrl } from '@/utils/imageUrl';
-import { isPdfAsset } from '@/utils/storageMode';
 import { useGetReimbursementByIdQuery } from '../../api/financeApiSlice';
 import { getReimbursementStatusStyles, REIMBURSEMENT_STATUS_ICONS } from '../reimbursements/status';
 import type { Reimbursement } from '../reimbursements/types';
@@ -11,10 +9,7 @@ import { FALLBACK } from '@/shared/constants/fallbacks';
 import {
   Calendar,
   CheckCircle2,
-  Download,
-  ExternalLink,
   FileText,
-  Image as ImageIcon,
   Paperclip,
   User,
   XCircle,
@@ -35,8 +30,6 @@ export function ReimbursementDetailsModal({
   onApprove,
   onReject,
 }: ReimbursementDetailsModalProps) {
-  const [imgError, setImgError] = useState(false);
-
   const { data: freshClaim } = useGetReimbursementByIdQuery(request?.id ?? '', {
     skip: !visible || !request?.id,
   });
@@ -46,35 +39,21 @@ export function ReimbursementDetailsModal({
 
   const StatusIcon = REIMBURSEMENT_STATUS_ICONS[(activeClaim.status ?? '').toLowerCase()] ?? null;
   const rawReceiptUrl = activeClaim.receiptUrl || '';
-  const resolvedReceiptUrl = resolveImageUrl(rawReceiptUrl);
-  const receiptIsPdf = isPdfAsset(rawReceiptUrl);
-
-  const handleDownload = () => {
-    if (!resolvedReceiptUrl) return;
-    const safeTitle = (activeClaim.item || activeClaim.title || 'receipt')
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-');
-    const ext = receiptIsPdf ? 'pdf' : 'jpg';
-    downloadImageFile(rawReceiptUrl, `${safeTitle}-receipt.${ext}`);
-  };
 
   return (
     <Dialog
       visible={visible}
-      onHide={() => {
-        setImgError(false);
-        onHide();
-      }}
+      onHide={onHide}
       header="Reimbursement Claim Details"
       modal
       className="w-full max-w-3xl mx-4"
-      contentClassName="p-8"
-      headerClassName="px-8 pt-8 pb-4 text-xl font-black tracking-tight border-none"
+      contentClassName="p-6 sm:p-8"
+      headerClassName="px-6 sm:px-8 pt-6 pb-3 text-xl font-black tracking-tight border-none"
       pt={{
         root: { className: 'rounded-2xl overflow-hidden border-none shadow-2xl bg-white' },
         mask: { className: 'backdrop-blur-md bg-black/40' },
       }}>
-      <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-6 max-h-[78vh] overflow-y-auto pr-1">
         {/* Top Summary Header */}
         <div className="flex flex-wrap items-start justify-between gap-4 pb-5 border-b border-border-subtle">
           <div className="flex items-start gap-3.5">
@@ -154,64 +133,14 @@ export function ReimbursementDetailsModal({
 
         {/* Uploaded Receipt Viewer */}
         <div>
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
-            <p className="text-[11px] font-black uppercase tracking-widest text-muted flex items-center gap-1.5">
-              <Paperclip size={13} /> Uploaded Receipt / Evidence
-            </p>
-            {resolvedReceiptUrl && (
-              <div className="flex items-center gap-2">
-                <a
-                  href={resolvedReceiptUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-surface-subtle text-foreground hover:bg-slate-200 transition-colors">
-                  <ExternalLink size={13} />
-                  Open Full View
-                </a>
-                <button
-                  type="button"
-                  onClick={handleDownload}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-primary text-white hover:opacity-90 transition-opacity cursor-pointer">
-                  <Download size={13} />
-                  Download
-                </button>
-              </div>
-            )}
-          </div>
-
-          {resolvedReceiptUrl ? (
-            <div className="rounded-2xl border border-border-subtle bg-slate-50 overflow-hidden">
-              {receiptIsPdf ? (
-                <iframe
-                  title="Reimbursement Receipt PDF"
-                  src={resolvedReceiptUrl}
-                  className="w-full h-96 border-0 bg-white"
-                />
-              ) : !imgError ? (
-                <a
-                  href={resolvedReceiptUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="block p-3 text-center">
-                  <img
-                    src={resolvedReceiptUrl}
-                    alt={`Receipt for ${activeClaim.item || activeClaim.title}`}
-                    onError={() => setImgError(true)}
-                    className="max-h-96 mx-auto rounded-xl object-contain"
-                  />
-                </a>
-              ) : (
-                <div className="p-8 text-center flex flex-col items-center gap-2 text-xs text-muted">
-                  <ImageIcon size={24} className="text-slate-400" />
-                  <span>Preview unavailable directly — use Open Full View or Download above.</span>
-                </div>
-              )}
-            </div>
-          ) : (
-            <div className="rounded-2xl border border-dashed border-border-subtle bg-surface-subtle/40 py-8 px-4 text-center text-xs text-muted font-medium">
-              No receipt file was uploaded with this reimbursement claim.
-            </div>
-          )}
+          <p className="text-[11px] font-black uppercase tracking-widest text-muted flex items-center gap-1.5 mb-2.5">
+            <Paperclip size={13} /> Uploaded Receipt / Evidence
+          </p>
+          <ReceiptPreviewBox
+            url={rawReceiptUrl}
+            title={activeClaim.item || activeClaim.title || 'Reimbursement Receipt'}
+            heightClassName="h-[440px]"
+          />
         </div>
 
         {/* Footer Actions */}
@@ -242,10 +171,7 @@ export function ReimbursementDetailsModal({
           )}
           <button
             type="button"
-            onClick={() => {
-              setImgError(false);
-              onHide();
-            }}
+            onClick={onHide}
             className="rounded-xl bg-slate-100 px-5 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-200 transition-colors cursor-pointer">
             Close
           </button>
@@ -254,4 +180,3 @@ export function ReimbursementDetailsModal({
     </Dialog>
   );
 }
-

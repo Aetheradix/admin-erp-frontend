@@ -1,8 +1,7 @@
-import { Download, ExternalLink, FileText, Paperclip } from 'lucide-react';
+import { FileText, Paperclip } from 'lucide-react';
 import type { ExpenseRecord } from '../../../api/expenseSlice';
 import { formatCurrency } from '@/shared/utils/formatCurrency';
-import { downloadImageFile, resolveImageUrl } from '@/utils/imageUrl';
-import { isPdfAsset } from '@/utils/storageMode';
+import { ReceiptPreviewBox } from '@/shared/components/ui/composed/ReceiptPreviewBox';
 import { getExpenseParticipants, getExpenseStatusBadge } from '../utils';
 
 interface ExpenseDetailsModalProps {
@@ -20,7 +19,7 @@ export function ExpenseDetailsModal({
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-lg max-w-md w-full p-6 shadow-xl space-y-4">
+      <div className="bg-white rounded-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 shadow-xl space-y-4">
         <div className="flex justify-between items-start border-b pb-3">
           <div>
             <h3 className="text-lg font-bold text-gray-900">{expense.title}</h3>
@@ -74,46 +73,27 @@ export function ExpenseDetailsModal({
           )}
 
           {Array.isArray(expense.receipts) && expense.receipts.length > 0 && (
-            <div className="col-span-2 pt-2 border-t border-gray-100 space-y-2">
+            <div className="col-span-2 pt-2 border-t border-gray-100 space-y-3">
               <p className="text-xs text-gray-500 font-medium flex items-center gap-1">
                 <Paperclip size={12} /> Uploaded Receipts ({expense.receipts.length})
               </p>
-              <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
-                {expense.receipts.map((rec) => {
-                  const resolved = resolveImageUrl(rec.file_url);
-                  const pdf = isPdfAsset(rec.file_url, rec.file_type, rec.file_name);
-                  return (
-                    <div
-                      key={rec.id}
-                      className="rounded-lg border border-gray-200 bg-gray-50 p-2 flex flex-col gap-2">
-                      <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="font-medium text-gray-800 truncate">{rec.file_name}</span>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <a
-                            href={resolved}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-1 text-blue-600 hover:underline font-semibold">
-                            <ExternalLink size={12} /> Open
-                          </a>
-                          <button
-                            type="button"
-                            onClick={() => downloadImageFile(rec.file_url, rec.file_name)}
-                            className="inline-flex items-center gap-1 text-gray-700 hover:text-gray-900 font-semibold cursor-pointer">
-                            <Download size={12} />
-                          </button>
-                        </div>
-                      </div>
-                      {!pdf && resolved && (
-                        <img
-                          src={resolved}
-                          alt={rec.file_name}
-                          className="max-h-40 w-full object-contain rounded bg-white"
-                        />
-                      )}
-                    </div>
-                  );
-                })}
+              <div className="space-y-4">
+                {expense.receipts.map((rec) => (
+                  <div
+                    key={rec.id}
+                    className="rounded-xl border border-gray-200 bg-gray-50 p-3 flex flex-col gap-2">
+                    <span className="text-xs font-semibold text-gray-700 truncate">
+                      {rec.file_name}
+                    </span>
+                    <ReceiptPreviewBox
+                      url={rec.file_url}
+                      filename={rec.file_name}
+                      mimetype={rec.file_type}
+                      title={rec.file_name}
+                      heightClassName="h-[340px]"
+                    />
+                  </div>
+                ))}
               </div>
             </div>
           )}
@@ -123,12 +103,12 @@ export function ExpenseDetailsModal({
           <button
             type="button"
             onClick={() => onDownloadVoucher(expense)}
-            className="px-3.5 py-2 bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 rounded-md text-xs font-bold flex items-center gap-1.5 transition-colors">
+            className="px-3.5 py-2 bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 rounded-md text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer">
             <FileText size={14} /> Download Voucher (PDF)
           </button>
           <button
             onClick={onClose}
-            className="px-4 py-2 bg-gray-100 text-gray-700 rounded-md text-sm hover:bg-gray-200">
+            className="px-4 py-2 bg-gray-100 text-gray-700 rounded-md text-sm hover:bg-gray-200 cursor-pointer">
             Close
           </button>
         </div>

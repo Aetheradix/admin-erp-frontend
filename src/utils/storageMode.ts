@@ -28,7 +28,8 @@ export function setPreferredStorageMode(mode?: StorageModeTier | null): void {
 
 export function isPdfAsset(url?: string | null, mimetype?: string | null, filename?: string | null): boolean {
   if (mimetype && mimetype.toLowerCase().includes('pdf')) return true;
+  if (url && /^data:application\/pdf\b/i.test(url.trim())) return true;
   const check = `${url || ''} ${filename || ''}`.toLowerCase();
-  return /\.pdf($|\?|#)/i.test(check);
+  return /\.pdf($|\?|#|&|\/)/i.test(check);
 }
 
