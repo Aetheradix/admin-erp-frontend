@@ -1,13 +1,12 @@
 import { defineConfig, type Plugin } from 'vite';
-import react, { reactCompilerPreset } from '@vitejs/plugin-react';
-import babel from '@rolldown/plugin-babel';
+import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import path from 'node:path';
 import fs from 'node:fs';
 
 function permissionsSyncPlugin(): Plugin {
-  const cacheFile = path.resolve(__dirname, '.erp_permissions.json');
-  let inMemory: Record<string, any> = {};
+  const cacheFile = path.resolve(import.meta.dirname, '.erp_permissions.json');
+  let inMemory: Record<string, unknown> = {};
 
   try {
     if (fs.existsSync(cacheFile)) {
@@ -48,10 +47,12 @@ function permissionsSyncPlugin(): Plugin {
               fs.writeFileSync(cacheFile, JSON.stringify(inMemory, null, 2));
               res.setHeader('Content-Type', 'application/json');
               res.end(JSON.stringify({ success: true }));
-            } catch (err: any) {
+            } catch (err) {
               res.statusCode = 400;
               res.setHeader('Content-Type', 'application/json');
-              res.end(JSON.stringify({ error: err.message }));
+              res.end(
+                JSON.stringify({ error: err instanceof Error ? err.message : 'Invalid payload' })
+              );
             }
           });
         } else {
@@ -66,44 +67,65 @@ function permissionsSyncPlugin(): Plugin {
 // https://vite.dev/config/
 export default defineConfig({
   publicDir: 'public',
-  plugins: [
-    react(),
-    tailwindcss(),
-    babel({ presets: [reactCompilerPreset()] }),
-    permissionsSyncPlugin(),
-  ],
+  plugins: [react(), tailwindcss(), permissionsSyncPlugin()],
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, './src'),
+      '@': path.resolve(import.meta.dirname, './src'),
     },
   },
   build: {
     target: 'esnext',
     minify: 'esbuild',
     cssCodeSplit: true,
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        manualChunks(id) {
-          if (id.includes('node_modules')) {
-            if (
-              id.includes('react') ||
-              id.includes('react-dom') ||
-              id.includes('react-router-dom')
-            ) {
-              return 'vendor-react';
-            }
-            if (
-              id.includes('primereact') ||
-              id.includes('primeicons') ||
-              id.includes('lucide-react') ||
-              id.includes('framer-motion')
-            ) {
-              return 'vendor-ui';
-            }
-            if (id.includes('chart.js')) {
-              return 'vendor-charts';
-            }
-          }
+        codeSplitting: {
+          groups: [
+            {
+              name: 'vendor-react',
+              test: /node_modules[/\\](react|react-dom|react-router|react-router-dom|scheduler)[/\\]/,
+              priority: 100,
+            },
+            {
+              // antd, its rc-* internals, icons and cssinjs must live in ONE chunk:
+              // they have circular imports, and splitting them breaks module
+              // initialization order at runtime (blank page, `undefined.has`).
+              name: 'vendor-antd',
+              test: /node_modules[/\\](antd|@ant-design|@rc-component|rc-[^/\\]+|@emotion)[/\\]/,
+              priority: 80,
+            },
+            {
+              name: 'vendor-state',
+              test: /node_modules[/\\](@reduxjs[/\\]toolkit|react-redux|redux|i18next|react-i18next)[/\\]/,
+              priority: 70,
+            },
+            {
+              name: 'vendor-ui',
+              test: /node_modules[/\\](lucide-react|framer-motion)[/\\]/,
+              priority: 60,
+            },
+            {
+              name: 'vendor-charts',
+              test: /node_modules[/\\]chart\.js[/\\]/,
+              priority: 50,
+            },
+            {
+              name: 'vendor-export',
+              test: /node_modules[/\\](jspdf|jspdf-autotable|html2canvas)[/\\]/,
+              priority: 40,
+              maxSize: 500 * 1024,
+            },
+            {
+              name: 'vendor-editor',
+              test: /node_modules[/\\](quill|dompurify)[/\\]/,
+              priority: 30,
+            },
+            {
+              name: 'vendor-emoji',
+              test: /node_modules[/\\]emoji-picker-react[/\\]/,
+              priority: 20,
+            },
+          ],
         },
       },
     },
