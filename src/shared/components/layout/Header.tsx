@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { SearchBar } from '@/shared/components/ui/composed/SearchBar';
 import { useGlobalSearch } from '@/hooks/useGlobalSearch';
 import { EventNotificationDropdown } from './EventNotificationDropdown';
+import { ThemeToggle } from './ThemeToggle';
 
 interface HeaderProps {
   onMenuClick?: () => void;
@@ -95,6 +96,7 @@ export default function Header({
             <Sparkles size={17} />
           </button>
         </Tooltip>
+        <ThemeToggle />
         <Tooltip title="Settings" mouseEnterDelay={0.3}>
           <button
             type="button"

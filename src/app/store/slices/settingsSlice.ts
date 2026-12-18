@@ -1,4 +1,4 @@
-﻿import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
+import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import type { RootState } from '..';
 
 // ΓöÇΓöÇ API Token type ΓöÇΓöÇ
@@ -26,6 +26,20 @@ export interface SettingsState {
 
 const STORAGE_KEY = 'aether_settings';
 
+export function getSystemPrefersDark(): boolean {
+  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+    return window.matchMedia('(prefers-color-scheme: dark)').matches;
+  }
+  return true;
+}
+
+function applyDocumentTheme(isDark: boolean) {
+  if (typeof document !== 'undefined') {
+    document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+    document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
+  }
+}
+
 const DEFAULT_STATE: SettingsState = {
   language: 'English (US)',
   density: 'compact',
@@ -44,6 +58,7 @@ const MIGRATED_LEGACY_ACCENTS = new Set(['#E8583A', '#176B53', '#4F6BED', '#34D3
 const MIGRATION_FLAG_KEY = 'aether_soft_sky_v1';
 
 function loadFromStorage(): SettingsState {
+  const systemDark = getSystemPrefersDark();
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
@@ -51,21 +66,26 @@ function loadFromStorage(): SettingsState {
       if (parsed.language === 'English') {
         parsed.language = 'English (US)';
       }
-      const restored: SettingsState = { ...DEFAULT_STATE, ...parsed };
+      const restored: SettingsState = {
+        ...DEFAULT_STATE,
+        darkMode: typeof parsed.darkMode === 'boolean' ? parsed.darkMode : systemDark,
+        ...parsed,
+      };
       if (!localStorage.getItem(MIGRATION_FLAG_KEY)) {
-        restored.darkMode = true;
         if (!restored.accentColor || MIGRATED_LEGACY_ACCENTS.has(restored.accentColor.toUpperCase())) {
           restored.accentColor = DEFAULT_STATE.accentColor;
         }
         localStorage.setItem(MIGRATION_FLAG_KEY, '1');
         localStorage.setItem(STORAGE_KEY, JSON.stringify(restored));
       }
+      applyDocumentTheme(restored.darkMode);
       return restored;
     }
   } catch {
-    // corrupted ΓÇô fall through to defaults
+    // corrupted – fall through to defaults
   }
-  return { ...DEFAULT_STATE };
+  applyDocumentTheme(systemDark);
+  return { ...DEFAULT_STATE, darkMode: systemDark };
 }
 
 function saveToStorage(state: SettingsState) {
@@ -129,7 +149,7 @@ export const settingsSlice = createSlice({
       saveToStorage(state);
     },
     resetAllSettings() {
-      const reset = { ...DEFAULT_STATE };
+      const reset = { ...DEFAULT_STATE, darkMode: getSystemPrefersDark() };
       saveToStorage(reset);
       return reset;
     },
