@@ -4,7 +4,6 @@ import { Button, Form, Input, Segmented } from 'antd';
 import { showToast } from '@/shared/components/ui/composed/Toast.utils';
 import { AuthLayout } from '@/shared/components/layout/AuthLayout';
 import {
-  useLoginMutation,
   useRequestOTPMutation,
   useLoginWithOTPMutation,
 } from '../api/authApiSlice';
@@ -18,10 +17,11 @@ const LoginPage = () => {
   const [otp, setOtp] = useState('');
   const [otpSent, setOtpSent] = useState(false);
 
+  const [isPasswordLoading, setIsPasswordLoading] = useState(false);
+
   const navigate = useNavigate();
   const { login: authLogin } = useAuth();
 
-  const [, { isLoading: isPasswordLoading }] = useLoginMutation();
   const [requestOTP, { isLoading: isOtpRequestLoading }] = useRequestOTPMutation();
   const [loginWithOTP, { isLoading: isOtpLoginLoading }] = useLoginWithOTPMutation();
 
@@ -53,6 +53,7 @@ const LoginPage = () => {
       return;
     }
 
+    setIsPasswordLoading(true);
     try {
       await authLogin({ email, password });
       const savedUser = JSON.parse(localStorage.getItem('user') || 'null');
@@ -70,6 +71,8 @@ const LoginPage = () => {
         detail: (err as { data?: { message?: string } }).data?.message || 'Login failed',
         life: 3000,
       });
+    } finally {
+      setIsPasswordLoading(false);
     }
   };
 
@@ -100,6 +103,7 @@ const LoginPage = () => {
       if (response && response.token) {
         localStorage.setItem('token', response.token);
         localStorage.setItem('user', JSON.stringify(response.user));
+        localStorage.setItem('aether_last_activity', String(Date.now()));
         window.location.href = '/';
       }
     } catch (err: unknown) {

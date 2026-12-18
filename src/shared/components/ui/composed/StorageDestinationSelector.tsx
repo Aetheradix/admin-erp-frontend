@@ -1,6 +1,6 @@
 import React from 'react';
 import { Cloud, HardDrive } from 'lucide-react';
-import { useGetStorageStatusQuery } from '@/features/operations/api/settingsSlice';
+import { useGetStorageStatusQuery } from '@/app/store/api/uploadSlice';
 import {
   getPreferredStorageMode,
   setPreferredStorageMode,

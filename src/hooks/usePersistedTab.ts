@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
 interface PersistOptions<T extends string> {
@@ -55,7 +55,12 @@ export function usePersistedTab<T extends string>({
     return defaultTab;
   };
 
-  const [activeTab, setActiveTabState] = useState<T>(getInitialTab);
+  const [activeTabState, setActiveTabState] = useState<T>(getInitialTab);
+
+  // Reflect URL query param directly when browser navigation changes searchParams
+  const urlTabParam = searchParams.get(paramName) as T | null;
+  const activeTab: T =
+    urlTabParam && (!validTabs || validTabs.includes(urlTabParam)) ? urlTabParam : activeTabState;
 
   // Sync tab changes to URL and browser storage
   const setTab = useCallback(
@@ -67,7 +72,9 @@ export function usePersistedTab<T extends string>({
         try {
           sessionStorage.setItem(storageKey, newTab);
           localStorage.setItem(storageKey, newTab);
-        } catch {}
+        } catch {
+          // Ignore storage errors
+        }
       }
 
       // Update URL query parameter without full page reload
@@ -82,19 +89,6 @@ export function usePersistedTab<T extends string>({
     },
     [paramName, storageKey, setSearchParams]
   );
-
-  // Listen to browser Back/Forward navigation
-  useEffect(() => {
-    const currentUrlParam = searchParams.get(paramName) as T | null;
-    if (currentUrlParam && currentUrlParam !== activeTab) {
-      if (!validTabs || validTabs.includes(currentUrlParam)) {
-        setActiveTabState(currentUrlParam);
-        if (storageKey) {
-          sessionStorage.setItem(storageKey, currentUrlParam);
-        }
-      }
-    }
-  }, [searchParams, paramName, activeTab, storageKey, validTabs]);
 
   return [activeTab, setTab];
 }

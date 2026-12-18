@@ -1028,21 +1028,23 @@ export default function PayrollPage() {
         );
         localStorage.setItem('aether_payroll_last_update', String(Date.now()));
       }
-    } catch (err: any) {
-      // Local state is preserved and refetched
-      message.success({ content: `Salary slip marked as ${newStatus.toUpperCase()}.`, key });
-      await Promise.all([refetchSlips(), refetchLogs()]);
-      if (typeof window !== 'undefined') {
-        window.dispatchEvent(
-          new CustomEvent('payroll_data_updated', { detail: { id: record.id, status: newStatus } })
-        );
-        window.dispatchEvent(
-          new CustomEvent('payroll_status_updated', {
-            detail: { id: record.id, status: newStatus },
-          })
-        );
-        localStorage.setItem('aether_payroll_last_update', String(Date.now()));
-      }
+    } catch (err: unknown) {
+      const previousStatus = record.paymentStatus === 'paid' ? 'paid' : 'pending';
+      savePayrollStatusOverride(record.id, previousStatus);
+      setPayroll((prev) =>
+        prev.map((r) => (r.id === record.id ? { ...r, paymentStatus: previousStatus } : r))
+      );
+      setFilteredPayroll((prev) =>
+        prev.map((r) => (r.id === record.id ? { ...r, paymentStatus: previousStatus } : r))
+      );
+      const errMsg =
+        err && typeof err === 'object' && 'data' in err
+          ? (err as { data?: { message?: string } }).data?.message
+          : undefined;
+      message.error({
+        content: errMsg || `Failed to update salary slip status to ${newStatus.toUpperCase()}.`,
+        key,
+      });
     }
   };
 

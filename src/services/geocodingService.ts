@@ -12,8 +12,17 @@ export interface GeocodingResult {
   longitude: number;
 }
 
+const MAX_GEO_CACHE_SIZE = 200;
 const searchCache = new Map<string, GeocodingResult[]>();
 const reverseCache = new Map<string, string>();
+
+function setBoundedCache<T>(cache: Map<string, T>, key: string, value: T) {
+  if (cache.size >= MAX_GEO_CACHE_SIZE) {
+    const oldest = cache.keys().next().value;
+    if (oldest !== undefined) cache.delete(oldest);
+  }
+  cache.set(key, value);
+}
 
 /**
  * Search locations by query string (autocomplete for addresses, landmarks, office buildings)
@@ -46,7 +55,12 @@ export async function searchLocations(query: string, limit = 5): Promise<Geocodi
     const data = await res.json();
     if (!Array.isArray(data)) return [];
 
-    const results: GeocodingResult[] = data.map((item: any) => {
+    const results: GeocodingResult[] = (data as Array<{
+      place_id: number;
+      display_name?: string;
+      lat: string;
+      lon: string;
+    }>).map((item) => {
       // Extract a short readable name if available
       const parts = (item.display_name || '').split(',');
       const shortName = parts[0]?.trim() || trimmed;
@@ -55,14 +69,14 @@ export async function searchLocations(query: string, limit = 5): Promise<Geocodi
       return {
         placeId: item.place_id,
         name: shortName,
-        displayName: item.display_name,
+        displayName: item.display_name || '',
         address: fullAddress,
         latitude: parseFloat(item.lat),
         longitude: parseFloat(item.lon),
       };
     });
 
-    searchCache.set(cacheKey, results);
+    setBoundedCache(searchCache, cacheKey, results);
     return results;
   } catch (err) {
     console.error('Error in searchLocations:', err);
@@ -103,7 +117,7 @@ export async function reverseGeocode(latitude: number, longitude: number): Promi
     const address = data?.display_name || null;
 
     if (address) {
-      reverseCache.set(cacheKey, address);
+      setBoundedCache(reverseCache, cacheKey, address);
     }
     return address;
   } catch (err) {

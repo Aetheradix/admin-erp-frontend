@@ -1,7 +1,17 @@
 import { useState, useCallback, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { navItems, hasAccess, type UserRole } from '@/config/navItems';
+import { navItems } from '@/config/navItems';
+import {
+  canAccessPage,
+  getRouteRequiredPermission,
+  isSuperAdmin,
+} from '@/domain/permissions/pageAccess';
+import {
+  getStoredPagePermissions,
+  getStoredSectionVisibility,
+} from '@/infrastructure/permissions/permissionStorage';
 import { useAuth } from './useAuth';
+import { usePermission } from './usePermission';
 import type { LucideIcon } from 'lucide-react';
 
 export interface SearchResult {
@@ -13,58 +23,84 @@ export interface SearchResult {
   parentLabel?: string;
 }
 
-/**
- * Flatten navItems (including children) into a single searchable list,
- * filtered by the current user's role.
- */
-function buildSearchableItems(userRole: UserRole | undefined): SearchResult[] {
-  const items: SearchResult[] = [];
-
-  for (const nav of navItems) {
-    // Role-gate the parent
-    if (userRole && !hasAccess(nav.roles, userRole)) continue;
-
-    items.push({
-      label: nav.label,
-      path: nav.path,
-      description: nav.description,
-      icon: nav.icon,
-      category: nav.category || 'OTHER',
-    });
-
-    if (nav.children) {
-      for (const child of nav.children) {
-        if (userRole && !hasAccess(child.roles, userRole)) continue;
-        items.push({
-          label: child.label,
-          path: child.path,
-          description: nav.description,
-          icon: nav.icon,
-          category: nav.category || 'OTHER',
-          parentLabel: nav.label,
-        });
-      }
-    }
-  }
-
-  return items;
-}
-
 function fuzzyMatch(text: string, query: string): boolean {
   return text.toLowerCase().includes(query.toLowerCase());
 }
 
 export function useGlobalSearch() {
   const [isOpen, setIsOpen] = useState(false);
-  const [query, setQuery] = useState('');
+  const [query, setQueryState] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { hasPermission, isSuperadmin: isRbacSuperadmin } = usePermission();
 
-  const allItems = useMemo(
-    () => buildSearchableItems(user?.role as UserRole | undefined),
-    [user?.role]
-  );
+  const setQuery = useCallback((next: string) => {
+    setQueryState(next);
+    setActiveIndex(0);
+  }, []);
+
+  const allItems = useMemo(() => {
+    const items: SearchResult[] = [];
+    const superUser = isSuperAdmin(user) || isRbacSuperadmin;
+    const storedPagePermissions = getStoredPagePermissions();
+    const visibleSections = getStoredSectionVisibility();
+
+    const canSeePath = (path: string, roles?: readonly string[]) => {
+      if (superUser) return true;
+      const rbacPerm = getRouteRequiredPermission(path);
+      if (rbacPerm) {
+        if (!hasPermission(rbacPerm)) return false;
+        if (Array.isArray(storedPagePermissions[path])) {
+          return canAccessPage(path, user, storedPagePermissions, roles?.map(String));
+        }
+        return true;
+      }
+      return canAccessPage(path, user, storedPagePermissions, roles?.map(String));
+    };
+
+    for (const nav of navItems) {
+      if (!superUser && nav.label !== 'Settings' && visibleSections[nav.label] === false) {
+        continue;
+      }
+
+      if (nav.children && nav.children.length > 0) {
+        const visibleChildren = nav.children.filter((child) => canSeePath(child.path, child.roles));
+        if (visibleChildren.length === 0 && !canSeePath(nav.path, nav.roles)) {
+          continue;
+        }
+        if (canSeePath(nav.path, nav.roles)) {
+          items.push({
+            label: nav.label,
+            path: nav.path,
+            description: nav.description,
+            icon: nav.icon,
+            category: nav.category || 'OTHER',
+          });
+        }
+        for (const child of visibleChildren) {
+          items.push({
+            label: child.label,
+            path: child.path,
+            description: nav.description,
+            icon: nav.icon,
+            category: nav.category || 'OTHER',
+            parentLabel: nav.label,
+          });
+        }
+      } else if (canSeePath(nav.path, nav.roles)) {
+        items.push({
+          label: nav.label,
+          path: nav.path,
+          description: nav.description,
+          icon: nav.icon,
+          category: nav.category || 'OTHER',
+        });
+      }
+    }
+
+    return items;
+  }, [user, isRbacSuperadmin, hasPermission]);
 
   const results = useMemo(() => {
     if (!query.trim()) return allItems;
@@ -100,13 +136,13 @@ export function useGlobalSearch() {
 
   const open = useCallback(() => {
     setIsOpen(true);
-    setQuery('');
+    setQueryState('');
     setActiveIndex(0);
   }, []);
 
   const close = useCallback(() => {
     setIsOpen(false);
-    setQuery('');
+    setQueryState('');
     setActiveIndex(0);
   }, []);
 
@@ -138,11 +174,6 @@ export function useGlobalSearch() {
     },
     [flatResults, activeIndex, selectItem, close]
   );
-
-  // Reset active index when query changes
-  useEffect(() => {
-    setActiveIndex(0);
-  }, [query]);
 
   // Global Ctrl+K / ⌘+K shortcut
   useEffect(() => {

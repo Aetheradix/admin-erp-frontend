@@ -1,6 +1,21 @@
 import { apiSlice } from './apiSlice';
 import { getPreferredStorageMode, type StorageModeTier } from '@/utils/storageMode';
 
+export type PaidBucketProvider = 's3' | 'cloudinary' | 'sftp' | 'local';
+
+export interface StoragePublicStatus {
+  mode: StorageModeTier;
+  paidProvider: PaidBucketProvider;
+  allowUserModeChoice: boolean;
+  isGoogleDriveConfigured: boolean;
+  isPaidBucketConfigured: boolean;
+  isS3Configured: boolean;
+  isCloudinaryConfigured: boolean;
+  isSftpConfigured: boolean;
+  maxFileSizeBytes: number;
+  supportedTypes: string[];
+}
+
 export interface SalarySlipItem {
   id: number;
   user_id: number;
@@ -276,6 +291,14 @@ export const uploadApiSlice = apiSlice.injectEndpoints({
           : [{ type: 'SalarySlips', id: 'LIST' }],
     }),
 
+    /** Fetch active storage destination configuration (Paid vs Google Drive) */
+    getStorageStatus: builder.query<StoragePublicStatus, void>({
+      query: () => '/settings/storage/status',
+      transformResponse: (response: { data?: StoragePublicStatus }) =>
+        (response?.data ?? response) as StoragePublicStatus,
+      providesTags: ['Settings'],
+    }),
+
     /** 2. Fetch ALL company salary slips (HR / Admin Payroll Page) */
     getAllSalarySlips: builder.query<GetSalarySlipsResponse, void>({
       query: () => '/finance/salary-slips/all',
@@ -301,4 +324,5 @@ export const {
   useGetAllSalarySlipsQuery,
   useLazyGetSalarySlipsQuery,
   useLazyGetAllSalarySlipsQuery,
+  useGetStorageStatusQuery,
 } = uploadApiSlice;

@@ -20,18 +20,34 @@ function permissionsSyncPlugin(): Plugin {
     name: 'permissions-sync-plugin',
     configureServer(server) {
       server.middlewares.use('/__erp_permissions', (req, res) => {
-        // SECURITY FIX: Restrict to local origin to mitigate CSRF/DNS rebinding attacks
+        // SECURITY FIX: Restrict to local origin & loopback socket to mitigate CSRF/DNS rebinding attacks
         const host = req.headers.host || '';
-        if (!host.startsWith('localhost') && !host.startsWith('127.0.0.1')) {
+        const remote = req.socket?.remoteAddress || '';
+        const isLoopback =
+          remote === '127.0.0.1' || remote === '::1' || remote === '::ffff:127.0.0.1';
+        if ((!host.startsWith('localhost') && !host.startsWith('127.0.0.1')) || (remote && !isLoopback)) {
           res.statusCode = 403;
           res.setHeader('Content-Type', 'application/json');
           return res.end(JSON.stringify({ error: 'Access restricted to localhost' }));
         }
 
         if (req.method === 'POST') {
+          const MAX_BODY_BYTES = 64 * 1024;
           let body = '';
-          req.on('data', (chunk) => (body += chunk));
+          let aborted = false;
+          req.on('data', (chunk) => {
+            if (aborted) return;
+            body += chunk;
+            if (body.length > MAX_BODY_BYTES) {
+              aborted = true;
+              res.statusCode = 413;
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify({ error: 'Payload too large' }));
+              req.destroy();
+            }
+          });
           req.on('end', () => {
+            if (aborted) return;
             try {
               const parsed = JSON.parse(body);
               // Validate schema: must be an object with route path keys and array values

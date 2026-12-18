@@ -118,6 +118,35 @@ export const isRoleAllowedForPage = (
   return allowedRoles.some((r) => normalizeRole(r) === targetNorm);
 };
 
+/** Map of route prefix -> RBAC permission key. Sorted by specificity when matching. */
+export const ROUTE_RBAC_MAP: Record<string, string> = {
+  '/users': 'user:view',
+  '/org/approvals': 'user:view',
+  '/org': 'organization:view',
+  '/teams': 'team:view',
+  '/staff': 'user:view',
+  '/settings/roles': 'role:view',
+  '/settings/audit-log': 'audit:view',
+  '/finance/payroll': 'payroll:view',
+  '/finance/invoices': 'invoice:view',
+  '/finance/expenses': 'expense:view',
+  '/finance/audit': 'finance:manage',
+  '/tasks': 'task:view',
+  '/projects': 'task:view',
+  '/inventory': 'inventory:view',
+  '/events': 'event:view',
+  '/resource-booking': 'resource:view',
+  '/benefits-perks': 'perk:view',
+};
+
+/** Returns the most specific RBAC permission key matching a route pathname, if any. */
+export const getRouteRequiredPermission = (pathname: string): string | undefined => {
+  const matchedPrefix = Object.keys(ROUTE_RBAC_MAP)
+    .filter((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))
+    .sort((a, b) => b.length - a.length)[0];
+  return matchedPrefix ? ROUTE_RBAC_MAP[matchedPrefix] : undefined;
+};
+
 /**
  * Checks whether the current user has access to a given page path.
  * Super Admin always has full access.

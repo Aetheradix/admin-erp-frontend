@@ -55,13 +55,31 @@ export interface AuditLogEntry {
   details?: string;
   changes?: Array<{
     field: string;
-    from: any;
-    to: any;
+    from: unknown;
+    to: unknown;
   }>;
 }
 
 const INVITATIONS_STORAGE_KEY = 'aether_user_invitations';
 const AUDIT_LOGS_STORAGE_KEY = 'aether_system_audit_logs';
+
+function randomTokenChars(length: number): string {
+  const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
+  const bytes = new Uint8Array(length);
+  if (typeof globalThis !== 'undefined' && globalThis.crypto?.getRandomValues) {
+    globalThis.crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < length; i++) {
+      bytes[i] = Math.floor(Math.random() * 256);
+    }
+  }
+  return Array.from(bytes, (b) => alphabet[b % alphabet.length]).join('');
+}
+
+function generateSecureTempPassword(): string {
+  const digits = randomTokenChars(6).replace(/[a-z]/g, (c) => String(c.charCodeAt(0) % 10));
+  return `Aether@${digits}!`;
+}
 
 // Helper to notify all listening components that audit logs or invitations changed
 const notifyChange = (event: 'invitations' | 'audit_logs') => {
@@ -69,10 +87,12 @@ const notifyChange = (event: 'invitations' | 'audit_logs') => {
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent(`aether_${event}_updated`));
     try {
-      const ch = new BroadcastChannel('aether_events');
-      ch.postMessage({ type: `aether_${event}_updated`, timestamp: Date.now() });
+      const ch = new BroadcastChannel('aether_erp_events');
+      ch.postMessage({ type: event, timestamp: Date.now() });
       ch.close();
-    } catch {}
+    } catch {
+      // BroadcastChannel unavailable in restricted environments
+    }
     localStorage.setItem('aether_last_onboarding_sync', Date.now().toString());
   }
 };
@@ -129,11 +149,11 @@ export function createInvitation(payload: {
   const invitations = getInvitations();
 
   // Generate secure token and ID
-  const token = `inv_${Math.random().toString(36).substring(2, 10)}_${Date.now()}`;
-  const id = `inv-${Date.now().toString(36)}`;
+  const token = `inv_${randomTokenChars(24)}_${Date.now()}`;
+  const id = `inv-${Date.now().toString(36)}-${randomTokenChars(4)}`;
   const days = payload.customExpiryDays ?? 7;
   const expiresAt = new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
-  const tempPass = payload.tempPassword || `Aether@${Math.floor(100000 + Math.random() * 900000)}!`;
+  const tempPass = payload.tempPassword || generateSecureTempPassword();
 
   const newInvitation: InvitationRecord = {
     id,
@@ -230,8 +250,8 @@ export function resendInvitation(
 
   // Extend expiration by 7 days from now
   const newExpiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
-  const newToken = `inv_${Math.random().toString(36).substring(2, 10)}_${Date.now()}`;
-  const newPass = `Aether@${Math.floor(100000 + Math.random() * 900000)}!`;
+  const newToken = `inv_${randomTokenChars(24)}_${Date.now()}`;
+  const newPass = generateSecureTempPassword();
 
   const updatedList = invitations.map((inv) => {
     if (inv.id === invitationId) {
@@ -422,13 +442,13 @@ export function recordAuditLog(entry: {
   targetEmail?: string;
   status: 'Success' | 'Warning' | 'Critical';
   details?: string;
-  changes?: Array<{ field: string; from: any; to: any }>;
+  changes?: Array<{ field: string; from: unknown; to: unknown }>;
   ip?: string;
 }): AuditLogEntry {
   const logs = getAuditLogs();
 
   const newLog: AuditLogEntry = {
-    id: `log-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+    id: `log-${Date.now()}-${randomTokenChars(6)}`,
     action: entry.action,
     category: entry.category,
     user: entry.user || 'System',
@@ -436,7 +456,7 @@ export function recordAuditLog(entry: {
     target: entry.target,
     targetEmail: entry.targetEmail,
     timestamp: new Date().toISOString(),
-    ip: entry.ip || '192.168.1.105',
+    ip: entry.ip || '',
     status: entry.status,
     details: entry.details,
     changes: entry.changes,

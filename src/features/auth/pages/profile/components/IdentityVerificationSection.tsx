@@ -5,6 +5,7 @@ import {
   EyeOff,
   FileText,
   Globe,
+  Loader2,
   Shield,
   ShieldCheck,
 } from 'lucide-react';
@@ -80,7 +81,7 @@ export function IdentityVerificationSection({
                   disabled={isLoadingField.panNumber}
                   className="text-muted hover:text-foreground hover:bg-surface-subtle px-1.5 py-0.5 rounded-md text-[10px] font-semibold flex items-center gap-1.5 cursor-pointer transition-all duration-150 group">
                   {isLoadingField.panNumber ? (
-                    <i className="pi pi-spin pi-spinner text-[10px]" />
+                    <Loader2 className="w-2.5 h-2.5 animate-spin" />
                   ) : visibleFields.panNumber ? (
                     <EyeOff
                       size={11}
@@ -119,7 +120,7 @@ export function IdentityVerificationSection({
                   disabled={isLoadingField.aadhaarNumber}
                   className="text-muted hover:text-foreground hover:bg-surface-subtle px-1.5 py-0.5 rounded-md text-[10px] font-semibold flex items-center gap-1.5 cursor-pointer transition-all duration-150 group">
                   {isLoadingField.aadhaarNumber ? (
-                    <i className="pi pi-spin pi-spinner text-[10px]" />
+                    <Loader2 className="w-2.5 h-2.5 animate-spin" />
                   ) : visibleFields.aadhaarNumber ? (
                     <EyeOff
                       size={11}
@@ -160,7 +161,7 @@ export function IdentityVerificationSection({
                   disabled={isLoadingField.passportNumber}
                   className="text-muted hover:text-foreground hover:bg-surface-subtle px-1.5 py-0.5 rounded-md text-[10px] font-semibold flex items-center gap-1.5 cursor-pointer transition-all duration-150 group">
                   {isLoadingField.passportNumber ? (
-                    <i className="pi pi-spin pi-spinner text-[10px]" />
+                    <Loader2 className="w-2.5 h-2.5 animate-spin" />
                   ) : visibleFields.passportNumber ? (
                     <EyeOff
                       size={11}

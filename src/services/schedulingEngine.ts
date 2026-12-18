@@ -7,10 +7,24 @@ export interface ScheduleCalculationResult {
 }
 
 /**
- * Checks if a date falls on a weekend (Saturday = 6, Sunday = 0).
+ * Parses a YYYY-MM-DD string as UTC midnight so date arithmetic never shifts across timezones.
+ */
+function parseUtcDate(dateStr: string): Date {
+  const clean = String(dateStr || '').split('T')[0];
+  const [y, m, d] = clean.split('-').map(Number);
+  if (!y || !m || !d) return new Date(dateStr);
+  return new Date(Date.UTC(y, m - 1, d));
+}
+
+function formatUtcDate(d: Date): string {
+  return d.toISOString().split('T')[0];
+}
+
+/**
+ * Checks if a UTC date falls on a weekend (Saturday = 6, Sunday = 0).
  */
 export function isWeekend(d: Date): boolean {
-  const day = d.getDay();
+  const day = d.getUTCDay();
   return day === 0 || day === 6;
 }
 
@@ -18,45 +32,49 @@ export function isWeekend(d: Date): boolean {
  * Rolls date forward if it falls on Saturday or Sunday.
  */
 export function rollToNextWorkingDay(dateStr: string): string {
-  const d = new Date(dateStr + 'T00:00:00');
+  const d = parseUtcDate(dateStr);
   while (isWeekend(d)) {
-    d.setDate(d.getDate() + 1);
+    d.setUTCDate(d.getUTCDate() + 1);
   }
-  return d.toISOString().split('T')[0];
+  return formatUtcDate(d);
 }
 
 /**
- * Adds working days to a start date, skipping weekends.
+ * Adds (or subtracts when negative) working days to a start date, skipping weekends.
  */
 export function addWorkingDays(startDateStr: string, days: number): string {
-  const d = new Date(startDateStr + 'T00:00:00');
-  let added = 0;
-  while (added < days) {
-    d.setDate(d.getDate() + 1);
+  const d = parseUtcDate(startDateStr);
+  const step = days >= 0 ? 1 : -1;
+  let remaining = Math.abs(Math.trunc(days));
+  while (remaining > 0) {
+    d.setUTCDate(d.getUTCDate() + step);
     if (!isWeekend(d)) {
-      added++;
+      remaining--;
     }
   }
-  return d.toISOString().split('T')[0];
+  while (isWeekend(d)) {
+    d.setUTCDate(d.getUTCDate() + (step >= 0 ? 1 : -1));
+  }
+  return formatUtcDate(d);
 }
 
 /**
- * Difference in working days between two dates.
+ * Difference in working days between two dates (inclusive).
  */
 export function getWorkingDaysDiff(startStr: string, endStr: string): number {
-  const start = new Date(startStr + 'T00:00:00');
-  const end = new Date(endStr + 'T00:00:00');
+  const start = parseUtcDate(startStr);
+  const end = parseUtcDate(endStr);
   if (start > end) return 0;
 
   let count = 0;
-  const cur = new Date(start);
+  const cur = new Date(start.getTime());
   while (cur <= end) {
     if (!isWeekend(cur)) {
       count++;
     }
-    cur.setDate(cur.getDate() + 1);
+    cur.setUTCDate(cur.getUTCDate() + 1);
   }
-  return Math.max(1, count);
+  return count;
 }
 
 /**
@@ -125,13 +143,13 @@ export function calculateEarliestStart(
     case 'FF': {
       // Successor finishes after predecessor finishes + lag
       const targetFinish = addWorkingDays(predDue, lagDays);
-      // Derive start from finish
-      const targetDate = new Date(targetFinish + 'T00:00:00');
-      targetDate.setDate(targetDate.getDate() - (succDurationDays - 1));
-      return rollToNextWorkingDay(targetDate.toISOString().split('T')[0]);
+      return addWorkingDays(targetFinish, -(Math.max(1, succDurationDays) - 1));
     }
-    case 'SF':
-      return addWorkingDays(predStart, lagDays);
+    case 'SF': {
+      // Successor finishes after predecessor starts + lag
+      const targetFinish = addWorkingDays(predStart, lagDays);
+      return addWorkingDays(targetFinish, -(Math.max(1, succDurationDays) - 1));
+    }
   }
 }
 
@@ -167,6 +185,7 @@ export function runScheduler(
         const succ = taskMap.get(succId);
         if (!succ || !succ.startDate || !succ.dueDate) continue;
 
+        let maxEarliestAllowed = '';
         for (const dep of deps) {
           const pred = taskMap.get(dep.predecessorId);
           if (!pred || !pred.startDate || !pred.dueDate) continue;
@@ -178,20 +197,26 @@ export function runScheduler(
             dep.lagDays,
             succ.durationDays || 1
           );
+          if (!maxEarliestAllowed || earliestAllowed > maxEarliestAllowed) {
+            maxEarliestAllowed = earliestAllowed;
+          }
+        }
 
-          if (autoShiftMode === 'strict' || succ.startDate < earliestAllowed) {
-            if (succ.startDate !== earliestAllowed) {
-              const oldStart = succ.startDate;
-              succ.startDate = earliestAllowed;
-              succ.dueDate = addWorkingDays(earliestAllowed, (succ.durationDays || 1) - 1);
-              shiftedTasks.push({
-                id: succ.id,
-                title: succ.title,
-                oldStart,
-                newStart: succ.startDate,
-              });
-              hasChanges = true;
-            }
+        if (
+          maxEarliestAllowed &&
+          (autoShiftMode === 'strict' || succ.startDate < maxEarliestAllowed)
+        ) {
+          if (succ.startDate !== maxEarliestAllowed) {
+            const oldStart = succ.startDate;
+            succ.startDate = maxEarliestAllowed;
+            succ.dueDate = addWorkingDays(maxEarliestAllowed, Math.max(1, succ.durationDays || 1) - 1);
+            shiftedTasks.push({
+              id: succ.id,
+              title: succ.title,
+              oldStart,
+              newStart: succ.startDate,
+            });
+            hasChanges = true;
           }
         }
       }
@@ -236,8 +261,8 @@ export function runScheduler(
   if (maxProjectDate) {
     scheduledList.forEach((t) => {
       if (t.dueDate) {
-        const diff = getWorkingDaysDiff(t.dueDate, maxProjectDate) - 1;
-        t.totalFloatDays = Math.max(0, diff);
+        const diff = Math.max(0, getWorkingDaysDiff(t.dueDate, maxProjectDate) - 1);
+        t.totalFloatDays = diff;
         t.isCritical = t.totalFloatDays <= 0;
       }
     });

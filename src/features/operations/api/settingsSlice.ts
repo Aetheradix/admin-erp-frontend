@@ -1,20 +1,12 @@
 import { apiSlice } from '@/app/store/api/apiSlice';
+import {
+  useGetStorageStatusQuery,
+  type PaidBucketProvider,
+  type StoragePublicStatus,
+} from '@/app/store/api/uploadSlice';
 import type { StorageModeTier } from '@/utils/storageMode';
 
-export type PaidBucketProvider = 's3' | 'cloudinary' | 'sftp' | 'local';
-
-export interface StoragePublicStatus {
-  mode: StorageModeTier;
-  paidProvider: PaidBucketProvider;
-  allowUserModeChoice: boolean;
-  isGoogleDriveConfigured: boolean;
-  isPaidBucketConfigured: boolean;
-  isS3Configured: boolean;
-  isCloudinaryConfigured: boolean;
-  isSftpConfigured: boolean;
-  maxFileSizeBytes: number;
-  supportedTypes: string[];
-}
+export type { PaidBucketProvider, StoragePublicStatus };
 
 export interface StorageSettingsAdmin extends StoragePublicStatus {
   gdrive: {
@@ -110,27 +102,22 @@ export const settingSlice = apiSlice.injectEndpoints({
       },
       invalidatesTags: ['Settings'],
     }),
-    getPayrollSettings: builder.query<any, void>({
+    getPayrollSettings: builder.query<Record<string, unknown>, void>({
       query: () => '/settings/payroll',
-      transformResponse: (response: any) => response?.data ?? response,
+      transformResponse: (response: { data?: Record<string, unknown> } | Record<string, unknown>) =>
+        ('data' in response && response.data ? response.data : response) as Record<string, unknown>,
       providesTags: ['PayrollSettings'],
     }),
 
-    updatePayrollSettings: builder.mutation<any, any>({
+    updatePayrollSettings: builder.mutation<Record<string, unknown>, Record<string, unknown>>({
       query: (data) => ({
         url: '/settings/payroll',
         method: 'PUT',
         body: data,
       }),
-      transformResponse: (response: any) => response?.data ?? response,
+      transformResponse: (response: { data?: Record<string, unknown> } | Record<string, unknown>) =>
+        ('data' in response && response.data ? response.data : response) as Record<string, unknown>,
       invalidatesTags: ['PayrollSettings', 'Settings'],
-    }),
-
-    getStorageStatus: builder.query<StoragePublicStatus, void>({
-      query: () => '/settings/storage/status',
-      transformResponse: (response: { data?: StoragePublicStatus }) =>
-        (response?.data ?? response) as StoragePublicStatus,
-      providesTags: ['Settings'],
     }),
 
     getStorageSettings: builder.query<StorageSettingsAdmin, void>({
@@ -166,12 +153,13 @@ export const settingSlice = apiSlice.injectEndpoints({
   }),
 });
 
+export { useGetStorageStatusQuery };
+
 export const {
   useGetAutoApproveQuery,
   useUpdateAutoApproveMutation,
   useGetPayrollSettingsQuery,
   useUpdatePayrollSettingsMutation,
-  useGetStorageStatusQuery,
   useGetStorageSettingsQuery,
   useUpdateStorageSettingsMutation,
   useTestStorageConnectionMutation,

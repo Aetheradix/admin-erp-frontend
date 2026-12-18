@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { usePromoteToAdminMutation } from '../api/authApiSlice';
+import { KeyRound, ShieldCheck, XCircle } from 'lucide-react';
 import { AuthLayout } from '@/shared/components/layout/AuthLayout';
 import { showToast } from '@/shared/components/ui/composed/Toast.utils';
 import { Button } from '@/shared/components/ui/primitives/Button';
@@ -55,7 +56,7 @@ const AdminApproval = () => {
         {status === 'idle' && (
           <div className="space-y-6">
             <div className="w-16 h-16 bg-primary/10 rounded-2xl flex items-center justify-center text-primary mx-auto">
-              <i className="pi pi-key text-3xl" />
+              <KeyRound className="w-7 h-7" />
             </div>
             <div className="space-y-2">
               <h2 className="text-xl font-black text-foreground">
@@ -93,7 +94,7 @@ const AdminApproval = () => {
         {status === 'success' && (
           <div className="space-y-8">
             <div className="w-20 h-20 bg-emerald-500/10 rounded-4xl flex items-center justify-center text-emerald-500 mx-auto">
-              <i className="pi pi-shield text-4xl" />
+              <ShieldCheck className="w-10 h-10" />
             </div>
             <div className="space-y-4">
               <h2 className="text-2xl font-black text-white uppercase tracking-tight">
@@ -115,7 +116,7 @@ const AdminApproval = () => {
         {status === 'error' && (
           <div className="space-y-8">
             <div className="w-20 h-20 bg-rose-500/10 rounded-4xl flex items-center justify-center text-rose-500 mx-auto">
-              <i className="pi pi-times-circle text-4xl" />
+              <XCircle className="w-10 h-10" />
             </div>
             <div className="space-y-4">
               <h2 className="text-2xl font-black text-white uppercase tracking-tight">

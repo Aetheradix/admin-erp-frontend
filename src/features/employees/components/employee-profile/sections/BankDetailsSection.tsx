@@ -1,8 +1,9 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState } from 'react';
 import { CreditCard, Save, Eye, EyeOff, AlertTriangle, Cloud } from 'lucide-react';
 import { Input, Select, Form, Button } from 'antd';
 import type { BankDetails } from '@/services/employeeProfileService';
 import { isDataModified } from '@/utils/formDraftManager';
+import { showToast } from '@/shared/components/ui/composed/Toast.utils';
 
 interface Props {
   data?: BankDetails;
@@ -26,7 +27,7 @@ export function BankDetailsSection({
   const [form, setForm] = useState<BankDetails>({
     accountHolderName: '',
     accountNumber: '',
-    confirmAccountNumber: '',
+    confirmAccountNumber: data?.accountNumber || '',
     ifscCode: '',
     bankName: '',
     branchName: '',
@@ -34,21 +35,22 @@ export function BankDetailsSection({
     ...data,
   });
 
+  const [prevData, setPrevData] = useState<BankDetails | undefined>(data);
   const [showAccount, setShowAccount] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [accountMismatch, setAccountMismatch] = useState(false);
-  const isLocalChange = useRef(false);
 
-  useEffect(() => {
-    if (isLocalChange.current) {
-      isLocalChange.current = false;
-      return;
+  if (data !== prevData) {
+    setPrevData(data);
+    if (data) {
+      setForm({
+        ...data,
+        confirmAccountNumber: data.confirmAccountNumber ?? data.accountNumber ?? '',
+      });
     }
-    if (data) setForm({ ...data });
-  }, [data]);
+  }
 
   const set = (key: keyof BankDetails, val: string) => {
-    isLocalChange.current = true;
     setForm((prev) => {
       const next = { ...prev, [key]: val };
       if (key === 'accountNumber' || key === 'confirmAccountNumber') {
@@ -66,17 +68,29 @@ export function BankDetailsSection({
   };
 
   const handleSubmit = () => {
-    if (form.accountNumber !== form.confirmAccountNumber) {
+    const accountChanged = form.accountNumber !== (data?.accountNumber || '');
+    if ((accountChanged || form.confirmAccountNumber) && form.accountNumber !== form.confirmAccountNumber) {
       setAccountMismatch(true);
       return;
     }
-    const { confirmAccountNumber: _omit, ...bankData } = form;
+    const ifsc = (form.ifscCode || '').trim().toUpperCase();
+    if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)) {
+      showToast({
+        severity: 'error',
+        summary: 'Invalid IFSC Code',
+        detail: 'IFSC code must be 11 characters (e.g., SBIN0001234).',
+      });
+      return;
+    }
+    const bankData = { ...form, ifscCode: ifsc };
+    delete bankData.confirmAccountNumber;
     onSave(bankData as BankDetails);
   };
 
   const handleDraftClick = () => {
     if (onSaveDraft) {
-      const { confirmAccountNumber: _omit, ...bankData } = form;
+      const bankData = { ...form };
+      delete bankData.confirmAccountNumber;
       onSaveDraft(bankData as BankDetails);
     }
   };

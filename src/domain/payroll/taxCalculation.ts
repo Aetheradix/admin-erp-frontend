@@ -331,12 +331,9 @@ export function calculateTaxForEmployee(params: TaxInputParams): TaxCalculationR
   const calculatedEmployerNps = params.employerNps !== undefined ? params.employerNps : 0;
   const employerNpsDeduction = Math.min(calculatedEmployerNps, Math.round(basicSalary * 0.14));
 
-  // Determine statutory gross salary: if annualGrossSalary includes employer contributions (CTC), isolate gross.
-  const isCtcInput =
-    params.isCtc ??
-    (annualGrossSalary > 0 &&
-      annualGrossSalary >= basicSalary * 2 &&
-      (params.grossSalaryAnnual === undefined || params.grossSalaryAnnual === null));
+  // Determine statutory gross salary: only subtract employer contributions when caller explicitly indicates CTC
+  // (or when grossSalaryAnnual is explicitly provided separately from CTC).
+  const isCtcInput = Boolean(params.isCtc);
 
   const currentGrossSalary = isCtcInput
     ? Math.max(0, annualGrossSalary - employerPfDeduction - employerNpsDeduction)
@@ -352,9 +349,13 @@ export function calculateTaxForEmployee(params: TaxInputParams): TaxCalculationR
         ? 75000
         : 50000;
 
-  // Professional Tax (allowed under Old Regime)
+  // Professional Tax (allowed under Old Regime, capped at statutory Rs. 2,500 when defaulted)
   const professionalTax =
-    regime === 'Old Regime' ? (params.professionalTaxAnnual ?? 2500) + prevPt : 0;
+    regime === 'Old Regime'
+      ? params.professionalTaxAnnual !== undefined
+        ? Math.max(0, params.professionalTaxAnnual) + prevPt
+        : Math.min(2500, 2500 + prevPt)
+      : 0;
 
   // 80C & 80D (allowed only under Old Regime)
   const raw80C =
@@ -370,11 +371,15 @@ export function calculateTaxForEmployee(params: TaxInputParams): TaxCalculationR
   const hraExemption = regime === 'Old Regime' ? Math.max(0, params.hraExemption || 0) : 0;
   const otherExemptions = regime === 'Old Regime' ? Math.max(0, params.otherExemptions || 0) : 0;
 
+  // Section 80CCD(2) Employer NPS is deductible under both regimes if not already excluded from CTC
+  const npsDeductionFromGross = isCtcInput ? 0 : employerNpsDeduction;
+
   // Compute Statutory Deductions from Gross Income
   const totalExemptionsAndDeductions =
     regime === 'New Regime'
-      ? standardDeduction
+      ? standardDeduction + npsDeductionFromGross
       : standardDeduction +
+        npsDeductionFromGross +
         professionalTax +
         deduction80C +
         deduction80D +
@@ -480,7 +485,8 @@ export function generateMonthlyProjectionSchedule(
   basicPercent = 0.4,
   hraPercent = 0.2
 ): MonthlyPayScheduleRow[] {
-  const activeMonths = 12 - (joiningMonth - 1);
+  const safeJoiningMonth = Math.min(12, Math.max(1, Math.round(joiningMonth || 1)));
+  const activeMonths = 12 - (safeJoiningMonth - 1);
   const monthlyGross = Math.round(annualGross / 12);
   const monthlyBasic = Math.round(monthlyGross * basicPercent);
   const monthlyHra = Math.round(monthlyGross * hraPercent);
@@ -491,7 +497,7 @@ export function generateMonthlyProjectionSchedule(
 
   return FISCAL_MONTHS.map((monthName, idx) => {
     const fiscalMonthNum = idx + 1;
-    const isEmployed = fiscalMonthNum >= joiningMonth;
+    const isEmployed = fiscalMonthNum >= safeJoiningMonth;
 
     const gross = isEmployed ? monthlyGross : 0;
     const basic = isEmployed ? monthlyBasic : 0;

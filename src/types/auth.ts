@@ -25,6 +25,7 @@ export interface User {
   role: UserRole;
   image_url?: string;
   designation?: string;
+  employeeId?: string;
   employee_id?: string;
   employee_code?: string;
   employeeCode?: string;

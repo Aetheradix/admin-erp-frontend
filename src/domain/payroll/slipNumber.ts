@@ -242,8 +242,10 @@ export const getSlipRecordIdentity = (item: unknown): SlipRecordIdentity => {
   const periodYear = read('pay_period_year');
   if (!monthYear && periodMonth && periodYear) {
     const mIdx = Number(periodMonth) - 1;
-    const mName = MONTH_NAMES[mIdx] || 'OCTOBER';
-    monthYear = `${mName} ${periodYear}`;
+    const mName = Number.isInteger(mIdx) && mIdx >= 0 && mIdx < MONTH_NAMES.length ? MONTH_NAMES[mIdx] : '';
+    if (mName) {
+      monthYear = `${mName} ${periodYear}`;
+    }
   }
 
   return {

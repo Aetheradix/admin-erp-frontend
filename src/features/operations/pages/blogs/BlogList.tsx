@@ -10,6 +10,7 @@ import {
   Trash2,
   Sparkles,
   Inbox,
+  AlertTriangle,
 } from 'lucide-react';
 
 import { Column, DataTable } from '@/shared/components/ui/composed/DataTable';
@@ -175,7 +176,7 @@ export const BlogList = () => {
       total,
       published,
       drafts,
-      views: views > 0 ? `${views.toLocaleString()}` : `${total * 340 + 820}`,
+      views: views > 0 ? views.toLocaleString() : '0',
     };
   }, [blogs]);
 
@@ -223,7 +224,7 @@ export const BlogList = () => {
     return (
       <div className="flex flex-col items-center justify-center p-12 text-center rounded-[2.5rem] bg-error/5 border border-error/15 my-8 max-w-xl mx-auto">
         <div className="w-16 h-16 rounded-3xl bg-error/10 text-error flex items-center justify-center mb-4">
-          <i className="pi pi-exclamation-triangle text-2xl" />
+          <AlertTriangle className="w-7 h-7" />
         </div>
         <h3 className="text-lg font-black text-foreground mb-2">Connectivity Issue</h3>
         <p className="text-xs text-muted font-medium mb-6">
