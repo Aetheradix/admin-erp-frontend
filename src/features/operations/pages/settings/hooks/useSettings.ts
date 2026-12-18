@@ -14,6 +14,7 @@ import {
   resetAllSettings,
 } from '@/app/store/slices/settingsSlice';
 import { showToast } from '@/shared/components/ui/composed/Toast.utils';
+import { runThemeTransition } from '@/theme/themeTransition';
 
 export const LANGUAGES = [
   { label: 'English (US)', value: 'English (US)' },
@@ -111,7 +112,9 @@ export const useSettings = () => {
   };
 
   const updateDarkMode = (enabled: boolean) => {
-    dispatch(setDarkMode(enabled));
+    runThemeTransition(() => {
+      dispatch(setDarkMode(enabled));
+    });
     showToast({
       severity: 'info',
       summary: 'Appearance Mode',
@@ -148,7 +151,9 @@ export const useSettings = () => {
   };
 
   const handleResetSettings = () => {
-    dispatch(resetAllSettings());
+    runThemeTransition(() => {
+      dispatch(resetAllSettings());
+    });
   };
 
   return {

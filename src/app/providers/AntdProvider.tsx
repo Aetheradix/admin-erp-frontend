@@ -1,4 +1,4 @@
-import { type ReactNode, useMemo, useEffect } from 'react';
+import { type ReactNode, useMemo, useLayoutEffect, useEffect, useRef } from 'react';
 import { ConfigProvider, App } from 'antd';
 import {
   buildAntdTheme,
@@ -6,13 +6,24 @@ import {
   adjustHex,
   getAccentContrastColor,
 } from '@/theme/antdTheme';
-import { useAppSelector } from '@/app/store/hooks';
-import { selectAccentColor, selectDarkMode, selectDensity } from '@/app/store/slices/settingsSlice';
+import { useAppDispatch, useAppSelector } from '@/app/store/hooks';
+import {
+  selectAccentColor,
+  selectDarkMode,
+  selectDensity,
+  setDarkMode,
+} from '@/app/store/slices/settingsSlice';
+
+const THEME_TRANSITION_MS = 420;
 
 export const AntdProvider = ({ children }: { children: ReactNode }) => {
+  const dispatch = useAppDispatch();
   const darkMode = useAppSelector(selectDarkMode);
   const accentColor = useAppSelector(selectAccentColor);
   const density = useAppSelector(selectDensity);
+
+  const prevDarkModeRef = useRef<boolean>(darkMode);
+  const transitionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const safeAccent = /^#[0-9A-Fa-f]{6}$/.test(accentColor || '') ? accentColor : '#60A5FA';
 
@@ -21,10 +32,40 @@ export const AntdProvider = ({ children }: { children: ReactNode }) => {
     [safeAccent, darkMode]
   );
 
-  // Synchronize CSS design tokens globally across dark/light + accent choice
+  // Follow OS theme changes live until the user saves an explicit preference
   useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const handleChange = (e: MediaQueryListEvent) => {
+      try {
+        if (!localStorage.getItem('aether_settings')) {
+          dispatch(setDarkMode(e.matches));
+        }
+      } catch {
+        // ignore storage errors
+      }
+    };
+    media.addEventListener('change', handleChange);
+    return () => media.removeEventListener('change', handleChange);
+  }, [dispatch]);
+
+  // Synchronize CSS design tokens & trigger smooth 380ms theme transition in the same paint frame
+  useLayoutEffect(() => {
     const root = document.documentElement;
+    const themeChanged = prevDarkModeRef.current !== darkMode;
+    prevDarkModeRef.current = darkMode;
+
+    if (themeChanged && !root.classList.contains('vt-active')) {
+      root.classList.add('theme-transitioning');
+      if (transitionTimerRef.current) clearTimeout(transitionTimerRef.current);
+      transitionTimerRef.current = setTimeout(() => {
+        root.classList.remove('theme-transitioning');
+        transitionTimerRef.current = null;
+      }, THEME_TRANSITION_MS);
+    }
+
     root.setAttribute('data-theme', darkMode ? 'dark' : 'light');
+    root.style.colorScheme = darkMode ? 'dark' : 'light';
     root.setAttribute('data-density', density || 'compact');
 
     const { r, g, b } = hexToRgb(safeAccent);
@@ -50,6 +91,13 @@ export const AntdProvider = ({ children }: { children: ReactNode }) => {
     root.style.setProperty('--accent-light', soft);
     root.style.setProperty('--info', safeAccent);
   }, [darkMode, safeAccent, density]);
+
+  useEffect(
+    () => () => {
+      if (transitionTimerRef.current) clearTimeout(transitionTimerRef.current);
+    },
+    []
+  );
 
   return (
     <ConfigProvider theme={dynamicTheme}>
