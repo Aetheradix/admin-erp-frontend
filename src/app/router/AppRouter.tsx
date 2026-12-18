@@ -1,7 +1,9 @@
 import { Suspense } from 'react';
 import { Route, Routes, Navigate } from 'react-router-dom';
+import { Loader2 } from 'lucide-react';
 import { useAuth } from '@/features/auth';
-import { useSectionAccess } from '@/features/permissions';
+import { usePermission, useSectionAccess } from '@/features/permissions';
+import { isSuperAdmin, isAdminRole } from '@/domain/permissions';
 import {
   AnalyticsModule,
   AttendanceModule,
@@ -36,7 +38,7 @@ import {
 const ContentLoadingFallback = () => (
   <div className="w-full h-64 flex flex-col items-center justify-center gap-3 animate-in fade-in duration-200">
     <div className="w-10 h-10 rounded-2xl bg-primary/10 flex items-center justify-center text-primary">
-      <i className="pi pi-spin pi-spinner text-xl" />
+      <Loader2 className="w-5 h-5 animate-spin" />
     </div>
     <span className="text-[11px] font-bold text-muted uppercase tracking-wider">
       Loading page...
@@ -46,9 +48,12 @@ const ContentLoadingFallback = () => (
 
 const AppRouter = () => {
   const { user } = useAuth();
+  const { hasPermission, isSuperadmin } = usePermission();
 
   // Feature-section access resolved once per user (see docs/CLEAN_ARCHITECTURE.md).
   const allowedMap = useSectionAccess();
+  const canViewAnalytics =
+    isSuperadmin || isSuperAdmin(user) || isAdminRole(user?.role) || hasPermission('report:view');
 
   return (
     <Suspense fallback={<ContentLoadingFallback />}>
@@ -140,7 +145,7 @@ const AppRouter = () => {
         />
         <Route
           path="/analytics/*"
-          element={user?.role === 'Admin' ? <AnalyticsModule /> : <Navigate to="/" replace />}
+          element={canViewAnalytics ? <AnalyticsModule /> : <Navigate to="/" replace />}
         />
         <Route
           path="/guest-pass/*"
@@ -152,6 +157,7 @@ const AppRouter = () => {
         <Route path="/hiring-team/*" element={<HiringTeamModule />} />
         <Route path="/settings/*" element={<SettingsModule />} />
         <Route path="/403" element={<Forbidden403Page />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Suspense>
   );

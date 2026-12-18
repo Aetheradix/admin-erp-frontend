@@ -85,7 +85,6 @@ export function ReceiptPreviewBox({
 
   useEffect(() => {
     if (!rawUrl) {
-      setState({ src: '', kind: 'unknown', loading: false, failed: false });
       return;
     }
 
@@ -93,14 +92,13 @@ export function ReceiptPreviewBox({
     let objectUrlToRevoke: string | null = null;
     const hintIsPdf = isPdfAsset(rawUrl, mimetype, filename);
 
-    setState({
-      src: resolvedPrimary,
-      kind: hintIsPdf ? 'pdf' : 'image',
-      loading: true,
-      failed: false,
-    });
-
     const loadPreview = async () => {
+      setState({
+        src: resolvedPrimary,
+        kind: hintIsPdf ? 'pdf' : 'image',
+        loading: true,
+        failed: false,
+      });
       // Handle data URLs safely (Chrome blocks data:application/pdf inside <iframe> unless converted to blob:)
       if (rawUrl.startsWith('data:')) {
         const converted = dataUrlToBlob(rawUrl);

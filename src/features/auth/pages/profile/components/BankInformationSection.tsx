@@ -6,6 +6,7 @@ import {
   EyeOff,
   Hash,
   Landmark,
+  Loader2,
   User,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -95,7 +96,7 @@ export function BankInformationSection({
                 disabled={isLoading}
                 className="text-muted hover:text-foreground hover:bg-surface-subtle px-1.5 py-0.5 rounded-md text-[10px] font-semibold flex items-center gap-1.5 cursor-pointer transition-all duration-150 group">
                 {isLoading ? (
-                  <i className="pi pi-spin pi-spinner text-[10px]" />
+                  <Loader2 className="w-2.5 h-2.5 animate-spin" />
                 ) : isVisible ? (
                   <EyeOff
                     size={11}

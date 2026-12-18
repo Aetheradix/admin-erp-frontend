@@ -80,11 +80,12 @@ export function CompanyCalendarStudio({ isAdmin }: { isAdmin: boolean }) {
       });
       setShowNewCalModal(false);
       createCalForm.resetFields();
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const msg = (err as { data?: { message?: string } } | null)?.data?.message;
       showToast({
         severity: 'error',
         summary: 'Failed',
-        detail: err?.data?.message || 'Failed to create calendar',
+        detail: msg || 'Failed to create calendar',
       });
     }
   };
@@ -114,11 +115,12 @@ export function CompanyCalendarStudio({ isAdmin }: { isAdmin: boolean }) {
       });
       setShowNewHolidayModal(false);
       addHolidayForm.resetFields();
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const msg = (err as { data?: { message?: string } } | null)?.data?.message;
       showToast({
         severity: 'error',
         summary: 'Failed',
-        detail: err?.data?.message || 'Failed to add holiday',
+        detail: msg || 'Failed to add holiday',
       });
     }
   };
@@ -158,11 +160,12 @@ export function CompanyCalendarStudio({ isAdmin }: { isAdmin: boolean }) {
         detail: `Holiday "${values.name}" updated successfully`,
       });
       setEditingHoliday(null);
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const msg = (err as { data?: { message?: string } } | null)?.data?.message;
       showToast({
         severity: 'error',
         summary: 'Failed',
-        detail: err?.data?.message || 'Failed to update holiday',
+        detail: msg || 'Failed to update holiday',
       });
     }
   };
@@ -175,11 +178,12 @@ export function CompanyCalendarStudio({ isAdmin }: { isAdmin: boolean }) {
         summary: 'Removed',
         detail: `Holiday "${holidayName}" removed from calendar`,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const msg = (err as { data?: { message?: string } } | null)?.data?.message;
       showToast({
         severity: 'error',
         summary: 'Failed',
-        detail: err?.data?.message || 'Could not delete holiday',
+        detail: msg || 'Could not delete holiday',
       });
     }
   };
@@ -189,19 +193,21 @@ export function CompanyCalendarStudio({ isAdmin }: { isAdmin: boolean }) {
       await deleteCalendar(id).unwrap();
       showToast({ severity: 'info', summary: 'Deleted', detail: `Calendar "${calName}" deleted` });
       setActiveCalId(null);
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const msg = (err as { data?: { message?: string } } | null)?.data?.message;
       showToast({
         severity: 'error',
         summary: 'Failed',
-        detail: err?.data?.message || 'Failed to delete calendar',
+        detail: msg || 'Failed to delete calendar',
       });
     }
   };
 
   // Filtered Holidays
+  const calendarHolidays = activeCalendar?.holidays;
   const filteredHolidays = useMemo(() => {
-    if (!activeCalendar?.holidays) return [];
-    return activeCalendar.holidays.filter((h) => {
+    if (!calendarHolidays) return [];
+    return calendarHolidays.filter((h) => {
       const matchesSearch =
         searchQuery === '' ||
         h.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -209,7 +215,7 @@ export function CompanyCalendarStudio({ isAdmin }: { isAdmin: boolean }) {
       const matchesType = filterType === 'ALL' || h.holiday_type === filterType;
       return matchesSearch && matchesType;
     });
-  }, [activeCalendar?.holidays, searchQuery, filterType]);
+  }, [calendarHolidays, searchQuery, filterType]);
 
   const formatHolidayDate = (dateStr: string) => {
     try {

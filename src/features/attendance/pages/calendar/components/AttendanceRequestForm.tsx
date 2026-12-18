@@ -3,7 +3,7 @@ import { Button } from '@/shared/components/ui/primitives/Button';
 import { Select } from '@/shared/components/ui/primitives/Select';
 import { Textarea } from '@/shared/components/ui/primitives/Textarea';
 import { Calendar } from '@/shared/components/ui/primitives/Calendar';
-import { AlertCircle } from 'lucide-react';
+import { AlertCircle, Loader2 } from 'lucide-react';
 import { useState } from 'react';
 
 interface AttendanceRequestFormProps {
@@ -156,7 +156,7 @@ export const AttendanceRequestForm = ({
           onClick={handleApply}
           disabled={isSubmitting}
           className="px-10! h-12 rounded-2xl! font-black tracking-wide shadow-lg shadow-primary/20 flex items-center gap-2">
-          {isSubmitting && <i className="pi pi-spin pi-spinner text-sm" />}
+          {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
           <span>{isSubmitting ? 'Submitting...' : 'Submit Request'}</span>
         </Button>
       </div>

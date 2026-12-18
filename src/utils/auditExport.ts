@@ -148,12 +148,20 @@ function downloadFile(content: BlobPart, filename: string, mimeType: string) {
 }
 
 /**
+ * Neutralizes spreadsheet formula injection when cells start with =, +, -, @, tab, or CR.
+ */
+function neutralizeFormulaCell(raw: string): string {
+  return /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+}
+
+/**
  * Exports data into standard RFC 4180 CSV with UTF-8 BOM so Excel opens it with proper characters.
  */
 export function exportToCsv({ filename, headers, rows }: ExportDataOptions): void {
   const escapeCell = (val: string | number | boolean | null | undefined): string => {
     if (val === null || val === undefined) return '""';
-    const str = String(val).replace(/"/g, '""');
+    const neutralized = neutralizeFormulaCell(String(val));
+    const str = neutralized.replace(/"/g, '""');
     return `"${str}"`;
   };
 
@@ -181,7 +189,7 @@ export function exportToExcel({
 }: ExportDataOptions): void {
   const sanitize = (val: string | number | boolean | null | undefined): string => {
     if (val === null || val === undefined) return '';
-    return String(val)
+    return neutralizeFormulaCell(String(val))
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')

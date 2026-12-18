@@ -27,7 +27,7 @@ export function PageAccessPanel({ moduleItem, triggerRect, onClose }: PageAccess
   const [searchQuery, setSearchQuery] = useState('');
 
   // Target role tab – default to 'Employee' as that is what admins configure most
-  const [selectedRole, setSelectedRole] = useState<string>('Employee');
+  const [userSelectedRole, setUserSelectedRole] = useState<string>('Employee');
 
   const { data: rolesData, isLoading: rolesLoading } = useGetRolesQuery();
 
@@ -53,28 +53,26 @@ export function PageAccessPanel({ moduleItem, triggerRect, onClose }: PageAccess
     return AVAILABLE_ROLES;
   }, [rolesData]);
 
-  // Sync selectedRole with backend roles once loaded
-  useEffect(() => {
-    if (rolesData?.data && rolesData.data.length > 0) {
-      const match = rolesData.data.some(
-        (r) => normalizeRole(r.name) === normalizeRole(selectedRole) || r.name === selectedRole
-      );
-      if (!match) {
-        const emp = rolesData.data.find((r) => normalizeRole(r.name) === 'Employee');
-        const nonSuper = rolesData.data.find(
-          (r) =>
-            !r.name
-              .toLowerCase()
-              .replace(/[\s_-]/g, '')
-              .includes('superadmin')
-        );
-        const fallback = emp || nonSuper || rolesData.data[0];
-        if (fallback) {
-          setSelectedRole(fallback.name);
-        }
-      }
-    }
-  }, [rolesData?.data]);
+  // Derive active selectedRole safely against loaded backend roles without effect-driven setState
+  const selectedRole = useMemo(() => {
+    if (userSelectedRole === 'ALL') return 'ALL';
+    if (!rolesData?.data || rolesData.data.length === 0) return userSelectedRole;
+    const match = rolesData.data.some(
+      (r) =>
+        normalizeRole(r.name) === normalizeRole(userSelectedRole) || r.name === userSelectedRole
+    );
+    if (match) return userSelectedRole;
+    const emp = rolesData.data.find((r) => normalizeRole(r.name) === 'Employee');
+    const nonSuper = rolesData.data.find(
+      (r) =>
+        !r.name
+          .toLowerCase()
+          .replace(/[\s_-]/g, '')
+          .includes('superadmin')
+    );
+    return (emp || nonSuper || rolesData.data[0])?.name || userSelectedRole;
+  }, [rolesData, userSelectedRole]);
+  const setSelectedRole = setUserSelectedRole;
 
   // Determine the target pages to configure:
   // If module has children, configure each child page.
@@ -106,27 +104,18 @@ export function PageAccessPanel({ moduleItem, triggerRect, onClose }: PageAccess
   });
 
   // Calculate popover positioning near the trigger
-  const [position, setPosition] = useState<{ top: number; left: number }>({
-    top: 80,
-    left: 280,
-  });
-
-  useEffect(() => {
-    if (triggerRect) {
-      const isMobile = window.innerWidth < 1024;
-      if (isMobile) return;
-
-      const panelHeight = 560;
-      const windowHeight = window.innerHeight;
-      let top = triggerRect.top - 20;
-
-      if (top + panelHeight > windowHeight - 20) {
-        top = Math.max(20, windowHeight - panelHeight - 20);
-      }
-
-      const left = Math.min(triggerRect.right + 14, window.innerWidth - 500);
-      setPosition({ top, left });
+  const position = useMemo<{ top: number; left: number }>(() => {
+    if (!triggerRect || typeof window === 'undefined' || window.innerWidth < 1024) {
+      return { top: 80, left: 280 };
     }
+    const panelHeight = 560;
+    const windowHeight = window.innerHeight;
+    let top = triggerRect.top - 20;
+    if (top + panelHeight > windowHeight - 20) {
+      top = Math.max(20, windowHeight - panelHeight - 20);
+    }
+    const left = Math.min(triggerRect.right + 14, window.innerWidth - 500);
+    return { top, left };
   }, [triggerRect]);
 
   // Close on outside click or Escape

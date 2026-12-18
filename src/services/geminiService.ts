@@ -144,11 +144,9 @@ export async function sendGeminiPrompt(
   // Try live Google Gemini API endpoints
   for (const modelName of SUPPORTED_MODELS) {
     try {
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(
-        keyToUse
-      )}`;
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent`;
 
-      let body: any = {
+      const body = {
         system_instruction: {
           parts: [{ text: SYSTEM_INSTRUCTION }],
         },

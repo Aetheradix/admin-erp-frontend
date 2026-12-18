@@ -1,9 +1,10 @@
 import { Avatar, Progress, Space, Tooltip } from 'antd';
-import { Menu, Settings, Sparkles } from 'lucide-react';
+import { Menu, Search, Settings, Sparkles } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { useNavigate } from 'react-router-dom';
 import { SearchBar } from '@/shared/components/ui/composed/SearchBar';
 import { useGlobalSearch } from '@/hooks/useGlobalSearch';
+import { resolveImageUrl } from '@/utils/imageUrl';
 import { EventNotificationDropdown } from './EventNotificationDropdown';
 import { ThemeToggle } from './ThemeToggle';
 
@@ -51,15 +52,15 @@ export default function Header({
             selectItem={search.selectItem}
           />
         </div>
-        {/* <Tooltip title="Search (Ctrl+K)" mouseEnterDelay={0.3}>
+        <Tooltip title="Search (Ctrl+K)" mouseEnterDelay={0.3}>
           <button
             type="button"
-            onClick={search.open}
+            onClick={search.isOpen ? search.close : search.open}
             aria-label="Search"
             className="erp-icon-btn md:hidden shrink-0">
             <Search size={17} />
           </button>
-        </Tooltip> */}
+        </Tooltip>
       </div>
 
       <Space size={6} className="ml-3 shrink-0 items-center">
@@ -120,8 +121,8 @@ export default function Header({
             <Avatar
               size={28}
               src={
-                user?.image_url ||
-                `https://api.dicebear.com/7.x/notionists/svg?seed=${user?.username || 'Felix'}`
+                resolveImageUrl(user?.image_url) ||
+                `https://api.dicebear.com/7.x/notionists/svg?seed=${encodeURIComponent(user?.username || 'Felix')}`
               }
             />
           </button>

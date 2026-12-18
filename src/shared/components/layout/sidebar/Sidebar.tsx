@@ -17,6 +17,7 @@ import {
   isSuperAdmin,
   getUserRoles,
   normalizeRole,
+  getRouteRequiredPermission,
 } from '@/domain/permissions/pageAccess';
 import {
   getStoredPagePermissions,
@@ -36,25 +37,6 @@ interface SidebarProps {
 }
 
 const NAV_CATEGORIES = ['OVERVIEW', 'MANAGEMENT', 'SYSTEM'] as const;
-
-const ROUTE_RBAC_MAP: Record<string, string> = {
-  '/users': 'user:view',
-  '/org/approvals': 'user:view',
-  '/org': 'organization:view',
-  '/teams': 'team:view',
-  '/staff': 'user:view',
-  '/settings/roles': 'role:view',
-  '/settings/audit-log': 'audit:view',
-  '/finance/payroll': 'payroll:view',
-  '/finance/invoices': 'invoice:view',
-  '/finance/expenses': 'expense:view',
-  '/finance/audit': 'finance:manage',
-  '/tasks': 'task:view',
-  '/inventory': 'inventory:view',
-  '/events': 'event:view',
-  '/resource-booking': 'resource:view',
-  '/benefits-perks': 'perk:view',
-};
 
 const isPathActive = (path: string, currentPath: string) =>
   path === '/' ? currentPath === '/' : currentPath === path || currentPath.startsWith(path + '/');
@@ -88,7 +70,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
   const handleLogout = async () => {
     try {
       await logout();
-      navigate('/login');
+      navigate('/auth/login');
     } catch (error) {
       console.error('Logout failed:', error);
     }
@@ -157,11 +139,16 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
     };
   })();
 
+  interface StoredRoleEntry {
+    name?: string;
+    permissions?: Record<string, boolean>;
+  }
+
   const erpRoles = (() => {
     const saved = localStorage.getItem('erp_roles');
     if (saved) {
       try {
-        return JSON.parse(saved) as any[];
+        return JSON.parse(saved) as StoredRoleEntry[];
       } catch {
         // fall through
       }
@@ -200,11 +187,16 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
 
   const empProfile = useMemo<ProfileCompletionData | null>(() => {
     if (!user) return null;
+    void profileRefresh;
+    void configVersion;
     const byEmail = user.email ? getEmployeeProfile(user.email) : null;
     return byEmail ?? (user.id ? getEmployeeProfile(user.id) : null);
-  }, [user?.id, user?.email, profileRefresh, configVersion]);
+  }, [user, profileRefresh, configVersion]);
 
-  const formConfig = useMemo(() => getFormConfiguration(), [configVersion]);
+  const formConfig = useMemo(() => {
+    void configVersion;
+    return getFormConfiguration();
+  }, [configVersion]);
 
   const isProfileComplete = useMemo(() => {
     if (!empProfile) return false;
@@ -274,6 +266,19 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
       ? filteredNavItems.slice(0, sectionConfig.maxSections)
       : filteredNavItems;
 
+  const storedPagePermissions = getStoredPagePermissions();
+  const canAccessRoute = (routePath: string, defaultRoles?: readonly string[]) => {
+    const rbacPerm = getRouteRequiredPermission(routePath);
+    if (rbacPerm) {
+      if (!hasPermission(rbacPerm)) return false;
+      if (Array.isArray(storedPagePermissions[routePath])) {
+        return canAccessPage(routePath, user, storedPagePermissions, defaultRoles?.map(String));
+      }
+      return true;
+    }
+    return canAccessPage(routePath, user, storedPagePermissions, defaultRoles?.map(String));
+  };
+
   // 2. Filter children and parent modules based on Page Access Permissions and RBAC
   const navItemsWithBadge = slicedNavItems
     .map((item) => {
@@ -291,12 +296,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
       // If module has sub-pages, filter each child by canAccessPage and RBAC
       if (item.children && item.children.length > 0) {
         const allowedChildren = item.children
-          .filter((child) => {
-            if (ROUTE_RBAC_MAP[child.path]) {
-              return hasPermission(ROUTE_RBAC_MAP[child.path]);
-            }
-            return canAccessPage(child.path, user, getStoredPagePermissions(), child.roles?.map(String));
-          })
+          .filter((child) => canAccessRoute(child.path, child.roles))
           .map((child) => ({
             ...child,
             badge: child.path === '/org/approvals' ? pendingUsersCount : undefined,
@@ -326,17 +326,11 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
           return true;
         }
         // If all sub-pages were restricted, check if the parent path itself is explicitly accessible
-        if (ROUTE_RBAC_MAP[item.path]) {
-          return hasPermission(ROUTE_RBAC_MAP[item.path]);
-        }
-        return canAccessPage(item.path, user, getStoredPagePermissions(), item.roles?.map(String));
+        return canAccessRoute(item.path, item.roles);
       }
 
       // Single-page module (no sub-pages, e.g. Tasks, Blogs, Gallery):
-      if (ROUTE_RBAC_MAP[item.path]) {
-        return hasPermission(ROUTE_RBAC_MAP[item.path]);
-      }
-      return canAccessPage(item.path, user, getStoredPagePermissions(), item.roles?.map(String));
+      return canAccessRoute(item.path, item.roles);
     });
 
   // Follow the route: open the module that owns the active page.

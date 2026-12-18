@@ -16,6 +16,7 @@ import { getRelevantHappeningEvent, useEventClock, useGetEventsQuery } from '@/f
 // eslint-disable-next-line no-restricted-imports -- TRANSITIONAL: shared layout composes feature widgets until this composition moves into the app layer
 import { PageAccessGuard } from '@/app/guards/PageAccessGuard';
 import { useAuth } from '@/hooks/useAuth';
+import { usePermission } from '@/hooks/usePermission';
 import {
   getEmployeeProfile,
   getFormConfiguration,
@@ -34,14 +35,23 @@ export default function AppLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useAuth();
+  const { hasPermission } = usePermission();
   const [isSidebarOpen, setIsSidebarOpen] = useState(() => window.innerWidth >= 1024);
   const [isCopilotOpen, setIsCopilotOpen] = useState(false);
   const [showBanner, setShowBanner] = useState(true);
   const [dismissedEventId, setDismissedEventId] = useState<string | null>(null);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
-  const [isWelcomeModalOpen, setIsWelcomeModalOpen] = useState(false);
+  const [welcomeDismissed, setWelcomeDismissed] = useState(
+    () => sessionStorage.getItem('new_user_welcome_dismissed') === 'true'
+  );
   const [profileRefresh, setProfileRefresh] = useState(0);
   const toggleSidebar = () => setIsSidebarOpen(!isSidebarOpen);
+
+  const isWelcomeModalOpen =
+    Boolean(user) &&
+    !welcomeDismissed &&
+    sessionStorage.getItem('newly_invited_user_onboarded') === 'true' &&
+    location.pathname !== '/profile-completion';
 
   useEffect(() => {
     const handleUpdate = () => setProfileRefresh((p) => p + 1);
@@ -73,17 +83,9 @@ export default function AppLayout() {
 
   const isProfileIncomplete = profilePct < 100;
 
-  // ONLY show welcome popup for newly invited users coming from onboarding flow!
-  useEffect(() => {
-    const isNewlyInvited = sessionStorage.getItem('newly_invited_user_onboarded') === 'true';
-    const isDismissed = sessionStorage.getItem('new_user_welcome_dismissed') === 'true';
-
-    if (user && isNewlyInvited && !isDismissed && location.pathname !== '/profile-completion') {
-      setIsWelcomeModalOpen(true);
-    }
-  }, [user, location.pathname]);
-
-  const { data: events = [] } = useGetEventsQuery();
+  const { data: events = [] } = useGetEventsQuery(undefined, {
+    skip: !user?.id || !hasPermission('event:view'),
+  });
   const eventNow = useEventClock(events);
   const activeEvent = useMemo(
     () => getRelevantHappeningEvent(events, eventNow),
@@ -207,9 +209,7 @@ export default function AppLayout() {
         <GlobalBreadcrumb />
 
         <main className="app-main flex-1 min-w-0 overflow-y-auto p-3 sm:p-5 lg:p-6 bg-background custom-scrollbar">
-          <div
-            key={location.key}
-            className="app-page-content min-w-0 max-w-full mx-auto animate-in fade-in slide-in-from-bottom-2 duration-200">
+          <div className="app-page-content min-w-0 max-w-full mx-auto animate-in fade-in slide-in-from-bottom-2 duration-200">
             <PageAccessGuard>
               <Outlet />
             </PageAccessGuard>
@@ -225,7 +225,7 @@ export default function AppLayout() {
         userRole={user?.role}
         department={user?.department}
         onClose={() => {
-          setIsWelcomeModalOpen(false);
+          setWelcomeDismissed(true);
           sessionStorage.setItem('new_user_welcome_dismissed', 'true');
         }}
       />

@@ -40,12 +40,13 @@ export const TeamAvailabilityCard: React.FC = () => {
   };
   */
 
-  const members: TeamMemberAvailability[] = data?.members ?? [];
+  const members: TeamMemberAvailability[] = useMemo(() => data?.members ?? [], [data?.members]);
 
   // Filter ALL colleagues currently on break for the hero MS Teams presence section
   const onBreakMembers = useMemo(() => {
-    return data?.active_breaks && data.active_breaks.length > 0
-      ? data.active_breaks
+    const activeBreaks = data?.active_breaks;
+    return activeBreaks && activeBreaks.length > 0
+      ? activeBreaks
       : members.filter((m) => m.availability_status === 'ON_BREAK');
   }, [data?.active_breaks, members]);
 

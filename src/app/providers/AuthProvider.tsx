@@ -1,10 +1,11 @@
-import { useState, useEffect, useCallback, type ReactNode } from 'react';
+import { useState, useEffect, useCallback, useRef, type ReactNode } from 'react';
 import {
   useLoginMutation,
   useLogoutMutation,
   useLazyGetMyPermissionsQuery,
 } from '@/features/auth';
 import type { User, LoginCredentials, TeamScope } from '@/types/auth';
+import type { UserRole } from '@/config/navItems';
 import {
   aggregateRolePermissions,
   matchesPermission,
@@ -12,10 +13,15 @@ import {
   extractUserRoles,
 } from '@/domain/permissions/rbac';
 import { getStoredRoleDefinitions } from '@/infrastructure/permissions/permissionStorage';
+import { useAppDispatch } from '@/app/store/hooks';
+import { apiSlice } from '@/app/store/api/apiSlice';
+import { clearAllConversationPassphrases } from '@/utils/chatCrypto';
 
 import { AuthContext } from './AuthContext.base';
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
+  const dispatch = useAppDispatch();
+
   const [isAuthenticated, setIsAuthenticated] = useState(() => {
     const token = localStorage.getItem('token');
     const savedUser = localStorage.getItem('user');
@@ -26,7 +32,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const savedUser = localStorage.getItem('user');
     if (savedUser && savedUser !== 'undefined') {
       try {
-        return JSON.parse(savedUser);
+        return JSON.parse(savedUser) as User;
       } catch {
         return null;
       }
@@ -34,12 +40,17 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     return null;
   });
 
+  const userRef = useRef<User | null>(user);
+  useEffect(() => {
+    userRef.current = user;
+  }, [user]);
+
   const [permissions, setPermissions] = useState<string[]>(() => {
     try {
       const savedUserStr = localStorage.getItem('user');
-      const savedUser = savedUserStr ? JSON.parse(savedUserStr) : null;
+      const savedUser = savedUserStr ? (JSON.parse(savedUserStr) as User) : null;
       const saved = localStorage.getItem('erp_permissions');
-      const directPerms = saved ? JSON.parse(saved) : [];
+      const directPerms = saved ? (JSON.parse(saved) as string[]) : [];
       if (savedUser) {
         const userRoles = extractUserRoles(savedUser);
         return aggregateRolePermissions(userRoles, getStoredRoleDefinitions(), directPerms);
@@ -53,9 +64,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [roles, setRoles] = useState<string[]>(() => {
     try {
       const savedUserStr = localStorage.getItem('user');
-      const savedUser = savedUserStr ? JSON.parse(savedUserStr) : null;
+      const savedUser = savedUserStr ? (JSON.parse(savedUserStr) as User) : null;
       const saved = localStorage.getItem('erp_roles_list');
-      const parsedRoles = saved ? JSON.parse(saved) : [];
+      const parsedRoles = saved ? (JSON.parse(saved) as string[]) : [];
       if (savedUser) {
         const userRoles = extractUserRoles(savedUser).map((r) => r.name);
         return Array.from(new Set([...parsedRoles, ...userRoles]));
@@ -69,7 +80,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [teamScopes, setTeamScopes] = useState<TeamScope[]>(() => {
     try {
       const saved = localStorage.getItem('erp_team_scopes');
-      return saved ? JSON.parse(saved) : [];
+      return saved ? (JSON.parse(saved) as TeamScope[]) : [];
     } catch {
       return [];
     }
@@ -79,7 +90,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     try {
       const savedUserStr = localStorage.getItem('user');
       if (savedUserStr) {
-        const parsed = JSON.parse(savedUserStr);
+        const parsed = JSON.parse(savedUserStr) as User;
         return isUserSuperadmin(parsed) || localStorage.getItem('erp_is_superadmin') === 'true';
       }
     } catch {
@@ -94,6 +105,35 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [logoutApi] = useLogoutMutation();
   const [fetchMyPermissionsTrigger] = useLazyGetMyPermissionsQuery();
 
+  const clearLocalAuthState = useCallback(() => {
+    try {
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+      localStorage.removeItem('aether_last_activity');
+      localStorage.removeItem('erp_permissions');
+      localStorage.removeItem('erp_roles_list');
+      localStorage.removeItem('erp_team_scopes');
+      localStorage.removeItem('erp_is_superadmin');
+
+      Object.keys(sessionStorage).forEach((k) => {
+        if (k.startsWith('aether_form_draft_')) {
+          sessionStorage.removeItem(k);
+        }
+      });
+    } catch {
+      // Ignore storage access errors in restricted frames
+    }
+
+    clearAllConversationPassphrases();
+    setIsAuthenticated(false);
+    setUser(null);
+    setPermissions([]);
+    setRoles([]);
+    setTeamScopes([]);
+    setIsSuperadmin(false);
+    dispatch(apiSlice.util.resetApiState());
+  }, [dispatch]);
+
   const fetchPermissions = useCallback(async () => {
     const token = localStorage.getItem('token');
     if (!token) return;
@@ -101,21 +141,24 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     try {
       const result = await fetchMyPermissionsTrigger().unwrap();
       if (result && result.data) {
-        const rawPerms = result.data.permissions || [];
-        const roleList = result.data.roles || [];
-        const scopes = result.data.teamScopes || [];
+        const rawPerms = (result.data.permissions || []) as string[];
+        const roleList = (result.data.roles || []) as string[];
+        const scopes = (result.data.teamScopes || []) as TeamScope[];
+        const currentUser = userRef.current;
 
-        // Extract all roles assigned to user
-        const assignedRoleList = extractUserRoles(result.data.user || user);
+        const assignedRoleList = extractUserRoles(result.data.user || currentUser);
         const combinedRoles = Array.from(
           new Set([...roleList, ...assignedRoleList.map((r) => r.name)])
         );
 
-        // Aggregate permissions across all assigned roles into a union
-        const effectivePerms = aggregateRolePermissions(combinedRoles, getStoredRoleDefinitions(), rawPerms);
+        const effectivePerms = aggregateRolePermissions(
+          combinedRoles,
+          getStoredRoleDefinitions(),
+          rawPerms
+        );
         const superadmin =
           Boolean(result.data.isSuperadmin) ||
-          isUserSuperadmin(result.data.user || user, combinedRoles);
+          isUserSuperadmin(result.data.user || currentUser, combinedRoles);
 
         setPermissions(effectivePerms);
         setRoles(combinedRoles);
@@ -127,67 +170,73 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         localStorage.setItem('erp_team_scopes', JSON.stringify(scopes));
         localStorage.setItem('erp_is_superadmin', String(superadmin));
 
-        // Always sync combined roles into AuthContext user and localStorage
         setUser((prev) => {
           if (!prev) return prev;
           const roleObjs = combinedRoles.map((rName) => ({
             id: rName,
             name: rName,
           }));
+          const apiUser = (result.data.user || {}) as Partial<User>;
           const updated: User = {
             ...prev,
-            ...(result.data.user || {}),
-            role: (prev.role || combinedRoles[0] || 'Employee') as any,
-            roles: roleObjs as any,
-            employeeId:
-              result.data.user?.employee_code ||
-              result.data.user?.employeeId ||
-              (prev as any)?.employeeId,
-            employee_id:
-              result.data.user?.employee_code ||
-              result.data.user?.employee_id ||
-              (prev as any)?.employee_id,
+            ...apiUser,
+            role: (prev.role || combinedRoles[0] || 'Employee') as UserRole,
+            roles: roleObjs,
+            employeeId: apiUser.employee_code || apiUser.employeeId || prev.employeeId,
+            employee_id: apiUser.employee_code || apiUser.employee_id || prev.employee_id,
           };
           try {
             localStorage.setItem('user', JSON.stringify(updated));
-          } catch {}
+          } catch {
+            // Ignore quota errors
+          }
           return updated;
         });
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.warn('[RBAC] Could not fetch permissions from /me/permissions:', err);
-      // Reset permissions if server rejected verification
-      if (err?.status === 401 || err?.status === 403) {
+      const status =
+        err && typeof err === 'object' && 'status' in err
+          ? (err as { status?: number }).status
+          : undefined;
+      if (status === 401 || status === 403) {
         setPermissions([]);
         setRoles([]);
         setIsSuperadmin(false);
         localStorage.removeItem('erp_permissions');
         localStorage.removeItem('erp_roles_list');
         localStorage.removeItem('erp_is_superadmin');
+        if (status === 401) {
+          clearLocalAuthState();
+        }
       }
     }
-  }, [fetchMyPermissionsTrigger]);
+  }, [fetchMyPermissionsTrigger, clearLocalAuthState]);
 
-  const login = async (credentials: LoginCredentials) => {
-    try {
-      localStorage.removeItem('aether_last_activity');
+  const login = useCallback(
+    async (credentials: LoginCredentials) => {
+      try {
+        localStorage.removeItem('aether_last_activity');
 
-      const response = await loginApi(credentials).unwrap();
-      if (response && response.token) {
-        localStorage.setItem('token', response.token);
-        localStorage.setItem('user', JSON.stringify(response.user));
-        localStorage.setItem('aether_last_activity', String(Date.now()));
-        setIsAuthenticated(true);
-        setUser(response.user);
+        const response = await loginApi(credentials).unwrap();
+        if (response && response.token) {
+          dispatch(apiSlice.util.resetApiState());
+          localStorage.setItem('token', response.token);
+          localStorage.setItem('user', JSON.stringify(response.user));
+          localStorage.setItem('aether_last_activity', String(Date.now()));
+          userRef.current = response.user;
+          setIsAuthenticated(true);
+          setUser(response.user);
 
-        // Fetch permissions immediately after login
-        await fetchPermissions();
+          await fetchPermissions();
+        }
+      } catch (error) {
+        console.error('Login failed:', error);
+        throw error;
       }
-    } catch (error) {
-      console.error('Login failed:', error);
-      throw error;
-    }
-  };
+    },
+    [loginApi, dispatch, fetchPermissions]
+  );
 
   /**
    * Called after each onboarding step to persist new token + updated user fields.
@@ -199,20 +248,17 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       const updated = { ...prev, ...partial };
       localStorage.setItem('user', JSON.stringify(updated));
 
-      // Re-aggregate permissions if roles, role, or permissions updated
       if (
         partial.roles !== undefined ||
         partial.role !== undefined ||
         partial.permissions !== undefined
       ) {
         const assignedRoleList = extractUserRoles(updated);
+        const partialRoleNames = Array.isArray(partial.roles)
+          ? partial.roles.map((r) => (typeof r === 'string' ? r : r.name))
+          : [];
         const combinedRoles = Array.from(
-          new Set([
-            ...assignedRoleList.map((r) => r.name),
-            ...(Array.isArray(partial.roles)
-              ? partial.roles.map((r) => (typeof r === 'string' ? r : (r as any).name))
-              : []),
-          ])
+          new Set([...assignedRoleList.map((r) => r.name), ...partialRoleNames])
         );
         const effectivePerms = aggregateRolePermissions(
           assignedRoleList,
@@ -237,28 +283,15 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   }, []);
 
-  const logout = async () => {
+  const logout = useCallback(async () => {
     try {
       await logoutApi().unwrap();
     } catch (error) {
       console.warn('Logout API call failed, clearing session locally:', error);
     } finally {
-      localStorage.removeItem('token');
-      localStorage.removeItem('user');
-      localStorage.removeItem('aether_last_activity');
-      localStorage.removeItem('erp_permissions');
-      localStorage.removeItem('erp_roles_list');
-      localStorage.removeItem('erp_team_scopes');
-      localStorage.removeItem('erp_is_superadmin');
-
-      setIsAuthenticated(false);
-      setUser(null);
-      setPermissions([]);
-      setRoles([]);
-      setTeamScopes([]);
-      setIsSuperadmin(false);
+      clearLocalAuthState();
     }
-  };
+  }, [logoutApi, clearLocalAuthState]);
 
   const hasPermission = useCallback(
     (permissionKey: string): boolean => {
@@ -278,8 +311,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         const raw = localStorage.getItem('user');
         if (raw) {
           try {
-            setUser(JSON.parse(raw));
-          } catch {}
+            setUser(JSON.parse(raw) as User);
+          } catch {
+            // Ignore malformed local user cache
+          }
         }
       }
     };

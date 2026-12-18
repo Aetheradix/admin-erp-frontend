@@ -87,6 +87,10 @@ export function parseInvoiceNumberSequence(rawId: string): ParsedInvoiceSequence
 export function formatInvoiceDatePrefix(targetDate?: string): string {
   let dateObj = new Date();
   if (targetDate) {
+    const isoMatch = String(targetDate).trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (isoMatch) {
+      return `INV${isoMatch[1].slice(-2)}${isoMatch[2]}`;
+    }
     const parsed = new Date(targetDate);
     if (!Number.isNaN(parsed.getTime())) {
       dateObj = parsed;

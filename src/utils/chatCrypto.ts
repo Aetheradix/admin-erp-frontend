@@ -78,6 +78,19 @@ export function clearConversationPassphrase(conversationId: number): void {
   setConversationPassphrase(conversationId, '');
 }
 
+export function clearAllConversationPassphrases(): void {
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      window.localStorage.removeItem(PASSPHRASE_STORAGE_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+  }
+  keyRevision += 1;
+  decryptedTextCache.clear();
+  derivedKeyCache.clear();
+}
+
 function bytesToBase64(bytes: Uint8Array): string {
   let binary = '';
   const chunkSize = 0x8000;
@@ -238,6 +251,10 @@ export async function decryptChatMessage(
     );
 
     const decoded = textDecoder.decode(plainBuffer);
+    if (decryptedTextCache.size >= 500) {
+      const oldestKey = decryptedTextCache.keys().next().value;
+      if (oldestKey !== undefined) decryptedTextCache.delete(oldestKey);
+    }
     decryptedTextCache.set(cacheKey, decoded);
     return {
       text: decoded,

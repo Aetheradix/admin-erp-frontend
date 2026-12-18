@@ -36,9 +36,14 @@ const baseQueryWithReauth: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQue
       // Clear activity timestamp so stale session cannot cause a false
       // "Session Timeout" on the next login attempt.
       localStorage.removeItem('aether_last_activity');
+      localStorage.removeItem('erp_permissions');
+      localStorage.removeItem('erp_roles_list');
+      localStorage.removeItem('erp_team_scopes');
+      localStorage.removeItem('erp_is_superadmin');
     } catch {
       // Ignore
     }
+    api.dispatch(apiSlice.util.resetApiState());
     // If not already on auth page, redirect cleanly
     if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/auth')) {
       window.location.href = '/auth/login';

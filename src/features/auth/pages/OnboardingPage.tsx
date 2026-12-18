@@ -23,6 +23,7 @@ import {
   AlertTriangle,
   UserCheck,
   CheckCircle2,
+  Loader2,
 } from 'lucide-react';
 
 export default function OnboardingPage() {
@@ -173,8 +174,10 @@ export default function OnboardingPage() {
 
       // Add to mock staff list in localStorage
       try {
-        const savedStaff = JSON.parse(localStorage.getItem('aether_staff_list') || '[]');
-        const updatedStaff = [newUser, ...savedStaff.filter((s: any) => s.email !== email)];
+        const savedStaff = JSON.parse(localStorage.getItem('aether_staff_list') || '[]') as Array<{
+          email?: string;
+        }>;
+        const updatedStaff = [newUser, ...savedStaff.filter((s) => s.email !== email)];
         localStorage.setItem('aether_staff_list', JSON.stringify(updatedStaff));
       } catch {
         // Ignore
@@ -220,7 +223,7 @@ export default function OnboardingPage() {
       <AuthLayout title="Account Setup" subtitle="VERIFYING INVITATION SECURITY CREDENTIALS...">
         <div className="py-20 flex flex-col items-center justify-center gap-4 animate-pulse">
           <div className="w-12 h-12 rounded-2xl bg-primary/20 flex items-center justify-center text-primary">
-            <i className="pi pi-spin pi-spinner text-2xl" />
+            <Loader2 className="w-6 h-6 animate-spin" />
           </div>
           <span className="text-xs font-black uppercase tracking-widest text-muted">
             Validating Security Token...

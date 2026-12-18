@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
+import DOMPurify from 'dompurify';
 import { Checkbox, Input, Popconfirm, Popover, Select, Tooltip } from 'antd';
 import {
   Pin,
@@ -55,29 +56,50 @@ export function StickyNoteCard({
   const [size, setSize] = useState({ w: note.width, h: note.height });
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
 
+  const [prevNoteProps, setPrevNoteProps] = useState({
+    title: note.title,
+    checklist: note.checklist,
+    pos_x: note.pos_x,
+    pos_y: note.pos_y,
+    width: note.width,
+    height: note.height,
+  });
+
+  if (note.title !== prevNoteProps.title) {
+    setPrevNoteProps((p) => ({ ...p, title: note.title }));
+    setTitle(note.title);
+  }
+  if (note.checklist !== prevNoteProps.checklist) {
+    setPrevNoteProps((p) => ({ ...p, checklist: note.checklist }));
+    setChecklist(note.checklist || []);
+  }
+  if (
+    note.pos_x !== prevNoteProps.pos_x ||
+    note.pos_y !== prevNoteProps.pos_y ||
+    note.width !== prevNoteProps.width ||
+    note.height !== prevNoteProps.height
+  ) {
+    setPrevNoteProps((p) => ({
+      ...p,
+      pos_x: note.pos_x,
+      pos_y: note.pos_y,
+      width: note.width,
+      height: note.height,
+    }));
+    setPos({ x: note.pos_x, y: note.pos_y });
+    setSize({ w: note.width, h: note.height });
+  }
+
   const editorRef = useRef<HTMLDivElement | null>(null);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastContentRef = useRef(note.content);
 
-  // Sync external updates (e.g. from drawer or initial load)
   useEffect(() => {
-    setTitle(note.title);
-  }, [note.title]);
-
-  useEffect(() => {
-    setChecklist(note.checklist || []);
-  }, [note.checklist]);
-
-  useEffect(() => {
-    setPos({ x: note.pos_x, y: note.pos_y });
-    setSize({ w: note.width, h: note.height });
-  }, [note.pos_x, note.pos_y, note.width, note.height]);
-
-  useEffect(() => {
-    if (editorRef.current && editorRef.current.innerHTML !== note.content) {
+    const sanitized = DOMPurify.sanitize(note.content || '');
+    if (editorRef.current && editorRef.current.innerHTML !== sanitized) {
       if (document.activeElement !== editorRef.current) {
-        editorRef.current.innerHTML = note.content || '';
-        lastContentRef.current = note.content || '';
+        editorRef.current.innerHTML = sanitized;
+        lastContentRef.current = sanitized;
       }
     }
   }, [note.content]);
@@ -184,7 +206,7 @@ export function StickyNoteCard({
     editorRef.current?.focus();
     document.execCommand(cmd, false);
     if (editorRef.current) {
-      const html = editorRef.current.innerHTML;
+      const html = DOMPurify.sanitize(editorRef.current.innerHTML);
       lastContentRef.current = html;
       scheduleSave({ content: html });
     }
@@ -457,7 +479,7 @@ export function StickyNoteCard({
               contentEditable
               suppressContentEditableWarning
               onInput={(e) => {
-                const html = e.currentTarget.innerHTML;
+                const html = DOMPurify.sanitize(e.currentTarget.innerHTML);
                 lastContentRef.current = html;
                 scheduleSave({ content: html });
               }}

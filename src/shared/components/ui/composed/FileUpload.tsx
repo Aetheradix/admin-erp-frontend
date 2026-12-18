@@ -2,6 +2,7 @@ import React from 'react';
 import { Upload } from 'antd';
 import type { UploadProps } from 'antd';
 import { cn } from '@/utils/cn';
+import { showToast } from './Toast.utils';
 
 interface FileUploadProps extends Omit<UploadProps, 'onChange'> {
   mode?: 'basic' | 'advanced';
@@ -20,6 +21,13 @@ export const FileUpload = React.forwardRef<HTMLDivElement, FileUploadProps>(
   ({ className, mode = 'advanced', accept, maxFileSize, onUpload, ...props }, ref) => {
     const beforeUpload: UploadProps['beforeUpload'] = (file) => {
       if (maxFileSize && file.size > maxFileSize) {
+        const maxMb = (maxFileSize / (1024 * 1024)).toFixed(1);
+        showToast({
+          severity: 'error',
+          summary: 'File Too Large',
+          detail: `"${file.name}" exceeds the maximum allowed size of ${maxMb} MB.`,
+          life: 4000,
+        });
         return Upload.LIST_IGNORE;
       }
 
@@ -29,6 +37,14 @@ export const FileUpload = React.forwardRef<HTMLDivElement, FileUploadProps>(
         if (onUpload && e.target?.result) {
           onUpload({ files: [file], base64: e.target.result as string });
         }
+      };
+      reader.onerror = () => {
+        showToast({
+          severity: 'error',
+          summary: 'Upload Error',
+          detail: `Could not read "${file.name}". Please try again.`,
+          life: 4000,
+        });
       };
       reader.readAsDataURL(file);
 

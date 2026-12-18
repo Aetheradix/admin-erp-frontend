@@ -1,9 +1,9 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
+import { Loader2 } from 'lucide-react';
 import { useAuth } from './hooks/useAuth';
 import { ErrorBoundary } from '@/shared/components/ui/composed/ErrorBoundary';
 import { initGlobalSyncListener } from '@/services/syncService';
-import { PageAccessGuard } from '@/app/guards/PageAccessGuard';
 
 const LoginPage = lazy(() => import('@/features/auth/pages/LoginPage'));
 const SignupPage = lazy(() => import('@/features/auth/pages/SignupPage'));
@@ -18,7 +18,7 @@ const LoadingScreen = () => (
   <div className="w-full h-screen flex items-center justify-center bg-background">
     <div className="flex flex-col items-center gap-4 animate-pulse">
       <div className="w-16 h-16 rounded-3xl bg-primary/20 flex items-center justify-center text-primary">
-        <i className="pi pi-spin pi-spinner text-3xl" />
+        <Loader2 className="w-7 h-7 animate-spin" />
       </div>
       <span className="text-[10px] font-black uppercase tracking-widest text-primary">
         Initializing AetherERP...
@@ -46,11 +46,7 @@ const ProtectedApp = () => {
     return <Navigate to="/auth/onboarding-setup" replace />;
   }
 
-  return (
-    <PageAccessGuard>
-      <AppLayout />
-    </PageAccessGuard>
-  );
+  return <AppLayout />;
 };
 
 function App() {

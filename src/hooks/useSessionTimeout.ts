@@ -13,10 +13,16 @@ export function useSessionTimeout() {
   const { logout, user } = useAuth();
   const navigate = useNavigate();
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const logoutRef = useRef(logout);
+  const userId = user?.id ?? null;
+
+  useEffect(() => {
+    logoutRef.current = logout;
+  }, [logout]);
 
   useEffect(() => {
     // If feature disabled or user not logged in, clear any active timer
-    if (!sessionTimeoutEnabled || !user) {
+    if (!sessionTimeoutEnabled || !userId) {
       if (timerRef.current) {
         clearTimeout(timerRef.current);
         timerRef.current = null;
@@ -32,7 +38,7 @@ export function useSessionTimeout() {
         detail: 'You have been signed out due to 30 minutes of inactivity.',
       });
       try {
-        await logout();
+        await logoutRef.current();
       } catch {
         // Ignore API error on forced logout
       }
@@ -40,14 +46,12 @@ export function useSessionTimeout() {
     };
 
     // ─── Stale-session check (only runs once per mount) ───────────────────
-    // If aether_last_activity does NOT exist, this is a fresh session
-    // (login() clears it before the API call and sets it after a successful
-    // response). We must NOT treat a missing timestamp as "expired".
     const storedLastActivity = localStorage.getItem('aether_last_activity');
     if (storedLastActivity) {
-      const elapsed = Date.now() - parseInt(storedLastActivity, 10);
-      if (elapsed >= TIMEOUT_MS) {
-        handleTimeout();
+      const parsedTs = Number(storedLastActivity);
+      const elapsed = Date.now() - parsedTs;
+      if (Number.isFinite(parsedTs) && elapsed >= TIMEOUT_MS) {
+        void handleTimeout();
         return;
       }
     }
@@ -94,5 +98,5 @@ export function useSessionTimeout() {
         window.removeEventListener(event, onActivity);
       });
     };
-  }, [sessionTimeoutEnabled, user, logout, navigate]);
+  }, [sessionTimeoutEnabled, userId, navigate]);
 }

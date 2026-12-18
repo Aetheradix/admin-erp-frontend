@@ -5,33 +5,19 @@ import { ShieldAlert, ArrowLeft, LayoutDashboard } from 'lucide-react';
 import { useAuth } from '@/features/auth';
 import { usePermission } from '@/features/permissions';
 import { Forbidden403Page } from '@/shared/components/feedback/Forbidden403Page';
-import { canAccessPage, isSuperAdmin, AVAILABLE_ROLES, normalizeRole } from '@/domain/permissions';
+import {
+  canAccessPage,
+  isSuperAdmin,
+  AVAILABLE_ROLES,
+  normalizeRole,
+  getRouteRequiredPermission,
+} from '@/domain/permissions';
 import { getStoredPagePermissions } from '@/infrastructure/permissions/permissionStorage';
 import { navItems } from '@/config/navItems';
 
 interface PageAccessGuardProps {
   children: ReactNode;
 }
-
-const ROUTE_RBAC_MAP: Record<string, string> = {
-  '/users': 'user:view',
-  '/org/approvals': 'user:view',
-  '/org': 'organization:view',
-  '/teams': 'team:view',
-  '/staff': 'user:view',
-  '/settings/roles': 'role:view',
-  '/settings/audit-log': 'audit:view',
-  '/finance/payroll': 'payroll:view',
-  '/finance/invoices': 'invoice:view',
-  '/finance/expenses': 'expense:view',
-  '/finance/audit': 'finance:manage',
-  '/tasks': 'task:view',
-  '/projects': 'task:view',
-  '/inventory': 'inventory:view',
-  '/events': 'event:view',
-  '/resource-booking': 'resource:view',
-  '/benefits-perks': 'perk:view',
-};
 
 /**
  * Wraps page routes to enforce page-level RBAC.
@@ -51,17 +37,21 @@ export function PageAccessGuard({ children }: PageAccessGuardProps) {
 
   // Find the current pathname's default roles from navItems for context
   const currentPath = location.pathname;
+  const storedPagePermissions = getStoredPagePermissions();
 
-  // RBAC permission check: sort by length descending to match most specific sub-path first
-  const matchedRbacKey = Object.keys(ROUTE_RBAC_MAP)
-    .filter((prefix) => currentPath === prefix || currentPath.startsWith(prefix + '/'))
-    .sort((a, b) => b.length - a.length)[0];
+  // RBAC permission check: match most specific sub-path first
+  const requiredRbacPerm = getRouteRequiredPermission(currentPath);
 
-  if (matchedRbacKey) {
-    if (!hasPermission(ROUTE_RBAC_MAP[matchedRbacKey])) {
+  if (requiredRbacPerm) {
+    if (!hasPermission(requiredRbacPerm)) {
       return <Forbidden403Page />;
     }
-    // Explicitly allowed by dynamic RBAC matrix
+    // If SuperAdmin explicitly configured page visibility for this exact path, still respect it
+    if (Array.isArray(storedPagePermissions[currentPath])) {
+      if (!canAccessPage(currentPath, user, storedPagePermissions)) {
+        return <Forbidden403Page />;
+      }
+    }
     return <>{children}</>;
   }
 

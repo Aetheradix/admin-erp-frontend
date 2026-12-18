@@ -28,6 +28,7 @@ type PerkCardProps = {
 
 export default function MyPerks(): React.JSX.Element {
   const [selected, setSelected] = useState<MyPerk | null>(null);
+  const [nowMs] = useState(() => Date.now());
 
   const {
     filteredUserPerks,
@@ -37,34 +38,55 @@ export default function MyPerks(): React.JSX.Element {
     refetchUserPerks,
   } = useBenefitsPage();
 
-  const myPerks: MyPerk[] = filteredUserPerks.map((userPerk: any) => {
-    const validUntil = userPerk.valid_until ? new Date(userPerk.valid_until) : null;
+  const myPerks: MyPerk[] = filteredUserPerks.map((userPerk) => {
+    const up = userPerk as unknown as Record<string, unknown> & {
+      perk?: Record<string, unknown> & { perk_type?: { name?: string } };
+      valid_until?: string;
+      valid_from?: string;
+      limit?: number | null;
+      used?: number | null;
+      remaining?: number | null;
+      title?: string;
+      name?: string;
+      type?: string;
+      description?: string;
+      value?: string;
+      frequency?: string;
+      icon?: string;
+      id?: number | string;
+    };
+    const validUntil = up.valid_until ? new Date(up.valid_until) : null;
 
-    const isExpired = validUntil !== null && validUntil.getTime() < Date.now();
+    const isExpired = validUntil !== null && validUntil.getTime() < nowMs;
 
-    const perk = userPerk.perk || {};
+    const perk = up.perk || {};
 
-    const limit = userPerk.limit ?? perk.limit ?? null;
+    const limit = up.limit ?? (perk.limit as number | null | undefined) ?? null;
 
-    const used = userPerk.used ?? perk.used ?? null;
+    const used = up.used ?? (perk.used as number | null | undefined) ?? null;
 
     const remaining =
-      userPerk.remaining ??
-      perk.remaining ??
+      up.remaining ??
+      (perk.remaining as number | null | undefined) ??
       (limit !== null && used !== null ? Math.max(limit - used, 0) : null);
 
     return {
-      id: Number(userPerk.id),
+      id: Number(up.id),
 
-      title: userPerk.title || userPerk.name || perk.title || perk.name || 'Benefit',
+      title: up.title || up.name || (perk.title as string) || (perk.name as string) || 'Benefit',
 
-      type: userPerk.type || perk.type || perk.perk_type?.name || 'Benefit',
+      type:
+        up.type ||
+        (perk.type as string) ||
+        perk.perk_type?.name ||
+        'Benefit',
 
-      description: userPerk.description || perk.description || 'Company provided employee benefit.',
+      description:
+        up.description || (perk.description as string) || 'Company provided employee benefit.',
 
-      value: userPerk.value || perk.value || perk.amount || 'Available',
+      value: up.value || (perk.value as string) || (perk.amount as string) || 'Available',
 
-      frequency: userPerk.frequency || perk.frequency || 'As applicable',
+      frequency: up.frequency || (perk.frequency as string) || 'As applicable',
 
       used,
 
@@ -72,11 +94,16 @@ export default function MyPerks(): React.JSX.Element {
 
       limit,
 
-      validFrom: formatDate(userPerk.valid_from),
+      validFrom: formatDate(up.valid_from),
 
-      validUntil: formatDate(userPerk.valid_until),
+      validUntil: formatDate(up.valid_until),
 
-      icon: userPerk.icon && userPerk.icon !== '🎁' ? userPerk.icon : perk.icon && perk.icon !== '🎁' ? perk.icon : '',
+      icon:
+        up.icon && up.icon !== '🎁'
+          ? up.icon
+          : typeof perk.icon === 'string' && perk.icon !== '🎁'
+            ? perk.icon
+            : '',
 
       status: isExpired ? 'Expired' : 'Active',
     };

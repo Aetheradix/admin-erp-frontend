@@ -50,12 +50,12 @@ export function SettingsPage() {
           summary: 'Clearing Cache',
           detail: 'System cache cleared. Logging out...',
         });
-        localStorage.clear();
         try {
           await logout();
         } catch {
           // Ignore API error on forced logout
         }
+        localStorage.clear();
         navigate('/auth/login', { replace: true });
       },
     });
