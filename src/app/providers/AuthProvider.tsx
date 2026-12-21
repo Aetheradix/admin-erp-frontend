@@ -14,6 +14,7 @@ import {
 import { getStoredRoleDefinitions } from '@/infrastructure/permissions/permissionStorage';
 
 import { AuthContext } from './AuthContext.base';
+import { getExistingTabSessionId } from '@/features/presence';
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [isAuthenticated, setIsAuthenticated] = useState(() => {
@@ -239,7 +240,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const logout = async () => {
     try {
-      await logoutApi().unwrap();
+      const sessionId = getExistingTabSessionId();
+      await logoutApi(sessionId ? { sessionId } : undefined).unwrap();
     } catch (error) {
       console.warn('Logout API call failed, clearing session locally:', error);
     } finally {
