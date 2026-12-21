@@ -2,6 +2,7 @@ import type { PresenceStatusCode, UserPresence } from '@/types/presence';
 
 export const PRESENCE_TIMINGS = {
   HEARTBEAT_INTERVAL_MS: 25_000,
+  SNAPSHOT_REFRESH_MS: 15_000,
   AWAY_IDLE_TIMEOUT_MS: 120_000,
   ACTIVITY_THROTTLE_MS: 15_000,
   RELATIVE_TICK_MS: 30_000,
