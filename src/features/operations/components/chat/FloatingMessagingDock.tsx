@@ -41,6 +41,7 @@ import {
 } from './chatLinkHelpers';
 import { ChatEmojiPicker } from './ChatEmojiPicker';
 import { encryptChatMessage, hasChatEncryptionSupport } from '@/utils/chatCrypto';
+import { ChatPresenceDot, ChatPresenceLabel } from '@/features/presence';
 
 const MAX_VISIBLE_NOTIFICATIONS = 4;
 const INITIAL_DISMISS_MS = 7000;
@@ -102,10 +103,10 @@ interface DockAvatarProps {
   name: string;
   avatar?: string | null;
   size?: number;
-  showOnline?: boolean;
+  userId?: number | null;
 }
 
-function DockAvatar({ name, avatar, size = 32, showOnline }: DockAvatarProps) {
+function DockAvatar({ name, avatar, size = 32, userId }: DockAvatarProps) {
   const [imgFailed, setImgFailed] = useState(false);
   const src = avatar && !imgFailed ? resolveImageUrl(avatar) : '';
   const firstCode = name.charCodeAt(0) || 65;
@@ -131,12 +132,7 @@ function DockAvatar({ name, avatar, size = 32, showOnline }: DockAvatarProps) {
           {getInitials(name)}
         </div>
       )}
-      {showOnline && (
-        <span
-          className="absolute bottom-0 right-0 rounded-full bg-emerald-500 border-2 border-surface-elevated"
-          style={{ width: Math.max(8, size * 0.28), height: Math.max(8, size * 0.28) }}
-        />
-      )}
+      {userId ? <ChatPresenceDot userId={userId} size={Math.max(9, Math.round(size * 0.32))} /> : null}
     </div>
   );
 }
@@ -650,7 +646,7 @@ export function FloatingMessagingDock() {
                   name={toast.senderName}
                   avatar={toast.senderAvatar}
                   size={36}
-                  showOnline={true}
+                  userId={toast.recipient?.id}
                 />
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-2">
@@ -701,7 +697,7 @@ export function FloatingMessagingDock() {
                     name={resolvedRecipient.username}
                     avatar={resolvedRecipient.avatar}
                     size={30}
-                    showOnline={true}
+                    userId={resolvedRecipient.id}
                   />
                   <div className="min-w-0">
                     <div className="text-xs font-bold text-foreground truncate flex items-center gap-1">
@@ -713,7 +709,7 @@ export function FloatingMessagingDock() {
                       )}
                     </div>
                     <div className="text-[10px] text-muted truncate">
-                      {resolvedRecipient.designation || resolvedRecipient.email || 'Direct Message'}
+                      <ChatPresenceLabel userId={resolvedRecipient.id} variant="header" />
                     </div>
                   </div>
                 </div>
@@ -924,7 +920,7 @@ export function FloatingMessagingDock() {
                   name={user?.username || 'You'}
                   avatar={user?.image_url || null}
                   size={28}
-                  showOnline={true}
+                  userId={myId}
                 />
                 <span className="text-xs font-extrabold text-foreground tracking-tight">
                   Messaging
@@ -1016,13 +1012,13 @@ export function FloatingMessagingDock() {
                           type="button"
                           onClick={() => handleStartChatWithUser(u)}
                           className="w-full px-3 py-2.5 flex items-center gap-2.5 text-left hover:bg-surface-subtle transition-colors cursor-pointer">
-                          <DockAvatar name={u.username} avatar={u.avatar} size={34} />
+                          <DockAvatar name={u.username} avatar={u.avatar} size={34} userId={u.id} />
                           <div className="min-w-0 flex-1">
                             <div className="text-xs font-bold text-foreground truncate">
                               {u.username}
                             </div>
                             <div className="text-[11px] text-muted truncate">
-                              {u.designation || u.email || 'Team member'}
+                              <ChatPresenceLabel userId={u.id} />
                             </div>
                           </div>
                         </button>
@@ -1057,7 +1053,7 @@ export function FloatingMessagingDock() {
                             name={displayName}
                             avatar={other?.avatar}
                             size={36}
-                            showOnline={other?.isOnline}
+                            userId={other?.id}
                           />
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center justify-between gap-1">
@@ -1073,6 +1069,7 @@ export function FloatingMessagingDock() {
                                 {formatShortTime(conv.lastMessage?.createdAt || conv.updatedAt)}
                               </span>
                             </div>
+                            <ChatPresenceLabel userId={other?.id} />
                             <div className="flex items-center justify-between gap-1.5 mt-0.5">
                               <span
                                 className={`text-[11px] truncate ${

@@ -42,6 +42,7 @@ import {
   useMarkDMReadMutation,
 } from '../../api/chatSlice';
 import type { ChatUser, DMConversationSidebarItem, DMMessage } from '@/types/chat';
+import { ChatPresenceDot, ChatPresenceLabel } from '@/features/presence';
 import { resolveImageUrl } from '@/utils/imageUrl';
 import {
   RichChatText,
@@ -126,9 +127,10 @@ interface UserAvatarProps {
   size?: number;
   color?: string;
   isOnline?: boolean;
+  userId?: number;
 }
 
-function UserAvatar({ name, avatar, size = 40, color, isOnline }: UserAvatarProps) {
+function UserAvatar({ name, avatar, size = 40, color, isOnline, userId }: UserAvatarProps) {
   const [imgFailed, setImgFailed] = useState(false);
   const resolvedAvatar = avatar && !imgFailed ? resolveImageUrl(avatar) : '';
   const firstCode = name.charCodeAt(0) || 65;
@@ -169,7 +171,9 @@ function UserAvatar({ name, avatar, size = 40, color, isOnline }: UserAvatarProp
           {getInitials(name)}
         </div>
       )}
-      {isOnline !== undefined && (
+      {userId ? (
+        <ChatPresenceDot userId={userId} size={Math.round(size * 0.32)} />
+      ) : isOnline !== undefined && (
         <div
           style={{
             position: 'absolute',
@@ -219,7 +223,7 @@ function ConversationListItem({ item, isActive, onClick }: ConversationListItemP
       onMouseLeave={(e) => {
         if (!isActive) e.currentTarget.style.background = 'transparent';
       }}>
-      <UserAvatar name={item.name} avatar={item.avatar} size={38} isOnline={item.isOnline} />
+      <UserAvatar name={item.name} avatar={item.avatar} size={38} userId={item.userId} />
       <div style={{ flex: 1, minWidth: 0 }}>
         <div
           style={{
@@ -245,6 +249,7 @@ function ConversationListItem({ item, isActive, onClick }: ConversationListItemP
             </span>
           )}
         </div>
+        <ChatPresenceLabel userId={item.userId} />
         <div
           style={{
             display: 'flex',
@@ -705,7 +710,7 @@ function NewDMModal({ onClose, onSelect, currentUserId }: NewDMModalProps) {
                   onMouseLeave={(e) => {
                     e.currentTarget.style.background = 'transparent';
                   }}>
-                  <UserAvatar name={displayName} avatar={avatar} size={36} />
+                  <UserAvatar name={displayName} avatar={avatar} size={36} userId={u.id} />
                   <div style={{ minWidth: 0, flex: 1 }}>
                     <div
                       style={{
@@ -718,8 +723,7 @@ function NewDMModal({ onClose, onSelect, currentUserId }: NewDMModalProps) {
                       }}>
                       {displayName}
                     </div>
-                    {(u.designation || u.email) && (
-                      <div
+                    <div
                         style={{
                           fontSize: 12,
                           color: 'var(--text-muted)',
@@ -727,9 +731,8 @@ function NewDMModal({ onClose, onSelect, currentUserId }: NewDMModalProps) {
                           textOverflow: 'ellipsis',
                           whiteSpace: 'nowrap',
                         }}>
-                        {u.designation || u.email}
-                      </div>
-                    )}
+                        <ChatPresenceLabel userId={u.id} />
+                    </div>
                   </div>
                 </button>
               );
@@ -1504,14 +1507,14 @@ export default function ChannelsPage() {
                   name={activeRecipient.username}
                   avatar={activeRecipient.avatar}
                   size={38}
-                  isOnline={activeRecipient.isOnline}
+                  userId={activeRecipient.id}
                 />
                 <div>
                   <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--text)' }}>
                     {activeRecipient.username}
                   </div>
                   <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                    {activeRecipient.designation || activeRecipient.email || 'Direct Message'}
+                    <ChatPresenceLabel userId={activeRecipient.id} variant="header" />
                   </div>
                 </div>
               </div>

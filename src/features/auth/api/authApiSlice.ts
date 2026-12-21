@@ -119,10 +119,11 @@ export const authApiSlice = apiSlice.injectEndpoints({
       }),
       invalidatesTags: ['User'],
     }),
-    logout: builder.mutation<void, void>({
-      query: () => ({
+    logout: builder.mutation<void, { sessionId?: string } | void>({
+      query: (body) => ({
         url: '/auth/logout',
         method: 'POST',
+        body,
       }),
     }),
 
