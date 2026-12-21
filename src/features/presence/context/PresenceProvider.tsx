@@ -33,6 +33,8 @@ export const PresenceProvider: React.FC<PresenceProviderProps> = ({ children }) 
   const idleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const heartbeatLoopMsRef = useRef<number>(0);
   const closingSentRef = useRef<boolean>(false);
+  const snapshotInFlightRef = useRef(false);
+  const lastSnapshotMsRef = useRef(0);
 
   const syncClockOffset = useCallback((serverTimeIso?: string | null) => {
     if (!serverTimeIso) return;
@@ -110,9 +112,13 @@ export const PresenceProvider: React.FC<PresenceProviderProps> = ({ children }) 
 
   const fetchPresenceSnapshot = useCallback(async () => {
     const token = getAuthToken();
-    if (!token) return;
+    if (!token || snapshotInFlightRef.current) return;
+    snapshotInFlightRef.current = true;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10_000);
     try {
       const res = await fetch(`${API_URL}/presence/users`, {
+        signal: controller.signal,
         headers: {
           Authorization: `Bearer ${token}`,
         },
@@ -120,10 +126,14 @@ export const PresenceProvider: React.FC<PresenceProviderProps> = ({ children }) 
       if (!res.ok) return;
       const json = (await res.json()) as { success?: boolean; data?: UserPresence[] };
       if (Array.isArray(json?.data)) {
+        lastSnapshotMsRef.current = Date.now();
         mergePresenceList(json.data);
       }
     } catch {
       // Ignore transient network errors
+    } finally {
+      clearTimeout(timeout);
+      snapshotInFlightRef.current = false;
     }
   }, [mergePresenceList]);
 
@@ -189,6 +199,8 @@ export const PresenceProvider: React.FC<PresenceProviderProps> = ({ children }) 
 
     socket.on('connect', () => {
       setIsConnected(true);
+      // Recover updates missed while the socket was disconnected.
+      void fetchPresenceSnapshot();
       closingSentRef.current = false;
       const visible = isVisibleNow();
       const recentlyActive =
@@ -251,6 +263,7 @@ export const PresenceProvider: React.FC<PresenceProviderProps> = ({ children }) 
         return;
       }
 
+      void fetchPresenceSnapshot();
       const recentlyActive = Date.now() - lastInteractionMsRef.current < PRESENCE_TIMINGS.AWAY_IDLE_TIMEOUT_MS;
       isLocallyIdleRef.current = !recentlyActive;
       sendPresenceSignal('visibility', {
@@ -325,8 +338,14 @@ export const PresenceProvider: React.FC<PresenceProviderProps> = ({ children }) 
         isTabVisible: visible,
         hadActivity: false,
       });
-      if (!socket.connected) void fetchPresenceSnapshot();
     }, PRESENCE_TIMINGS.HEARTBEAT_INTERVAL_MS);
+
+    // Reconcile even when the socket reports connected. A missed broadcast,
+    // proxy interruption or another backend instance must not leave chat stale.
+    const snapshotTimer = setInterval(() => {
+      const needsRefresh = !socket.connected || Date.now() - lastSnapshotMsRef.current >= 30_000;
+      if (needsRefresh && isVisibleNow() && navigator.onLine) void fetchPresenceSnapshot();
+    }, PRESENCE_TIMINGS.SNAPSHOT_REFRESH_MS);
 
     // Relative time re-render tick (Active Xm ago / Last seen Xm ago)
     const relativeTickTimer = setInterval(() => {
@@ -336,6 +355,7 @@ export const PresenceProvider: React.FC<PresenceProviderProps> = ({ children }) 
     return () => {
       clearTimeout(initialSync);
       clearInterval(heartbeatTimer);
+      clearInterval(snapshotTimer);
       clearInterval(relativeTickTimer);
       if (idleTimerRef.current) {
         clearTimeout(idleTimerRef.current);
