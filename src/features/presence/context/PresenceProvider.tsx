@@ -4,7 +4,7 @@ import { API_BASE_URL, API_URL } from '@/config/env';
 import type { UserPresence } from '@/types/presence';
 import { getOrCreateTabSessionId } from '../utils/sessionStorage';
 import { PRESENCE_TIMINGS } from '../utils/presenceFormatters';
-import { PresenceContext, type PresenceContextValue } from './PresenceContext';
+import { PresenceContext, type PresenceContextValue, type SocketEventHandler } from './PresenceContext';
 
 interface PresenceProviderProps {
   children: React.ReactNode;
@@ -27,6 +27,7 @@ export const PresenceProvider: React.FC<PresenceProviderProps> = ({ children }) 
   const [tickNowMs, setTickNowMs] = useState(() => Date.now());
 
   const socketRef = useRef<Socket | null>(null);
+  const socketListenersRef = useRef<Map<string, Set<SocketEventHandler>>>(new Map());
   const lastActivitySentMsRef = useRef<number>(0);
   const lastInteractionMsRef = useRef<number>(0);
   const isLocallyIdleRef = useRef<boolean>(false);
@@ -227,6 +228,18 @@ export const PresenceProvider: React.FC<PresenceProviderProps> = ({ children }) 
       applySingleUpdate(update);
     });
 
+    socket.onAny((eventName: string, payload: unknown) => {
+      const listeners = socketListenersRef.current.get(eventName);
+      if (!listeners || listeners.size === 0) return;
+      listeners.forEach((handler) => {
+        try {
+          handler(payload);
+        } catch {
+          // Isolate per-listener errors
+        }
+      });
+    });
+
     // Initial HTTP snapshot & registration so chat shows status even before WS upgrade completes
     const initialSync = setTimeout(() => {
       void fetchPresenceSnapshot();
@@ -399,6 +412,35 @@ export const PresenceProvider: React.FC<PresenceProviderProps> = ({ children }) 
     [presenceByUserId]
   );
 
+  const subscribeSocketEvent = useCallback(
+    <T = unknown>(event: string, handler: SocketEventHandler<T>) => {
+      const listenersMap = socketListenersRef.current;
+      let set = listenersMap.get(event);
+      if (!set) {
+        set = new Set();
+        listenersMap.set(event, set);
+      }
+      const wrapped = handler as SocketEventHandler;
+      set.add(wrapped);
+      return () => {
+        const currentSet = listenersMap.get(event);
+        if (!currentSet) return;
+        currentSet.delete(wrapped);
+        if (currentSet.size === 0) {
+          listenersMap.delete(event);
+        }
+      };
+    },
+    []
+  );
+
+  const emitSocketEvent = useCallback((event: string, payload?: unknown) => {
+    const socket = socketRef.current;
+    if (socket && socket.connected) {
+      socket.emit(event, payload);
+    }
+  }, []);
+
   const serverNowMs = useMemo(() => tickNowMs + clockOffsetMs, [tickNowMs, clockOffsetMs]);
 
   const contextValue = useMemo<PresenceContextValue>(
@@ -409,14 +451,18 @@ export const PresenceProvider: React.FC<PresenceProviderProps> = ({ children }) 
       sessionId,
       getUserPresence,
       refreshPresence: fetchPresenceSnapshot,
+      subscribeSocketEvent,
+      emitSocketEvent,
     }),
     [
+      emitSocketEvent,
       fetchPresenceSnapshot,
       getUserPresence,
       isConnected,
       presenceByUserId,
       serverNowMs,
       sessionId,
+      subscribeSocketEvent,
     ]
   );
 

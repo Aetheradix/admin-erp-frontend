@@ -42,7 +42,7 @@ import {
   useMarkDMReadMutation,
 } from '../../api/chatSlice';
 import type { ChatUser, DMConversationSidebarItem, DMMessage } from '@/types/chat';
-import { ChatPresenceDot, ChatPresenceLabel } from '@/features/presence';
+import { ChatPresenceDot, ChatPresenceLabel, usePresenceContext } from '@/features/presence';
 import { resolveImageUrl } from '@/utils/imageUrl';
 import {
   RichChatText,
@@ -751,6 +751,7 @@ export default function ChannelsPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const myId = Number(user?.id || 0);
+  const { isConnected: isSocketConnected } = usePresenceContext();
 
   const parsedParamId = conversationIdParam ? Number(conversationIdParam) : null;
   const initialConvId = parsedParamId && Number.isFinite(parsedParamId) ? parsedParamId : null;
@@ -804,13 +805,13 @@ export default function ChannelsPage() {
     }
   }, [initialConvId, activeConversationId]);
 
-  // RTK Query
+  // RTK Query (real-time updates arrive via Socket.IO; only poll if socket is disconnected)
   const {
     data: apiConversations = [],
     isLoading: isLoadingConversations,
     refetch: refetchConversations,
   } = useGetDMConversationsQuery(undefined, {
-    pollingInterval: 10000,
+    pollingInterval: isSocketConnected ? 0 : 15000,
     skipPollingIfUnfocused: true,
   });
 
@@ -823,7 +824,7 @@ export default function ChannelsPage() {
     { conversationId: activeConversationId! },
     {
       skip: !activeConversationId,
-      pollingInterval: 4000,
+      pollingInterval: isSocketConnected ? 0 : 15000,
       skipPollingIfUnfocused: true,
     }
   );

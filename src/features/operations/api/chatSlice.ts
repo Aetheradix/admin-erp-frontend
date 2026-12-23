@@ -1,3 +1,4 @@
+import type { ThunkDispatch, UnknownAction } from '@reduxjs/toolkit';
 import { apiSlice } from '@/app/store/api/apiSlice';
 import { decryptChatMessage } from '@/utils/chatCrypto';
 import type {
@@ -163,7 +164,7 @@ const mapDMConversationAsync = async (raw: RawRecord): Promise<DMConversation> =
   return conv;
 };
 
-const mapDMMessageAsync = async (raw: RawRecord): Promise<DMMessage> => {
+export const mapDMMessageAsync = async (raw: RawRecord): Promise<DMMessage> => {
   const msg = mapDMMessage(raw);
   if (!msg.isDeleted && msg.content) {
     const dec = await decryptChatMessage(msg.content, msg.conversationId);
@@ -283,10 +284,14 @@ export const chatApiSlice = apiSlice.injectEndpoints({
         const res = response as { message?: RawRecord };
         return mapDMMessageAsync((res?.message ?? res ?? {}) as RawRecord);
       },
-      invalidatesTags: (_r, _e, { conversationId }) => [
-        { type: 'DMMessages', id: conversationId },
-        { type: 'DMConversations', id: 'LIST' },
-      ],
+      async onQueryStarted(_arg, { dispatch, getState, queryFulfilled }) {
+        try {
+          const { data: msg } = await queryFulfilled;
+          upsertDMMessageInCache(dispatch, getState, msg, { incrementUnread: false });
+        } catch {
+          // Handled by caller
+        }
+      },
     }),
 
     editDMMessage: builder.mutation<EditDMMessageResult, EditDMMessagePayload>({
@@ -312,10 +317,14 @@ export const chatApiSlice = apiSlice.injectEndpoints({
           decryptionFailed: dec.decryptionFailed,
         };
       },
-      invalidatesTags: (_r, _e, { conversationId }) => [
-        { type: 'DMMessages', id: conversationId },
-        { type: 'DMConversations', id: 'LIST' },
-      ],
+      async onQueryStarted(arg, { dispatch, getState, queryFulfilled }) {
+        try {
+          const { data } = await queryFulfilled;
+          patchDMMessageEditInCache(dispatch, getState, arg.conversationId, data);
+        } catch {
+          // Handled by caller
+        }
+      },
     }),
 
     deleteDMMessage: builder.mutation<void, DeleteDMMessagePayload>({
@@ -323,10 +332,14 @@ export const chatApiSlice = apiSlice.injectEndpoints({
         url: `/dm/conversations/${conversationId}/messages/${id}`,
         method: 'DELETE',
       }),
-      invalidatesTags: (_r, _e, { conversationId }) => [
-        { type: 'DMMessages', id: conversationId },
-        { type: 'DMConversations', id: 'LIST' },
-      ],
+      async onQueryStarted(arg, { dispatch, getState, queryFulfilled }) {
+        try {
+          await queryFulfilled;
+          patchDMMessageDeleteInCache(dispatch, getState, arg.conversationId, arg.id);
+        } catch {
+          // Handled by caller
+        }
+      },
     }),
 
     markDMRead: builder.mutation<void, number>({
@@ -334,10 +347,14 @@ export const chatApiSlice = apiSlice.injectEndpoints({
         url: `/dm/conversations/${conversationId}/read`,
         method: 'PATCH',
       }),
-      invalidatesTags: (_r, _e, conversationId) => [
-        { type: 'DMConversations', id: conversationId },
-        { type: 'DMConversations', id: 'LIST' },
-      ],
+      async onQueryStarted(conversationId, { dispatch, queryFulfilled }) {
+        try {
+          await queryFulfilled;
+          markDMConversationReadInCache(dispatch, conversationId);
+        } catch {
+          // Handled by caller
+        }
+      },
     }),
 
     // ─── Legacy Channel Endpoints (kept for compatibility) ──────────────────
@@ -460,3 +477,156 @@ export const {
   useDeleteDMMessageMutation,
   useMarkDMReadMutation,
 } = chatApiSlice;
+
+// ─── Real-Time & Optimistic Cache Patch Helpers ───────────────────────────────
+
+type AppThunkDispatch = ThunkDispatch<unknown, unknown, UnknownAction>;
+type RootStateLike = Parameters<typeof chatApiSlice.util.selectInvalidatedBy>[0];
+
+function getCachedDMMessagesArgs(
+  getState: () => RootStateLike,
+  conversationId: number
+): GetDMMessagesParams[] {
+  const invalidated = chatApiSlice.util.selectInvalidatedBy(getState(), [
+    { type: 'DMMessages', id: conversationId },
+  ]);
+  const argsList: GetDMMessagesParams[] = [];
+  for (const entry of invalidated) {
+    if (entry.endpointName === 'getDMMessages' && entry.originalArgs) {
+      argsList.push(entry.originalArgs as GetDMMessagesParams);
+    }
+  }
+  return argsList;
+}
+
+export function upsertDMMessageInCache(
+  dispatch: AppThunkDispatch,
+  getState: () => unknown,
+  msg: DMMessage,
+  options: { incrementUnread?: boolean } = {}
+): void {
+  const convId = msg.conversationId;
+  if (!convId || !msg.id) return;
+
+  const argsList = getCachedDMMessagesArgs(getState as () => RootStateLike, convId);
+  for (const args of argsList) {
+    dispatch(
+      chatApiSlice.util.updateQueryData('getDMMessages', args, (draft) => {
+        if (draft.messages.some((m) => m.id === msg.id)) return;
+        draft.messages.push(msg);
+        draft.messages.sort((a, b) => a.id - b.id);
+      })
+    );
+  }
+
+  let foundConv = false;
+  dispatch(
+    chatApiSlice.util.updateQueryData('getDMConversations', undefined, (draft) => {
+      const idx = draft.findIndex((c) => c.id === convId);
+      if (idx === -1) return;
+      foundConv = true;
+      const target = draft[idx];
+      const alreadyApplied = target.lastMessage?.id === msg.id;
+      if (!alreadyApplied) {
+        target.lastMessage = {
+          id: msg.id,
+          content: msg.content,
+          type: msg.type,
+          senderId: msg.senderId,
+          createdAt: msg.createdAt,
+          isEncrypted: msg.isEncrypted,
+          decryptionFailed: msg.decryptionFailed,
+        };
+        target.updatedAt = msg.createdAt;
+        if (options.incrementUnread) {
+          target.unreadCount = (target.unreadCount || 0) + 1;
+        }
+        draft.splice(idx, 1);
+        draft.unshift(target);
+      }
+    })
+  );
+
+  if (!foundConv) {
+    dispatch(chatApiSlice.util.invalidateTags([{ type: 'DMConversations', id: 'LIST' }]));
+  }
+}
+
+export function patchDMMessageEditInCache(
+  dispatch: AppThunkDispatch,
+  getState: () => unknown,
+  conversationId: number,
+  edited: EditDMMessageResult
+): void {
+  const argsList = getCachedDMMessagesArgs(getState as () => RootStateLike, conversationId);
+  for (const args of argsList) {
+    dispatch(
+      chatApiSlice.util.updateQueryData('getDMMessages', args, (draft) => {
+        const msg = draft.messages.find((m) => m.id === edited.id);
+        if (msg) {
+          msg.content = edited.content;
+          msg.isEdited = true;
+          msg.editedAt = edited.editedAt;
+          msg.isEncrypted = edited.isEncrypted;
+          msg.decryptionFailed = edited.decryptionFailed;
+        }
+      })
+    );
+  }
+
+  dispatch(
+    chatApiSlice.util.updateQueryData('getDMConversations', undefined, (draft) => {
+      const conv = draft.find((c) => c.id === conversationId);
+      if (conv?.lastMessage && conv.lastMessage.id === edited.id) {
+        conv.lastMessage.content = edited.content;
+        conv.lastMessage.isEncrypted = edited.isEncrypted;
+        conv.lastMessage.decryptionFailed = edited.decryptionFailed;
+      }
+    })
+  );
+}
+
+export function patchDMMessageDeleteInCache(
+  dispatch: AppThunkDispatch,
+  getState: () => unknown,
+  conversationId: number,
+  messageId: number
+): void {
+  const argsList = getCachedDMMessagesArgs(getState as () => RootStateLike, conversationId);
+  for (const args of argsList) {
+    dispatch(
+      chatApiSlice.util.updateQueryData('getDMMessages', args, (draft) => {
+        const msg = draft.messages.find((m) => m.id === messageId);
+        if (msg) {
+          msg.isDeleted = true;
+          msg.content = '[Message deleted]';
+        }
+      })
+    );
+  }
+
+  dispatch(
+    chatApiSlice.util.updateQueryData('getDMConversations', undefined, (draft) => {
+      const conv = draft.find((c) => c.id === conversationId);
+      if (conv?.lastMessage && conv.lastMessage.id === messageId) {
+        conv.lastMessage.content = '[Message deleted]';
+        conv.lastMessage.isEncrypted = false;
+        conv.lastMessage.decryptionFailed = false;
+      }
+    })
+  );
+}
+
+export function markDMConversationReadInCache(
+  dispatch: AppThunkDispatch,
+  conversationId: number
+): void {
+  dispatch(
+    chatApiSlice.util.updateQueryData('getDMConversations', undefined, (draft) => {
+      const conv = draft.find((c) => c.id === conversationId);
+      if (conv) {
+        conv.unreadCount = 0;
+      }
+    })
+  );
+}

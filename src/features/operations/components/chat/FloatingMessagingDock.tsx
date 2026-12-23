@@ -41,7 +41,8 @@ import {
 } from './chatLinkHelpers';
 import { ChatEmojiPicker } from './ChatEmojiPicker';
 import { encryptChatMessage, hasChatEncryptionSupport } from '@/utils/chatCrypto';
-import { ChatPresenceDot, ChatPresenceLabel } from '@/features/presence';
+import { ChatPresenceDot, ChatPresenceLabel, usePresenceContext } from '@/features/presence';
+import { useRealtimeDM } from '../../hooks/useRealtimeDM';
 
 const MAX_VISIBLE_NOTIFICATIONS = 4;
 const INITIAL_DISMISS_MS = 7000;
@@ -148,6 +149,10 @@ export function FloatingMessagingDock() {
   const myId = Number(user?.id || 0);
   const location = useLocation();
   const navigate = useNavigate();
+  const { isConnected: isSocketConnected } = usePresenceContext();
+
+  // Keep DM conversations & open thread synced over Socket.IO in real time
+  useRealtimeDM(myId);
 
   const isOnMessagesPage = location.pathname.startsWith('/channels');
 
@@ -186,10 +191,10 @@ export function FloatingMessagingDock() {
   const seenMsgIdRef = useRef<Map<number, number>>(new Map());
   const initializedSeenRef = useRef(false);
 
-  // Queries
+  // Queries (Socket.IO handles real-time updates; fall back to 15s polling only if disconnected)
   const { data: conversations = [] } = useGetDMConversationsQuery(undefined, {
     skip: !myId,
-    pollingInterval: 5000,
+    pollingInterval: isSocketConnected ? 0 : 15000,
     skipPollingIfUnfocused: true,
   });
 
@@ -201,7 +206,7 @@ export function FloatingMessagingDock() {
     { conversationId: openConvId!, limit: 40 },
     {
       skip: !openConvId || isOnMessagesPage,
-      pollingInterval: 4000,
+      pollingInterval: isSocketConnected ? 0 : 15000,
       skipPollingIfUnfocused: true,
     }
   );

@@ -1,6 +1,8 @@
 import { createContext, useContext } from 'react';
 import type { UserPresence } from '@/types/presence';
 
+export type SocketEventHandler<T = unknown> = (payload: T) => void;
+
 export interface PresenceContextValue {
   presenceByUserId: Record<number, UserPresence>;
   serverNowMs: number;
@@ -8,6 +10,11 @@ export interface PresenceContextValue {
   sessionId: string;
   getUserPresence: (userId?: number | null, fallback?: UserPresence | null) => UserPresence | null;
   refreshPresence: () => Promise<void>;
+  subscribeSocketEvent: <T = unknown>(
+    event: string,
+    handler: SocketEventHandler<T>
+  ) => () => void;
+  emitSocketEvent: (event: string, payload?: unknown) => void;
 }
 
 export const PresenceContext = createContext<PresenceContextValue>({
@@ -17,6 +24,8 @@ export const PresenceContext = createContext<PresenceContextValue>({
   sessionId: '',
   getUserPresence: (_uid, fallback = null) => fallback ?? null,
   refreshPresence: async () => {},
+  subscribeSocketEvent: () => () => {},
+  emitSocketEvent: () => {},
 });
 
 export const usePresenceContext = () => useContext(PresenceContext);
