@@ -22,20 +22,15 @@ export const StorageDestinationSelector: React.FC<StorageDestinationSelectorProp
   compact = false,
 }) => {
   const { data: status } = useGetStorageStatusQuery();
-  const [localMode, setLocalMode] = React.useState<StorageModeTier>(
-    () => value || getPreferredStorageMode() || status?.mode || 'paid'
+  const [selectedMode, setSelectedMode] = React.useState<StorageModeTier | undefined>(() =>
+    getPreferredStorageMode()
   );
 
-  const activeMode: StorageModeTier = value || localMode;
-
-  React.useEffect(() => {
-    if (!value && !getPreferredStorageMode() && status?.mode) {
-      setLocalMode(status.mode);
-    }
-  }, [status?.mode, value]);
+  const activeMode: StorageModeTier =
+    value || selectedMode || status?.mode || (status?.isGoogleDriveConfigured ? 'free' : 'paid');
 
   const handleSelect = (mode: StorageModeTier) => {
-    setLocalMode(mode);
+    setSelectedMode(mode);
     setPreferredStorageMode(mode);
     onChange?.(mode);
   };

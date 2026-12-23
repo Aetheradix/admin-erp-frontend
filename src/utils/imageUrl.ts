@@ -49,10 +49,22 @@ export const resolveImageUrl = (url?: string | null): string => {
 
   const apiBase = (API_URL || '/api').replace(/\/$/, '');
 
-  // Normalize direct Google Drive share URLs into backend /api/uploads/gdrive/:id proxy
+  // Normalize gdrive:<id> identifiers
+  if (trimmed.startsWith('gdrive:')) {
+    const driveId = trimmed.slice('gdrive:'.length).split('/')[0].trim();
+    if (/^[A-Za-z0-9_-]{10,128}$/.test(driveId)) {
+      return `${apiBase}/uploads/gdrive/${driveId}`;
+    }
+  }
+
+  // Normalize direct Google Drive share URLs and googleusercontent.com links into backend /api/uploads/gdrive/:id proxy
   const driveFileMatch = trimmed.match(/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]{10,128})/i);
   if (driveFileMatch) {
     return `${apiBase}/uploads/gdrive/${driveFileMatch[1]}`;
+  }
+  const lh3Match = trimmed.match(/googleusercontent\.com\/d\/([A-Za-z0-9_-]{10,128})/i);
+  if (lh3Match) {
+    return `${apiBase}/uploads/gdrive/${lh3Match[1]}`;
   }
   if (trimmed.includes('drive.google.com')) {
     try {

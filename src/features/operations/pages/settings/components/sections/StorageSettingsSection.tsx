@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
   Cloud,
   HardDrive,
@@ -59,14 +59,14 @@ export const StorageSettingsSection: React.FC = () => {
   const [updateSettings, { isLoading: isSaving }] = useUpdateStorageSettingsMutation();
   const [testConnection, { isLoading: isTesting }] = useTestStorageConnectionMutation();
 
-  const [form, setForm] = useState<StorageSettingsAdmin | null>(null);
+  const [form, setForm] = useState<StorageSettingsAdmin | null>(() => serverSettings ?? null);
+  const [syncedServer, setSyncedServer] = useState<StorageSettingsAdmin | undefined>(serverSettings);
   const [testResult, setTestResult] = useState<StorageConnectionTestResult | null>(null);
 
-  useEffect(() => {
-    if (serverSettings) {
-      setForm(serverSettings);
-    }
-  }, [serverSettings]);
+  if (serverSettings && serverSettings !== syncedServer) {
+    setSyncedServer(serverSettings);
+    setForm(serverSettings);
+  }
 
   if (!canManage) {
     return null;
@@ -443,9 +443,14 @@ export const StorageSettingsSection: React.FC = () => {
                     ? 'bg-emerald-500/15 text-emerald-600'
                     : 'bg-slate-500/15 text-muted'
                 }`}>
-                {form.isGoogleDriveConfigured ? 'Configured' : 'Optional Free Tier'}
+                {form.isGoogleDriveConfigured ? 'Configured (Recommended)' : 'Optional Free Tier'}
               </span>
             </div>
+            <p className="text-[11px] text-muted m-0">
+              Assets uploaded to Google Drive are persisted outside Hostinger web deployments and
+              served via <code className="font-mono">/api/uploads/gdrive/...</code>, so they are
+              unaffected by Hostinger versioning.
+            </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div>

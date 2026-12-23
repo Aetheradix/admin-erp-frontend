@@ -17,15 +17,15 @@ export const FinanceForm = ({ onSubmit, onCancel }: FinanceFormProps) => {
   const [receiptUrl, setReceiptUrl] = useState('');
   const [receiptName, setReceiptName] = useState('');
   const [receiptMime, setReceiptMime] = useState('');
-  const [storageMode, setStorageMode] = useState<StorageModeTier>(
-    () => getPreferredStorageMode() || 'paid'
+  const [storageMode, setStorageMode] = useState<StorageModeTier | undefined>(
+    () => getPreferredStorageMode()
   );
 
   const handleFinish = (values: Partial<Reimbursement>) => {
     onSubmit({
       ...values,
       receiptUrl: receiptUrl || undefined,
-      storageMode,
+      storageMode: storageMode || getPreferredStorageMode(),
       status: 'Pending',
     });
   };
