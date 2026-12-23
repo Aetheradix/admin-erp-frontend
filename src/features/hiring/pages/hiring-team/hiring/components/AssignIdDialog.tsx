@@ -1,6 +1,7 @@
 import { CheckCircle2, KeyRound, User } from 'lucide-react';
 import { Dialog } from '@/shared/components/ui/composed/Dialog';
 import type { ProfileCompletionData } from '@/services/employeeProfileService';
+import { resolveImageUrl } from '@/utils/imageUrl';
 import { AVAILABLE_DEPTS, AVAILABLE_ROLES, STATUS_MAP } from '../constants';
 
 interface AssignIdDialogProps {
@@ -60,7 +61,7 @@ export function AssignIdDialog({
             <div className="w-10 h-10 rounded-full bg-primary/10 overflow-hidden flex items-center justify-center shrink-0 border border-primary/20">
               {profile.profilePictureUrl ? (
                 <img
-                  src={profile.profilePictureUrl}
+                  src={resolveImageUrl(profile.profilePictureUrl)}
                   alt=""
                   className="w-full h-full object-cover"
                 />

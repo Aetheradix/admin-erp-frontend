@@ -12,6 +12,7 @@ import {
 import { showToast } from '@/shared/components/ui/composed/Toast.utils';
 import { useUploadProfilePictureMutation } from '@/features/employees';
 import type { ProfileCompletionData } from '@/services/employeeProfileService';
+import { resolveImageUrl } from '@/utils/imageUrl';
 
 interface Props {
   profile?: ProfileCompletionData | null;
@@ -151,7 +152,11 @@ export function ProfilePictureSection({ profile, onSave, onContinue, readOnly }:
           onMouseLeave={() => setIsHovered(false)}>
           <div className="w-36 h-36 rounded-full overflow-hidden border-4 border-white shadow-xl bg-surface-subtle flex items-center justify-center relative">
             {previewUrl ? (
-              <img src={previewUrl} alt="Profile Preview" className="w-full h-full object-cover" />
+              <img
+                src={resolveImageUrl(previewUrl)}
+                alt="Profile Preview"
+                className="w-full h-full object-cover"
+              />
             ) : (
               <div className="w-full h-full bg-primary/10 flex flex-col items-center justify-center text-primary">
                 <User size={48} className="stroke-[1.5]" />

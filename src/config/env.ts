@@ -6,6 +6,7 @@ const HOST_MAPPING: Record<string, string> = {
   'erp.aetheradix.com': 'https://erp.aetheradix.com',
   'arx.aetheradix.com': 'https://arx.aetheradix.com',
   localhost: 'http://localhost:5000',
+  '127.0.0.1': 'http://127.0.0.1:5000',
 };
 
 const getApiBaseUrl = (): string => {

@@ -35,6 +35,7 @@ import {
   getEventParticipantsList,
 } from '../utils/eventUtils';
 import { EventMediaUploader } from './EventMediaUploader';
+import { resolveImageUrl } from '@/utils/imageUrl';
 
 interface EventDetailsModalProps {
   event: ERPEvent | null;
@@ -128,7 +129,8 @@ export const EventDetailsModal = ({
     : event.date || event.event_date || 'Date TBD';
 
   const timeRange = formatEventTime(event);
-  const imageBanner = event.image || CATEGORY_IMAGES[event.category] || DEFAULT_IMAGE;
+  const imageBanner =
+    resolveImageUrl(event.image || event.image_url) || CATEGORY_IMAGES[event.category] || DEFAULT_IMAGE;
 
   return (
     <Dialog

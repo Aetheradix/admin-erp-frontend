@@ -3,6 +3,7 @@ import { Download, FileText, Lock, Trash2, Unlock } from 'lucide-react';
 import type { ColumnsType } from 'antd/es/table';
 import { CATEGORY_BADGE_COLORS } from '../constants';
 import type { CompanyDocument } from '../types';
+import { resolveImageUrl } from '@/utils/imageUrl';
 
 interface DocumentColumnOptions {
   canManageOrg: boolean;
@@ -117,12 +118,12 @@ export function getDocumentColumns({
       render: (_, record) => (
         <div className="flex items-center gap-2">
           <a
-            href={record.downloadUrl}
+            href={resolveImageUrl(record.downloadUrl)}
             target="_blank"
             rel="noopener noreferrer"
             download
             className="p-2 rounded-lg hover:bg-surface-subtle text-muted hover:text-foreground transition-colors cursor-pointer"
-            title="Download Document">
+            title="View / Download Document">
             <Download size={16} />
           </a>
           {canManageOrg && (

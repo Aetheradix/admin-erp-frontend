@@ -1,5 +1,6 @@
 import { Avatar as AntAvatar } from 'antd';
 import { cn } from '@/utils/cn';
+import { resolveImageUrl } from '@/utils/imageUrl';
 
 interface AvatarProps {
   className?: string;
@@ -27,10 +28,11 @@ export const Avatar = ({
   shape = 'circle',
 }: AvatarProps) => {
   const size = typeof width === 'number' ? width : undefined;
+  const resolvedSrc = image ? resolveImageUrl(image) : undefined;
 
   return (
     <AntAvatar
-      src={image}
+      src={resolvedSrc}
       alt={imageAlt || 'Avatar'}
       icon={icon}
       shape={shape}

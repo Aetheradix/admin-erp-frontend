@@ -2,6 +2,7 @@ import React from 'react';
 import { Coffee, CheckCircle2, PhoneOff, ArrowRight } from 'lucide-react';
 import { useGetTeamAvailabilityQuery } from '../../../api/attendanceSlice';
 import type { TeamMemberAvailability } from '@/types/models';
+import { resolveImageUrl } from '@/utils/imageUrl';
 
 interface CompactTeamBreakBannerProps {
   onViewTeamTab?: () => void;
@@ -106,7 +107,7 @@ export const CompactTeamBreakBanner: React.FC<CompactTeamBreakBannerProps> = ({
               <div className="relative shrink-0">
                 {member.avatar ? (
                   <img
-                    src={member.avatar}
+                    src={resolveImageUrl(member.avatar)}
                     alt={member.name}
                     className="w-6 h-6 rounded-full object-cover border border-border-subtle"
                   />

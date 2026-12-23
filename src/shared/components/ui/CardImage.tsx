@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { ImageOff } from 'lucide-react';
 import { cn } from '@/utils/cn';
+import { resolveImageUrl } from '@/utils/imageUrl';
 
 export interface CardImageProps {
   src?: string | null;
@@ -20,16 +21,17 @@ export function CardImage({
   fallbackClassName,
 }: CardImageProps) {
   const [erroredSrc, setErroredSrc] = useState<string | null>(null);
-  const showImage = Boolean(src) && erroredSrc !== src;
+  const resolvedSrc = resolveImageUrl(src);
+  const showImage = Boolean(resolvedSrc) && erroredSrc !== resolvedSrc;
 
   return (
     <div className={cn('relative overflow-hidden bg-surface-subtle', className)}>
       {showImage ? (
         <img
-          src={src ?? undefined}
+          src={resolvedSrc || undefined}
           alt={alt}
           className={cn('w-full h-full object-cover', imgClassName)}
-          onError={() => setErroredSrc(src ?? null)}
+          onError={() => setErroredSrc(resolvedSrc || null)}
         />
       ) : (
         (fallback ?? (

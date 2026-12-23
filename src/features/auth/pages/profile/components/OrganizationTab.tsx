@@ -20,6 +20,7 @@ import { useGetOrganizationHierarchyQuery } from '@/features/employees';
 import { useGetLeaveApproverForUserQuery } from '@/features/attendance';
 import { useGetPermissionsQuery } from '@/features/permissions';
 import { EmployeeModelViewModal } from '@/features/employees';
+import { resolveImageUrl } from '@/utils/imageUrl';
 
 interface OrganizationTabProps {
   user: ProfileUserData;
@@ -42,7 +43,7 @@ function HierarchyAvatar({
     <div
       className={`${sizeMap[size]} rounded-2xl border font-black flex items-center justify-center shrink-0 overflow-hidden ${colorClass}`}>
       {image ? (
-        <img src={image} alt={name} className="w-full h-full object-cover" />
+        <img src={resolveImageUrl(image)} alt={name} className="w-full h-full object-cover" />
       ) : (
         <span>{(name || 'U').slice(0, 2).toUpperCase()}</span>
       )}
@@ -299,7 +300,7 @@ export const OrganizationTab = ({ user }: OrganizationTabProps) => {
                   <div className="w-14 h-14 rounded-2xl border-2 border-primary shadow-md overflow-hidden bg-primary/10 flex items-center justify-center text-primary font-black text-lg">
                     {user.image ? (
                       <img
-                        src={user.image}
+                        src={resolveImageUrl(user.image)}
                         alt={user.name}
                         className="w-full h-full object-cover"
                       />

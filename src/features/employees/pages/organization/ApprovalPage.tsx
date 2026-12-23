@@ -9,6 +9,7 @@ import { useGetRolesQuery } from '@/features/permissions';
 import type { AuditLog } from '@/features/auth';
 import type { User } from '@/types/auth';
 import type { UserRole } from '@/config/navItems';
+import { resolveImageUrl } from '@/utils/imageUrl';
 
 // Backend may return snake_case fields alongside the typed AuditLog shape.
 type AuditLogWithRawFields = AuditLog & {
@@ -203,7 +204,7 @@ function ApprovalPage() {
                 className="flex items-center justify-between p-4 rounded-xl border border-border-subtle hover:bg-surface-subtle/50 transition-all">
                 <div className="flex items-center gap-4">
                   <img
-                    src={user.image_url || '/avatar.png'}
+                    src={resolveImageUrl(user.image_url) || '/avatar.png'}
                     className="w-12 h-12 rounded-full object-cover border"
                   />
 

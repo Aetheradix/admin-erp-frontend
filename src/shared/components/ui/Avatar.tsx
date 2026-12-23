@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import { Tooltip } from 'antd';
 import { cn } from '@/utils/cn';
+import { resolveImageUrl } from '@/utils/imageUrl';
 import { getInitials } from '../../utils/getInitials';
 
 export type AvatarSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
@@ -39,17 +40,18 @@ export const Avatar = memo(function Avatar({
   className,
 }: AvatarProps) {
   const label = (name ?? '').trim();
-  if (!label && !imageUrl) return null;
+  const resolvedUrl = resolveImageUrl(imageUrl);
+  if (!label && !resolvedUrl) return null;
 
   return (
     <div className={cn('relative shrink-0', className)}>
-      {imageUrl ? (
+      {resolvedUrl ? (
         <div
           className={cn(
             SIZE_MAP[size],
             'rounded-full overflow-hidden border-2 border-white shadow-md'
           )}>
-          <img src={imageUrl} alt={alt ?? label} className="w-full h-full object-cover" />
+          <img src={resolvedUrl} alt={alt ?? label} className="w-full h-full object-cover" />
         </div>
       ) : (
         <div

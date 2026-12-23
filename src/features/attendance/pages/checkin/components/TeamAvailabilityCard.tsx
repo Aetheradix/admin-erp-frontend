@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { useGetTeamAvailabilityQuery } from '../../../api/attendanceSlice';
 import type { TeamMemberAvailability } from '@/types/models';
+import { resolveImageUrl } from '@/utils/imageUrl';
 
 export const TeamAvailabilityCard: React.FC = () => {
   /* Directory state (kept for reference if directory section is restored)
@@ -228,7 +229,7 @@ export const TeamAvailabilityCard: React.FC = () => {
                       <div className="relative">
                         {member.avatar ? (
                           <img
-                            src={member.avatar}
+                            src={resolveImageUrl(member.avatar)}
                             alt={member.name}
                             className="w-11 h-11 rounded-full object-cover border border-amber-500/40"
                           />
@@ -388,7 +389,7 @@ export const TeamAvailabilityCard: React.FC = () => {
                       <div className="relative shrink-0">
                         {member.avatar ? (
                           <img
-                            src={member.avatar}
+                            src={resolveImageUrl(member.avatar)}
                             alt={member.name}
                             className="w-8 h-8 rounded-full object-cover border border-border-subtle"
                           />

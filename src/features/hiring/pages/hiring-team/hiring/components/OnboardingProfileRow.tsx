@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronUp, User } from 'lucide-react';
 import { calculateCompletionPercentage } from '@/services/employeeProfileService';
 import type { FormSectionConfig, ProfileCompletionData } from '@/services/employeeProfileService';
+import { resolveImageUrl } from '@/utils/imageUrl';
 import { STATUS_MAP } from '../constants';
 import { OnboardingProfileDetail } from './OnboardingProfileDetail';
 
@@ -36,7 +37,11 @@ export function OnboardingProfileRow({
           {/* Avatar */}
           <div className="w-9 h-9 rounded-full bg-primary/10 border border-border-subtle flex items-center justify-center shrink-0 overflow-hidden">
             {profile.profilePictureUrl ? (
-              <img src={profile.profilePictureUrl} alt="" className="w-full h-full object-cover" />
+              <img
+                src={resolveImageUrl(profile.profilePictureUrl)}
+                alt=""
+                className="w-full h-full object-cover"
+              />
             ) : (
               <User size={16} className="text-primary" />
             )}

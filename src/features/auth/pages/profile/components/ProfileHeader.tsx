@@ -1,6 +1,7 @@
 import { Camera, Edit3, KeyRound } from 'lucide-react';
 import { Button } from '@/shared/components/ui/primitives/Button';
 import { ProfileRoleBadges } from './ProfileRoleBadges';
+import { resolveImageUrl } from '@/utils/imageUrl';
 import type { ProfileUserData } from '../types';
 
 export type TabType = 'overview' | 'profile' | 'organization';
@@ -37,7 +38,11 @@ export const ProfileHeader = ({
             <div className="relative group/avatar">
               <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full border-4 border-surface-elevated shadow-lg overflow-hidden bg-primary/10 flex items-center justify-center text-primary text-3xl font-black">
                 {user.image ? (
-                  <img src={user.image} alt={user.name} className="w-full h-full object-cover" />
+                  <img
+                    src={resolveImageUrl(user.image)}
+                    alt={user.name}
+                    className="w-full h-full object-cover"
+                  />
                 ) : (
                   <span>{user.name.slice(0, 2).toUpperCase()}</span>
                 )}

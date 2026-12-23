@@ -6,6 +6,7 @@ import { SearchBar } from '@/shared/components/ui/composed/SearchBar';
 import { useGlobalSearch } from '@/hooks/useGlobalSearch';
 import { EventNotificationDropdown } from './EventNotificationDropdown';
 import { ThemeToggle } from './ThemeToggle';
+import { resolveImageUrl } from '@/utils/imageUrl';
 
 interface HeaderProps {
   onMenuClick?: () => void;
@@ -120,7 +121,7 @@ export default function Header({
             <Avatar
               size={28}
               src={
-                user?.image_url ||
+                resolveImageUrl(user?.image_url) ||
                 `https://api.dicebear.com/7.x/notionists/svg?seed=${user?.username || 'Felix'}`
               }
             />

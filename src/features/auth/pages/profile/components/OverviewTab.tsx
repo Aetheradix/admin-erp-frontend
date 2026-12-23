@@ -3,6 +3,7 @@ import { ShieldCheck, CreditCard, CheckCircle2 } from 'lucide-react';
 import type { ProfileUserData } from '../types';
 import type { ProfileCompletionData } from '@/services/employeeProfileService';
 import { EmployeeModelViewModal } from '@/features/employees';
+import { resolveImageUrl } from '@/utils/imageUrl';
 
 interface OverviewTabProps {
   user: ProfileUserData;
@@ -72,7 +73,7 @@ export const OverviewTab = ({ user, empProfile }: OverviewTabProps) => {
               title="Click to view manager's organizational model">
               {user.manager.image ? (
                 <img
-                  src={user.manager.image}
+                  src={resolveImageUrl(user.manager.image)}
                   alt={user.manager.name}
                   className="w-12 h-12 rounded-full object-cover border-2 border-primary/20 shrink-0"
                 />

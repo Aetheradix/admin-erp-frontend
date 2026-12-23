@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Mail, Phone, Edit2, Trash2, Shield, Calendar } from 'lucide-react';
 import type { StaffMember } from '@/types/models';
+import { resolveImageUrl } from '@/utils/imageUrl';
 
 interface StaffCardProps {
   member: StaffMember;
@@ -69,8 +70,7 @@ export function StaffCard({ member, onEdit, onDelete, onPromote, onClick }: Staf
           <div className="w-24 h-24 rounded-4xl overflow-hidden border-4 border-surface-subtle shadow-inner">
             <img
               src={
-                member.image_url ||
-                member.image ||
+                resolveImageUrl(member.image_url || member.image) ||
                 `https://api.dicebear.com/7.x/notionists/svg?seed=${member.username || member.name}`
               }
               alt={member.username || member.name}

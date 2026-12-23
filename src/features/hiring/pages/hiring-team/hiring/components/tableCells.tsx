@@ -4,13 +4,18 @@ import {
   type FormSectionConfig,
   type ProfileCompletionData,
 } from '@/services/employeeProfileService';
+import { resolveImageUrl } from '@/utils/imageUrl';
 
 export function EmployeeCell({ record }: { record: ProfileCompletionData }) {
   return (
     <div className="flex items-center gap-3">
       <div className="w-10 h-10 rounded-full overflow-hidden bg-primary/10 flex items-center justify-center shrink-0 border border-border-subtle">
         {record.profilePictureUrl ? (
-          <img src={record.profilePictureUrl} alt="" className="w-full h-full object-cover" />
+          <img
+            src={resolveImageUrl(record.profilePictureUrl)}
+            alt=""
+            className="w-full h-full object-cover"
+          />
         ) : (
           <User size={18} className="text-primary" />
         )}

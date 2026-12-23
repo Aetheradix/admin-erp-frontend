@@ -1,6 +1,7 @@
 import { User } from 'lucide-react';
 import { Dialog } from '@/shared/components/ui/composed/Dialog';
 import type { FormSectionConfig, ProfileCompletionData } from '@/services/employeeProfileService';
+import { resolveImageUrl } from '@/utils/imageUrl';
 import { STATUS_MAP } from '../constants';
 import type { ReviewTab } from '../types';
 import { ReviewTabNav } from './review/ReviewTabNav';
@@ -51,7 +52,7 @@ export function ReviewDialog({
             <div className="w-10 h-10 rounded-full bg-primary/10 overflow-hidden flex items-center justify-center">
               {profile?.profilePictureUrl ? (
                 <img
-                  src={profile.profilePictureUrl}
+                  src={resolveImageUrl(profile.profilePictureUrl)}
                   alt=""
                   className="w-full h-full object-cover"
                 />

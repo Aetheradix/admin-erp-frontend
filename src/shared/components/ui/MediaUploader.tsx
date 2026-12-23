@@ -2,6 +2,7 @@ import { useRef, useState, type ChangeEvent } from 'react';
 import { Loader2, Upload, X } from 'lucide-react';
 import { cn } from '@/utils/cn';
 import { Button } from '@/shared/components/ui/primitives/Button';
+import { resolveImageUrl } from '@/utils/imageUrl';
 
 export interface MediaUploaderProps {
   value: readonly string[];
@@ -78,7 +79,7 @@ export function MediaUploader({
               'relative w-24 h-24 rounded-2xl overflow-hidden border border-border-subtle bg-surface-subtle',
               previewClassName
             )}>
-            <img src={url} alt="" className="w-full h-full object-cover" />
+            <img src={resolveImageUrl(url)} alt="" className="w-full h-full object-cover" />
             <button
               type="button"
               aria-label="Remove file"

@@ -21,6 +21,7 @@ import {
 } from '../utils/eventUtils';
 import { API_URL } from '@/config/env';
 import { getPreferredStorageMode } from '@/utils/storageMode';
+import { downloadImageFile, resolveImageUrl } from '@/utils/imageUrl';
 import { StorageDestinationSelector } from '@/shared/components/ui/composed/StorageDestinationSelector';
 
 interface EventMediaUploaderProps {
@@ -263,7 +264,7 @@ export const EventMediaUploader = ({
                     key={img.id}
                     className="group relative aspect-4/3 rounded-2xl overflow-hidden bg-zinc-900 border border-border-subtle shadow-xs hover:shadow-lg transition-all cursor-pointer">
                     <img
-                      src={img.url}
+                      src={resolveImageUrl(img.url)}
                       alt={img.name}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     />
@@ -323,12 +324,20 @@ export const EventMediaUploader = ({
                     </div>
                     <div className="flex items-center gap-2 flex-shrink-0">
                       <a
-                        href={doc.url}
-                        download={doc.name}
+                        href={resolveImageUrl(doc.url)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="w-9 h-9 rounded-xl bg-surface-subtle text-foreground hover:bg-primary hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+                        title="Open File">
+                        <Eye size={14} />
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => downloadImageFile(doc.url, doc.name)}
                         className="w-9 h-9 rounded-xl bg-surface-subtle text-foreground hover:bg-primary hover:text-white flex items-center justify-center transition-colors cursor-pointer"
                         title="Download File">
                         <Download size={14} />
-                      </a>
+                      </button>
                       {!isReadOnly && (
                         <button
                           onClick={() => handleRemove(doc)}
@@ -356,7 +365,7 @@ export const EventMediaUploader = ({
             className="relative max-w-3xl max-h-[85vh] bg-zinc-950 rounded-3xl overflow-hidden border border-white/20 shadow-2xl flex flex-col">
             <div className="relative flex-1 overflow-hidden flex items-center justify-center bg-black">
               <img
-                src={selectedPreview.url}
+                src={resolveImageUrl(selectedPreview.url)}
                 alt={selectedPreview.name}
                 className="max-w-full max-h-[70vh] object-contain"
               />
@@ -369,13 +378,13 @@ export const EventMediaUploader = ({
                 </span>
               </div>
               <div className="flex items-center gap-2">
-                <a
-                  href={selectedPreview.url}
-                  download={selectedPreview.name}
-                  className="px-4 py-2 rounded-xl bg-white/10 text-white hover:bg-white hover:text-zinc-950 font-bold text-xs flex items-center gap-1.5 transition-all">
+                <button
+                  type="button"
+                  onClick={() => downloadImageFile(selectedPreview.url, selectedPreview.name)}
+                  className="px-4 py-2 rounded-xl bg-white/10 text-white hover:bg-white hover:text-zinc-950 font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer">
                   <Download size={14} />
                   <span>Download</span>
-                </a>
+                </button>
                 {!isReadOnly && (
                   <button
                     onClick={() => handleRemove(selectedPreview)}
