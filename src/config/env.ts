@@ -6,6 +6,7 @@ const HOST_MAPPING: Record<string, string> = {
   'erp.aetheradix.com': 'https://erp.aetheradix.com',
   'arx.aetheradix.com': 'https://arx.aetheradix.com',
   localhost: 'http://localhost:5000',
+  '127.0.0.1': 'http://127.0.0.1:5000',
 };
 
 const getApiBaseUrl = (): string => {
@@ -15,7 +16,6 @@ const getApiBaseUrl = (): string => {
   if (import.meta.env.VITE_API_BASE_URL !== undefined && import.meta.env.VITE_API_BASE_URL !== '') {
     return import.meta.env.VITE_API_BASE_URL;
   }
-
 
   // Priority 2: Host-based mapping
   if (HOST_MAPPING[hostname]) {

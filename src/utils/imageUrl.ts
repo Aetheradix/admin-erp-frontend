@@ -1,34 +1,43 @@
-import { API_BASE_URL } from '@/config/env';
+import { API_URL } from '@/config/env';
 
 /**
- * Strips Hostinger / remote origin domain from an image URL to prevent 404s
- * e.g. https://test.aetheradix.com/uploads/blogs/image.jpg -> /uploads/blogs/image.jpg
+ * Normalizes any uploaded asset path (including legacy Hostinger URLs, `/uploads/...`,
+ * `/api/uploads/...`, and `/api/upload/...`) to the canonical `/api/uploads/...` relative path.
  */
 export const cleanUploadPath = (url?: string | null): string => {
   if (!url) return '';
   const trimmed = url.trim();
   if (!trimmed) return '';
 
-  // Match any domain prefix pointing to /uploads/
-  // e.g., https://test.aetheradix.com/uploads/blogs/image.jpg
-  //       https://erp.aetheradix.com/uploads/...
-  //       https://*.hostingsite.com/uploads/...
-  const uploadMatch = trimmed.match(/^https?:\/\/[^/]+(\/uploads\/.*)$/i);
+  // Match any domain prefix pointing to /uploads/ or /api/uploads/ or /api/upload/
+  const uploadMatch = trimmed.match(/^https?:\/\/[^/]+(?:\/api)?(\/uploads?\/.*)$/i);
   if (uploadMatch) {
-    return uploadMatch[1];
+    return `/api${uploadMatch[1].replace(/^\/upload\//i, '/uploads/')}`;
+  }
+
+  if (trimmed.startsWith('/api/uploads/')) {
+    return trimmed;
+  }
+
+  if (trimmed.startsWith('/api/upload/')) {
+    return `/api/uploads/${trimmed.slice('/api/upload/'.length)}`;
+  }
+
+  if (trimmed.startsWith('/uploads/')) {
+    return `/api${trimmed}`;
   }
 
   if (trimmed.startsWith('uploads/')) {
-    return `/${trimmed}`;
+    return `/api/${trimmed}`;
   }
 
   return trimmed;
 };
 
 /**
- * Resolves local/relative/remote image URLs consistently.
- * Strips Hostinger public paths (like test.aetheradix.com/uploads) and resolves
- * against active API_BASE_URL so images load seamlessly.
+ * Resolves uploaded image and PDF URLs consistently through the backend `/api/uploads` route
+ * (which works on localhost, Vite proxy, Hostinger/Nginx/Apache API proxies, Google Drive,
+ * S3/R2 buckets, and SFTP).
  */
 export const resolveImageUrl = (url?: string | null): string => {
   if (!url) return '';
@@ -38,16 +47,47 @@ export const resolveImageUrl = (url?: string | null): string => {
   // Data URLs (base64) and Blob URLs load directly
   if (trimmed.startsWith('blob:') || trimmed.startsWith('data:')) return trimmed;
 
-  // 1. Strip Hostinger / remote origin from /uploads/ path if present
-  const cleaned = cleanUploadPath(trimmed);
+  const apiBase = (API_URL || '/api').replace(/\/$/, '');
 
-  // 2. If it's a relative /uploads path, prefix with active API_BASE_URL
-  if (cleaned.startsWith('/uploads')) {
-    const base = (API_BASE_URL || '').replace(/\/$/, '');
-    return base ? `${base}${cleaned}` : cleaned;
+  // Normalize gdrive:<id> identifiers
+  if (trimmed.startsWith('gdrive:')) {
+    const driveId = trimmed.slice('gdrive:'.length).split('/')[0].trim();
+    if (/^[A-Za-z0-9_-]{10,128}$/.test(driveId)) {
+      return `${apiBase}/uploads/gdrive/${driveId}`;
+    }
   }
 
-  // 3. Regular external URLs (like Unsplash, etc.) remain as-is
+  // Normalize direct Google Drive share URLs and googleusercontent.com links into backend /api/uploads/gdrive/:id proxy
+  const driveFileMatch = trimmed.match(/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]{10,128})/i);
+  if (driveFileMatch) {
+    return `${apiBase}/uploads/gdrive/${driveFileMatch[1]}`;
+  }
+  const lh3Match = trimmed.match(/googleusercontent\.com\/d\/([A-Za-z0-9_-]{10,128})/i);
+  if (lh3Match) {
+    return `${apiBase}/uploads/gdrive/${lh3Match[1]}`;
+  }
+  if (trimmed.includes('drive.google.com')) {
+    try {
+      const parsed = new URL(trimmed);
+      const qId = parsed.searchParams.get('id');
+      if (qId && /^[A-Za-z0-9_-]{10,128}$/.test(qId)) {
+        return `${apiBase}/uploads/gdrive/${qId}`;
+      }
+    } catch {
+      // Ignore malformed URL
+    }
+  }
+
+  // 1. Normalize local / remote origin upload paths to /api/uploads/...
+  const cleaned = cleanUploadPath(trimmed);
+
+  // 2. Prefix /api/uploads/... with active API origin (avoiding /api/api duplication)
+  if (cleaned.startsWith('/api/uploads/')) {
+    const suffix = cleaned.slice('/api'.length); // `/uploads/...`
+    return `${apiBase}${suffix}`;
+  }
+
+  // 3. Regular external URLs (Cloudinary, Unsplash, CDN) remain as-is
   if (cleaned.startsWith('http://') || cleaned.startsWith('https://')) {
     return cleaned;
   }
@@ -56,8 +96,8 @@ export const resolveImageUrl = (url?: string | null): string => {
 };
 
 /**
- * Downloads an image cleanly to the client machine.
- * Supports data URLs, blob URLs, relative backend /uploads, and remote URLs.
+ * Downloads an uploaded image or PDF cleanly to the client machine.
+ * Supports data URLs, blob URLs, backend `/api/uploads/...` paths, and remote URLs.
  */
 export const downloadImageFile = async (
   url?: string | null,
@@ -67,7 +107,8 @@ export const downloadImageFile = async (
   const resolved = resolveImageUrl(url);
   if (!resolved) return;
 
-  const fallbackName = `asset-${Date.now()}.jpg`;
+  const fallbackExt = /\.pdf($|\?|#)/i.test(resolved) ? 'pdf' : 'jpg';
+  const fallbackName = `asset-${Date.now()}.${fallbackExt}`;
   const filename = customFilename || fallbackName;
 
   try {

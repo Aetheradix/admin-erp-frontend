@@ -185,6 +185,8 @@ export interface ERPEvent {
   title: string;
   description: string;
   event_date: string;
+  start_date?: string;
+  end_date?: string;
   time: string;
   location: string;
   category: string;
@@ -366,6 +368,9 @@ export interface Project {
   category: string;
   participants?: number;
   progress?: number;
+  progressDone?: number;
+  progressTotal?: number;
+  progressUnit?: 'tasks' | 'sprints';
   status?: string;
   leadId?: string;
   startDate?: string;

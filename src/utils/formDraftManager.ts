@@ -13,7 +13,7 @@
 const DRAFT_PREFIX = 'aether_form_draft_';
 const SENSITIVE_SECTIONS = new Set(['bank', 'identity']);
 
-export interface StoredDraft<T = any> {
+export interface StoredDraft<T = unknown> {
   data: T;
   timestamp: number;
   userId: string | number;
@@ -23,11 +23,11 @@ export interface StoredDraft<T = any> {
 /**
  * Strips sensitive identification and bank numbers for disk storage
  */
-function sanitizeForPersistentStorage(section: string, data: any): any {
+function sanitizeForPersistentStorage(section: string, data: unknown): unknown {
   if (!data || typeof data !== 'object') return data;
   if (!SENSITIVE_SECTIONS.has(section)) return data;
 
-  const clone = { ...data };
+  const clone: Record<string, unknown> = { ...(data as Record<string, unknown>) };
   if (section === 'bank') {
     delete clone.accountNumber;
     delete clone.confirmAccountNumber;
@@ -42,11 +42,7 @@ function sanitizeForPersistentStorage(section: string, data: any): any {
 /**
  * Saves a form draft with timestamp
  */
-export function saveFormDraft(
-  userId: string | number,
-  section: string,
-  data: any
-): void {
+export function saveFormDraft(userId: string | number, section: string, data: unknown): void {
   if (!userId || !section || !data) return;
 
   const key = `${DRAFT_PREFIX}${userId}_${section}`;
@@ -76,7 +72,7 @@ export function saveFormDraft(
 /**
  * Retrieves the latest valid draft for a given user and section
  */
-export function getFormDraft<T = any>(
+export function getFormDraft<T = unknown>(
   userId: string | number,
   section: string
 ): StoredDraft<T> | null {
@@ -112,7 +108,9 @@ export function clearFormDraft(userId: string | number, section: string): void {
   try {
     sessionStorage.removeItem(key);
     localStorage.removeItem(key);
-  } catch {}
+  } catch {
+    // Storage can throw in private browsing modes; nothing to clean up.
+  }
 }
 
 /**
@@ -129,13 +127,15 @@ export function clearAllUserDrafts(userId: string | number): void {
     Object.keys(localStorage).forEach((k) => {
       if (k.startsWith(prefix)) localStorage.removeItem(k);
     });
-  } catch {}
+  } catch {
+    // Storage can throw in private browsing modes; ignore and stop clearing.
+  }
 }
 
 /**
  * Fast change detection between saved state and current form state
  */
-export function isDataModified(saved: any, current: any): boolean {
+export function isDataModified(saved: unknown, current: unknown): boolean {
   if (saved === current) return false;
   if (!saved && !current) return false;
   if (!saved || !current) return true;
@@ -156,4 +156,3 @@ export function isDataModified(saved: any, current: any): boolean {
     return true;
   }
 }
-
