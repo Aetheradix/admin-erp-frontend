@@ -39,6 +39,7 @@ export interface DayDetailedRecord {
   check_out_latitude?: number | null;
   check_out_longitude?: number | null;
   check_out_location?: string | null;
+  checkoutSource?: string | null;
 }
 
 export interface MonthAttendanceSummary {
@@ -262,6 +263,44 @@ export function generateMonthAttendanceRecords(
       earlyDepartureMinutes: 0,
       overtimeHours,
       location: 'Main Office',
+    });
+  }
+
+  return records;
+}
+
+/** Build a non-fabricated month view when the API has no attendance data. */
+export function createEmptyMonthAttendanceRecords(
+  year: number,
+  monthZeroIndexed: number
+): DayDetailedRecord[] {
+  const daysInMonth = new Date(year, monthZeroIndexed + 1, 0).getDate();
+  const today = new Date();
+  const records: DayDetailedRecord[] = [];
+
+  for (let day = 1; day <= daysInMonth; day += 1) {
+    const date = new Date(year, monthZeroIndexed, day);
+    const dateKey = `${year}-${String(monthZeroIndexed + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    const future = date > new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    const weekend = date.getDay() === 0 || date.getDay() === 6;
+    const status = future ? 'Absent' : weekend ? 'Weekend' : 'Absent';
+
+    records.push({
+      id: `empty-${dateKey}`,
+      date: dateKey,
+      status,
+      shift: 'Configured shift',
+      shiftStart: '—',
+      shiftEnd: '—',
+      breaks: [],
+      totalBreakMinutes: 0,
+      grossWorkingHours: 0,
+      netWorkingHours: 0,
+      isLate: false,
+      lateMinutes: 0,
+      earlyDepartureMinutes: 0,
+      overtimeHours: 0,
+      notes: future ? 'Upcoming day' : undefined,
     });
   }
 

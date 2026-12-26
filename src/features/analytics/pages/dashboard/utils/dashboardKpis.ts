@@ -9,9 +9,7 @@ export function buildKpiItems(data: DashboardSummaryData): DashboardKpiItem[] {
   const longestStreak = attendance?.longestStreak || 0;
   const presentDays = attendance?.monthlyStats?.totalCheckedInDays || 0;
   const wfhDays = calendarAndLeave?.wfhStats?.approvedWfhDaysThisMonth || 0;
-  const leavesTaken =
-    calendarAndLeave?.myUpcomingLeaves?.filter((leave) => leave.type !== 'Work from home').length ||
-    0;
+  const leavesTaken = calendarAndLeave?.approvedLeaveDaysThisMonth ?? 0;
   const lateArrivals = attendance?.monthlyStats?.lateArrivals || 0;
 
   return [
