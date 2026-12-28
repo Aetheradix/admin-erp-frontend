@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Form, Select, DatePicker, Button as AntButton } from 'antd';
+import { Form, Select, DatePicker, Button as AntButton, Alert, Spin } from 'antd';
 import dayjs from 'dayjs';
 import {
   useGetMyBalancesQuery,
@@ -10,12 +10,19 @@ import { showToast } from '@/shared/components/ui/composed/Toast.utils';
 import { Button } from '@/shared/components/ui/primitives/Button';
 import { Wallet, Sparkles, Calculator, CalendarCheck } from 'lucide-react';
 
-export function LeaveBalanceLedger({ onApplyClick }: { onApplyClick?: () => void }) {
+export interface LeaveApplicationDraft {
+  leave_type_id?: number;
+  start_date?: string;
+  end_date?: string;
+}
+
+export function LeaveBalanceLedger({ onApplyClick }: { onApplyClick?: (draft: LeaveApplicationDraft) => void }) {
   const currentYear = new Date().getFullYear();
-  const { data: balances = [] } = useGetMyBalancesQuery({ year: currentYear });
+  const { data: balances = [], isLoading, isError, refetch } = useGetMyBalancesQuery({ year: currentYear });
 
   const [previewDeduction, { isLoading: isPreviewing }] = usePreviewLeaveDeductionMutation();
   const [previewResult, setPreviewResult] = useState<LeaveDeductionPreview | null>(null);
+  const [previewError, setPreviewError] = useState<string | null>(null);
 
   // Ant Design Form
   const [form] = Form.useForm();
@@ -33,6 +40,8 @@ export function LeaveBalanceLedger({ onApplyClick }: { onApplyClick?: () => void
     start_date: dayjs.Dayjs;
     end_date: dayjs.Dayjs;
   }) => {
+    setPreviewError(null);
+    setPreviewResult(null);
     const startDateStr = dayjs.isDayjs(values.start_date)
       ? values.start_date.format('YYYY-MM-DD')
       : String(values.start_date || '');
@@ -41,6 +50,7 @@ export function LeaveBalanceLedger({ onApplyClick }: { onApplyClick?: () => void
       : String(values.end_date || '');
 
     if (!startDateStr || !endDateStr) {
+      setPreviewError('Select start and end date.');
       showToast({ severity: 'warn', summary: 'Required', detail: 'Select start and end date' });
       return;
     }
@@ -52,12 +62,16 @@ export function LeaveBalanceLedger({ onApplyClick }: { onApplyClick?: () => void
         end_date: endDateStr,
         day_fraction: 'FULL',
       }).unwrap();
+      if (!res) throw new Error('The server returned an incomplete leave preview. Please try again.');
       setPreviewResult(res);
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const error = err as { data?: { message?: string } };
+      const message = error?.data?.message || (err instanceof Error ? err.message : 'Could not calculate leave. Please try again.');
+      setPreviewError(message);
       showToast({
         severity: 'error',
         summary: 'Preview Failed',
-        detail: err?.data?.message || 'Calculation error',
+        detail: message,
       });
     }
   };
@@ -83,7 +97,14 @@ export function LeaveBalanceLedger({ onApplyClick }: { onApplyClick?: () => void
 
         {onApplyClick && (
           <Button
-            onClick={onApplyClick}
+            onClick={() => {
+              const values = form.getFieldsValue();
+              onApplyClick({
+                leave_type_id: values.leave_type_id,
+                start_date: values.start_date?.format('YYYY-MM-DD'),
+                end_date: values.end_date?.format('YYYY-MM-DD'),
+              });
+            }}
             className="flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-primary text-white text-xs font-black shadow-md shadow-primary/20 hover:bg-primary-hover">
             <CalendarCheck size={16} />
             <span>Apply For Leave</span>
@@ -92,6 +113,9 @@ export function LeaveBalanceLedger({ onApplyClick }: { onApplyClick?: () => void
       </div>
 
       {/* Balance Cards */}
+      {isLoading && <Spin />}
+      {isError && <Alert type="error" message="Could not load leave balances" action={<AntButton onClick={() => void refetch()}>Retry</AntButton>} />}
+      {!isLoading && !isError && balances.length === 0 && <Alert type="info" message="No leave types are available yet. Ask your HR administrator to configure leave types and policies." />}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {balances.map((b) => {
           const isLop = b.leave_category === 'UNPAID';
@@ -162,7 +186,7 @@ export function LeaveBalanceLedger({ onApplyClick }: { onApplyClick?: () => void
           deductions, and automatic Loss of Pay (LOP) splits.
         </p>
 
-        <Form form={form} layout="vertical" onFinish={handleCalculatePreview} className="w-full">
+        <Form form={form} layout="vertical" onFinish={handleCalculatePreview} onValuesChange={() => { setPreviewResult(null); setPreviewError(null); }} className="w-full">
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
             <Form.Item
               label={<span className="text-xs font-bold text-foreground">Leave Type</span>}
@@ -196,7 +220,18 @@ export function LeaveBalanceLedger({ onApplyClick }: { onApplyClick?: () => void
             <Form.Item
               label={<span className="text-xs font-bold text-foreground">End Date</span>}
               name="end_date"
-              rules={[{ required: true, message: 'Select end date' }]}
+              dependencies={['start_date']}
+              rules={[
+                { required: true, message: 'Select end date' },
+                ({ getFieldValue }) => ({
+                  validator: (_, end: dayjs.Dayjs | null) => {
+                    const start = getFieldValue('start_date') as dayjs.Dayjs | null;
+                    return !start || !end || !end.isBefore(start, 'day')
+                      ? Promise.resolve()
+                      : Promise.reject(new Error('End date must be on or after start date'));
+                  },
+                }),
+              ]}
               className="!mb-0">
               <DatePicker
                 size="large"
@@ -212,6 +247,7 @@ export function LeaveBalanceLedger({ onApplyClick }: { onApplyClick?: () => void
                 htmlType="submit"
                 size="large"
                 loading={isPreviewing}
+                disabled={isLoading || isError || balances.length === 0}
                 icon={<Sparkles size={14} />}
                 className="w-full font-bold shadow-md shadow-primary/20 flex items-center justify-center gap-2 cursor-pointer"
                 style={{ backgroundColor: '#E8583A' }}>
@@ -220,6 +256,8 @@ export function LeaveBalanceLedger({ onApplyClick }: { onApplyClick?: () => void
             </Form.Item>
           </div>
         </Form>
+
+        {previewError && <Alert type="error" showIcon message="Leave calculation unavailable" description={previewError} />}
 
         {/* Evaluation Output */}
         {previewResult && (

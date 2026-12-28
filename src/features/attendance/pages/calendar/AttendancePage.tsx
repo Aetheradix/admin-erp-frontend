@@ -17,7 +17,7 @@ import { Globe, Lock, Check, Share2, ArrowLeft } from 'lucide-react';
 import type { AttendanceRequest } from '@/types/models';
 import { CompanyCalendarStudio } from './components/CompanyCalendarStudio';
 import { LeavePolicyStudio } from './components/LeavePolicyStudio';
-import { LeaveBalanceLedger } from './components/LeaveBalanceLedger';
+import { LeaveBalanceLedger, type LeaveApplicationDraft } from './components/LeaveBalanceLedger';
 import { Calendar, Wallet, ShieldCheck, CalendarDays as CalendarDaysIcon } from 'lucide-react';
 
 export function AttendancePage() {
@@ -33,6 +33,7 @@ export function AttendancePage() {
     }
   });
   const [copied, setCopied] = useState(false);
+  const [leaveDraft, setLeaveDraft] = useState<LeaveApplicationDraft | undefined>();
   const [activeTab, setActiveTab] = useState<'schedule' | 'balances' | 'holidays' | 'policies'>(
     'schedule'
   );
@@ -51,6 +52,8 @@ export function AttendancePage() {
     selectedDate,
     setSelectedDate,
     handleRequestSubmit,
+    isSubmittingRequest,
+    submissionError,
     handleApprove,
     handleReject,
   } = useAttendancePage();
@@ -147,7 +150,7 @@ export function AttendancePage() {
             !targetUser
               ? {
                   label: 'Request Day Off / WFH',
-                  onClick: () => setShowRequestForm(true),
+                  onClick: () => { setLeaveDraft(undefined); setShowRequestForm(true); },
                   icon: 'pi pi-calendar-plus',
                   className:
                     'px-8! py-4! rounded-2xl! font-black! tracking-widest! shadow-xl! shadow-primary/20!',
@@ -240,7 +243,7 @@ export function AttendancePage() {
       )}
 
       {activeTab === 'balances' && !targetUser && (
-        <LeaveBalanceLedger onApplyClick={() => setShowRequestForm(true)} />
+        <LeaveBalanceLedger onApplyClick={(draft) => { setLeaveDraft(draft); setShowRequestForm(true); }} />
       )}
 
       {activeTab === 'holidays' && !targetUser && <CompanyCalendarStudio isAdmin={isAdmin} />}
@@ -314,7 +317,10 @@ export function AttendancePage() {
             onReject={handleReject}
           />
 
-          {/* Submit Request Modal */}
+        </>
+      )}
+      {/* Submit Request Modal */}
+      {!targetUser && (
           <Dialog
             visible={showRequestForm}
             onHide={() => setShowRequestForm(false)}
@@ -328,11 +334,19 @@ export function AttendancePage() {
               mask: { className: 'backdrop-blur-md bg-black/40' },
             }}>
             <AttendanceRequestForm
-              onSubmit={handleRequestSubmit}
+              key={showRequestForm ? JSON.stringify(leaveDraft ?? {}) + ':open' : 'closed'}
+              draft={leaveDraft}
+              onSubmit={async (request) => {
+                if (await handleRequestSubmit(request)) {
+                  setActiveTab('schedule');
+                  setSelectedDate(new Date(`${request.startDate}T00:00:00`));
+                }
+              }}
+              isSubmitting={isSubmittingRequest}
+              submissionError={submissionError}
               onCancel={() => setShowRequestForm(false)}
             />
           </Dialog>
-        </>
       )}
     </div>
   );

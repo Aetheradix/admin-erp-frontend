@@ -1,6 +1,7 @@
 import type { AttendanceRequest } from '@/types/models';
 import type { DayApproval } from '@/types/dayApproval';
 import { apiSlice } from '@/app/store/api/apiSlice';
+import { normalizeLeaveBalances, normalizeLeavePreview } from '../utils/leaveResponses';
 
 export interface LeaveApproverConfig {
   id: number | null;
@@ -114,6 +115,7 @@ export interface LeavePolicy {
   min_notice_days: number;
   requires_attachment_after_days?: number | null;
   apply_sandwich_rule: boolean | number;
+  insufficient_balance_action?: 'REJECT' | 'LOP';
   allow_negative_balance: boolean | number;
   max_negative_balance: number;
   allow_carry_forward: boolean | number;
@@ -190,7 +192,7 @@ export const leaveSlice = apiSlice.injectEndpoints({
       providesTags: ['Leaves'],
     }),
 
-    createLeaveRequest: builder.mutation<AttendanceRequest, Partial<AttendanceRequest>>({
+    createLeaveRequest: builder.mutation<AttendanceRequest, Partial<AttendanceRequest> & { leave_type_id?: number }>({
       query: (leaveData) => ({
         url: '/leaves',
         method: 'POST',
@@ -500,14 +502,12 @@ export const leaveSlice = apiSlice.injectEndpoints({
         url: '/leaves/balances/my',
         params: params || {},
       }),
-      transformResponse: (res: { data?: LeaveBalance[] } | LeaveBalance[]) => {
-        return (res as { data?: LeaveBalance[] })?.data ?? (Array.isArray(res) ? res : []);
-      },
+      transformResponse: normalizeLeaveBalances,
       providesTags: ['Leaves'],
     }),
 
     previewLeaveDeduction: builder.mutation<
-      LeaveDeductionPreview,
+      LeaveDeductionPreview | null,
       { leave_type_id: number; start_date: string; end_date: string; day_fraction?: string }
     >({
       query: (body) => ({
@@ -515,6 +515,7 @@ export const leaveSlice = apiSlice.injectEndpoints({
         method: 'POST',
         body,
       }),
+      transformResponse: normalizeLeavePreview,
     }),
 
     getLeaveHistory: builder.query<

@@ -36,7 +36,7 @@ export function AttendanceCalendar({
   onRequestClick,
   selectedDate,
 }: AttendanceCalendarProps) {
-  const [currentMonth, setCurrentMonth] = useState(new Date());
+  const [currentMonth, setCurrentMonth] = useState(() => selectedDate ?? new Date());
   const [hoveredTooltip, setHoveredTooltip] = useState<HoverTooltipData | null>(null);
 
   const daysInMonth = (month: number, year: number) => new Date(year, month + 1, 0).getDate();

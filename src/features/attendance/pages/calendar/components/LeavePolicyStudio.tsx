@@ -8,20 +8,25 @@ import {
   Checkbox,
   Button as AntButton,
   Popconfirm,
+  Alert,
+  Spin,
 } from 'antd';
 import {
   useGetLeavePoliciesQuery,
   useGetLeaveTypesQuery,
   useCreateLeavePolicyMutation,
+  useUpdateLeavePolicyMutation,
   useDeleteLeavePolicyMutation,
   type LeavePolicy,
 } from '../../../api/leaveSlice';
 import { showToast } from '@/shared/components/ui/composed/Toast.utils';
 import { Button } from '@/shared/components/ui/primitives/Button';
-import { ShieldCheck, Plus, Trash2, Repeat } from 'lucide-react';
+import { ShieldCheck, Plus, Trash2, Repeat, Pencil } from 'lucide-react';
+import { LeaveTypeFormModal } from './LeaveTypeFormModal';
 
 /** Values collected by the "Create Leave Policy" antd form. */
 interface LeavePolicyFormValues {
+  insufficient_balance_action?: 'REJECT' | 'LOP';
   leave_type_id: string | number;
   name: string;
   yearly_quota: string | number;
@@ -35,23 +40,28 @@ interface LeavePolicyFormValues {
 }
 
 export function LeavePolicyStudio({ isAdmin }: { isAdmin: boolean }) {
-  const { data: policies = [] } = useGetLeavePoliciesQuery();
-  const { data: leaveTypes = [] } = useGetLeaveTypesQuery();
+  const { data: policies = [], isLoading: loadingPolicies, isError: policyError, refetch: reloadPolicies } = useGetLeavePoliciesQuery();
+  const { data: leaveTypes = [], isLoading: loadingTypes, isError: typeError, refetch: reloadTypes } = useGetLeaveTypesQuery();
+  const activeTypes = leaveTypes.filter((type) => Boolean(type.is_active));
 
   const [createPolicy, { isLoading: isCreating }] = useCreateLeavePolicyMutation();
+  const [updatePolicy, { isLoading: isUpdating }] = useUpdateLeavePolicyMutation();
   const [deletePolicy] = useDeleteLeavePolicyMutation();
 
   const [showModal, setShowModal] = useState(false);
+  const [editingPolicy, setEditingPolicy] = useState<LeavePolicy | null>(null);
+  const [showTypeModal, setShowTypeModal] = useState(false);
   const [form] = Form.useForm();
 
   const handleCreatePolicy = async (values: LeavePolicyFormValues) => {
     try {
-      await createPolicy({
+      const payload = {
         leave_type_id: Number(values.leave_type_id),
         name: values.name.trim(),
         yearly_quota: Number(values.yearly_quota),
         accrual_frequency: values.accrual_frequency,
         apply_sandwich_rule: values.apply_sandwich_rule ? 1 : 0,
+        insufficient_balance_action: values.insufficient_balance_action ?? 'REJECT',
         allow_half_day: values.allow_half_day ? 1 : 0,
         allow_carry_forward: values.allow_carry_forward ? 1 : 0,
         max_carry_forward_days: Number(values.max_carry_forward_days || 0),
@@ -61,14 +71,17 @@ export function LeavePolicyStudio({ isAdmin }: { isAdmin: boolean }) {
           ? Number(values.max_consecutive_days)
           : null,
         min_notice_days: Number(values.min_notice_days || 0),
-      }).unwrap();
+      };
+      if (editingPolicy) await updatePolicy({ id: editingPolicy.id, ...payload }).unwrap();
+      else await createPolicy(payload).unwrap();
 
       showToast({
         severity: 'success',
         summary: 'Success',
-        detail: 'Leave policy created successfully',
+        detail: editingPolicy ? 'Leave policy updated successfully' : 'Leave policy created successfully',
       });
       setShowModal(false);
+      setEditingPolicy(null);
       form.resetFields();
     } catch (err: unknown) {
       const apiError = err as { data?: { message?: string } } | undefined;
@@ -113,18 +126,27 @@ export function LeavePolicyStudio({ isAdmin }: { isAdmin: boolean }) {
           </div>
         </div>
 
-        {isAdmin && (
+        {isAdmin && <div className="flex flex-wrap gap-2">
+          <AntButton onClick={() => setShowTypeModal(true)}>Create Leave Type</AntButton>
           <Button
+            disabled={loadingTypes || typeError || activeTypes.length === 0}
             onClick={() => {
               form.resetFields();
+              form.setFieldValue('leave_type_id', activeTypes[0]?.id);
+              setEditingPolicy(null);
               setShowModal(true);
             }}
             className="flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-primary text-white text-xs font-black shadow-md shadow-primary/20 hover:bg-primary-hover">
             <Plus size={16} />
             <span>Create Leave Policy</span>
           </Button>
-        )}
+        </div>}
       </div>
+
+      {typeError && <Alert type="error" message="Could not load leave types" action={<AntButton onClick={() => void reloadTypes()}>Retry</AntButton>} />}
+      {!loadingTypes && !typeError && activeTypes.length === 0 && <Alert type="info" message="Create an active leave type before creating a policy." />}
+      {policyError && <Alert type="error" message="Could not load leave policies" action={<AntButton onClick={() => void reloadPolicies()}>Retry</AntButton>} />}
+      {loadingPolicies && <Spin />}
 
       {/* Policies Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
@@ -143,6 +165,13 @@ export function LeavePolicyStudio({ isAdmin }: { isAdmin: boolean }) {
                   </h4>
                 </div>
 
+                {isAdmin && <button type="button" title="Edit policy" aria-label="Edit policy" onClick={() => {
+                  setEditingPolicy(p);
+                  form.setFieldsValue({ ...p, apply_sandwich_rule: Boolean(p.apply_sandwich_rule),
+                    allow_half_day: Boolean(p.allow_half_day), allow_carry_forward: Boolean(p.allow_carry_forward),
+                    insufficient_balance_action: p.insufficient_balance_action ?? 'REJECT' });
+                  setShowModal(true);
+                }} className="p-1.5 text-muted hover:text-primary"><Pencil size={15} /></button>}
                 {isAdmin && (
                   <Popconfirm
                     title="Delete Leave Policy"
@@ -212,7 +241,7 @@ export function LeavePolicyStudio({ isAdmin }: { isAdmin: boolean }) {
         ))}
       </div>
 
-      {policies.length === 0 && (
+      {!loadingPolicies && !policyError && policies.length === 0 && (
         <div className="p-12 text-center text-muted rounded-3xl bg-surface border border-border-subtle">
           <p className="text-sm font-bold">No leave policies configured yet.</p>
         </div>
@@ -224,7 +253,7 @@ export function LeavePolicyStudio({ isAdmin }: { isAdmin: boolean }) {
         onCancel={() => setShowModal(false)}
         title={
           <span className="text-base font-black text-foreground">
-            Create Declarative Leave Policy
+            {editingPolicy ? 'Edit Leave Policy' : 'Create Declarative Leave Policy'}
           </span>
         }
         footer={null}
@@ -236,12 +265,12 @@ export function LeavePolicyStudio({ isAdmin }: { isAdmin: boolean }) {
           layout="vertical"
           className="mt-4"
           initialValues={{
-            leave_type_id: leaveTypes[0]?.id || 1,
             accrual_frequency: 'MONTHLY_PRORATA',
             yearly_quota: 12,
             max_consecutive_days: 10,
             allow_half_day: true,
             apply_sandwich_rule: false,
+            insufficient_balance_action: 'REJECT',
             allow_carry_forward: false,
             max_carry_forward_days: 15,
             min_notice_days: 0,
@@ -254,7 +283,9 @@ export function LeavePolicyStudio({ isAdmin }: { isAdmin: boolean }) {
               rules={[{ required: true, message: 'Please select leave type' }]}>
               <Select
                 className="w-full"
-                options={leaveTypes.map((t) => ({
+                disabled={!!editingPolicy}
+                placeholder="Select leave type"
+                options={activeTypes.map((t) => ({
                   label: `${t.name} (${t.code})`,
                   value: t.id,
                 }))}
@@ -304,6 +335,9 @@ export function LeavePolicyStudio({ isAdmin }: { isAdmin: boolean }) {
           </div>
 
           {/* Rules & Checkboxes */}
+          <Form.Item label="When paid balance is insufficient" name="insufficient_balance_action">
+            <Select options={[{ label: 'Reject the request', value: 'REJECT' }, { label: 'Allow as loss of pay', value: 'LOP' }]} />
+          </Form.Item>
           <div className="p-4 rounded-2xl bg-surface-elevated/70 border border-border-subtle flex flex-col gap-2.5 mb-4">
             <Form.Item name="apply_sandwich_rule" valuePropName="checked" className="mb-0">
               <Checkbox className="text-xs font-bold text-foreground">
@@ -331,13 +365,14 @@ export function LeavePolicyStudio({ isAdmin }: { isAdmin: boolean }) {
             <AntButton
               type="primary"
               htmlType="submit"
-              loading={isCreating}
+              loading={isCreating || isUpdating}
               className="rounded-xl bg-primary">
               Save Policy
             </AntButton>
           </div>
         </Form>
       </Modal>
+      <LeaveTypeFormModal open={showTypeModal} onClose={() => setShowTypeModal(false)} />
     </div>
   );
 }

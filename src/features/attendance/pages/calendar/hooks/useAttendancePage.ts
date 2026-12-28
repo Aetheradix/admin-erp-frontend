@@ -28,13 +28,13 @@ export const useAttendancePage = () => {
   const [selectedDate, setSelectedDate] = useState(new Date());
 
   // Show requests on calendar for both employee and admin
-  const calendarRequests = requests;
+  const calendarRequests = requests.filter((request) => (request.status || '').toLowerCase() !== 'cancelled');
 
   // Filter pending requests for approval workflows
   const pendingRequests = requests.filter((req) => (req.status || '').toLowerCase() === 'pending');
 
   const handleRequestSubmit = async (
-    data: Partial<AttendanceRequest> & { startDate: string; endDate: string }
+    data: Partial<AttendanceRequest> & { startDate: string; endDate: string; leave_type_id?: number }
   ) => {
     setSubmissionError(null);
     try {
@@ -43,6 +43,7 @@ export const useAttendancePage = () => {
         start_date: data.startDate,
         end_date: data.endDate,
         reason: data.reason,
+        leave_type_id: data.leave_type_id,
       }).unwrap();
 
       showToast({
@@ -51,6 +52,7 @@ export const useAttendancePage = () => {
         detail: `Your ${data.type} request has been submitted for approval.`,
       });
       setShowRequestForm(false);
+      return true;
     } catch (error: unknown) {
       console.error('Failed to submit request:', error);
       const errMsg =
@@ -62,6 +64,7 @@ export const useAttendancePage = () => {
         summary: 'Submission Failed',
         detail: errMsg,
       });
+      return false;
     }
   };
 

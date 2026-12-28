@@ -55,6 +55,7 @@ export interface AttendanceStatus {
 }
 
 export interface AttendanceRequest {
+  leave_type_id?: number | null;
   id: string | number;
   user_id?: number | string;
   username?: string;
