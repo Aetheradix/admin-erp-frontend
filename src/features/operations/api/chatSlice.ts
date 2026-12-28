@@ -480,8 +480,8 @@ export const {
 
 // ─── Real-Time & Optimistic Cache Patch Helpers ───────────────────────────────
 
-type AppThunkDispatch = ThunkDispatch<unknown, unknown, UnknownAction>;
 type RootStateLike = Parameters<typeof chatApiSlice.util.selectInvalidatedBy>[0];
+type AppThunkDispatch = ThunkDispatch<RootStateLike, undefined, UnknownAction>;
 
 function getCachedDMMessagesArgs(
   getState: () => RootStateLike,
