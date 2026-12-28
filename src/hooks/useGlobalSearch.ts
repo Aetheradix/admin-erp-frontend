@@ -3,6 +3,10 @@ import { useNavigate } from 'react-router-dom';
 import { navItems, hasAccess, type UserRole } from '@/config/navItems';
 import { useAuth } from './useAuth';
 import type { LucideIcon } from 'lucide-react';
+import { UserRound } from 'lucide-react';
+import { useGetUsersQuery } from '@/features/employees';
+
+export const SEARCH_CATEGORY_ORDER = ['OVERVIEW', 'MANAGEMENT', 'PEOPLE', 'SYSTEM', 'OTHER'];
 
 export interface SearchResult {
   label: string;
@@ -19,22 +23,28 @@ export interface SearchResult {
  */
 function buildSearchableItems(userRole: UserRole | undefined): SearchResult[] {
   const items: SearchResult[] = [];
+  const canonicalRole = userRole
+    ? navItems.flatMap((nav) => [
+        ...(nav.roles ?? []),
+        ...(nav.children ?? []).flatMap((child) => child.roles ?? []),
+      ]).find((role) => role.toLowerCase() === String(userRole).trim().toLowerCase())
+    : undefined;
+  if (userRole && !canonicalRole) return items;
 
   for (const nav of navItems) {
-    // Role-gate the parent
-    if (userRole && !hasAccess(nav.roles, userRole)) continue;
-
-    items.push({
-      label: nav.label,
-      path: nav.path,
-      description: nav.description,
-      icon: nav.icon,
-      category: nav.category || 'OTHER',
-    });
+    if (!canonicalRole || hasAccess(nav.roles, canonicalRole)) {
+      items.push({
+        label: nav.label,
+        path: nav.path,
+        description: nav.description,
+        icon: nav.icon,
+        category: nav.category || 'OTHER',
+      });
+    }
 
     if (nav.children) {
       for (const child of nav.children) {
-        if (userRole && !hasAccess(child.roles, userRole)) continue;
+        if (canonicalRole && !hasAccess(child.roles ?? nav.roles, canonicalRole)) continue;
         items.push({
           label: child.label,
           path: child.path,
@@ -51,13 +61,19 @@ function buildSearchableItems(userRole: UserRole | undefined): SearchResult[] {
 }
 
 function fuzzyMatch(text: string, query: string): boolean {
-  return text.toLowerCase().includes(query.toLowerCase());
+  const normalize = (value: string) => value.toLocaleLowerCase().trim().replace(/\s+/g, ' ');
+  const haystack = normalize(text);
+  return normalize(query).split(' ').every((word) => haystack.includes(word));
 }
 
 export function useGlobalSearch() {
   const [isOpen, setIsOpen] = useState(false);
-  const [query, setQuery] = useState('');
+  const [query, updateQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
+  const setQuery = useCallback((value: string) => {
+    updateQuery(value);
+    setActiveIndex(0);
+  }, []);
   const navigate = useNavigate();
   const { user } = useAuth();
 
@@ -66,17 +82,39 @@ export function useGlobalSearch() {
     [user?.role]
   );
 
+  const canSearchPeople = allItems.some((item) => item.path === '/staff');
+  const [personQuery, setPersonQuery] = useState('');
+  useEffect(() => {
+    const timer = window.setTimeout(() => setPersonQuery(query.trim()), 250);
+    return () => window.clearTimeout(timer);
+  }, [query]);
+  const { data: staff = [], isFetching: peopleLoading, isError: peopleError } = useGetUsersQuery(
+    undefined,
+    { skip: !isOpen || !canSearchPeople || personQuery.length < 2 }
+  );
+
   const results = useMemo(() => {
     if (!query.trim()) return allItems;
 
-    return allItems.filter(
-      (item) =>
-        fuzzyMatch(item.label, query) ||
-        fuzzyMatch(item.description || '', query) ||
-        fuzzyMatch(item.parentLabel || '', query) ||
-        fuzzyMatch(item.category, query)
+    const pages = allItems.filter((item) =>
+      fuzzyMatch([item.label, item.description, item.parentLabel, item.category, item.path].join(' '), query)
     );
-  }, [query, allItems]);
+    if (!canSearchPeople || personQuery !== query.trim() || personQuery.length < 2) return pages;
+    const people: SearchResult[] = staff
+      .filter((member) => fuzzyMatch([member.name, member.username, member.email, member.designation, member.department].join(' '), personQuery))
+      .slice(0, 10)
+      .map((member) => {
+        const name = member.username || member.name || member.email;
+        return {
+          label: name,
+          path: `/staff?${new URLSearchParams({ search: name }).toString()}`,
+          description: [member.designation, member.department].filter(Boolean).join(' · '),
+          icon: UserRound,
+          category: 'PEOPLE',
+        };
+      });
+    return [...pages, ...people];
+  }, [query, allItems, canSearchPeople, personQuery, staff]);
 
   // Group results by category for display
   const groupedResults = useMemo(() => {
@@ -91,8 +129,7 @@ export function useGlobalSearch() {
   // Flat list for arrow key navigation (same order as grouped render)
   const flatResults = useMemo(() => {
     const flat: SearchResult[] = [];
-    const order = ['OVERVIEW', 'MANAGEMENT', 'SYSTEM', 'OTHER'];
-    for (const cat of order) {
+    for (const cat of SEARCH_CATEGORY_ORDER) {
       if (groupedResults[cat]) flat.push(...groupedResults[cat]);
     }
     return flat;
@@ -102,13 +139,13 @@ export function useGlobalSearch() {
     setIsOpen(true);
     setQuery('');
     setActiveIndex(0);
-  }, []);
+  }, [setQuery]);
 
   const close = useCallback(() => {
     setIsOpen(false);
     setQuery('');
     setActiveIndex(0);
-  }, []);
+  }, [setQuery]);
 
   const selectItem = useCallback(
     (item: SearchResult) => {
@@ -139,11 +176,6 @@ export function useGlobalSearch() {
     [flatResults, activeIndex, selectItem, close]
   );
 
-  // Reset active index when query changes
-  useEffect(() => {
-    setActiveIndex(0);
-  }, [query]);
-
   // Global Ctrl+K / ⌘+K shortcut
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -172,5 +204,7 @@ export function useGlobalSearch() {
     setActiveIndex,
     onKeyDown,
     selectItem,
+    peopleLoading: canSearchPeople && query.trim().length >= 2 && (personQuery !== query.trim() || peopleLoading),
+    peopleError: canSearchPeople && personQuery === query.trim() && personQuery.length >= 2 && peopleError,
   };
 }

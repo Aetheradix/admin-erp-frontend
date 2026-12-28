@@ -2,7 +2,7 @@ import { Search, Command, CornerDownLeft, ArrowUp, ArrowDown } from 'lucide-reac
 import { cn } from '@/utils/cn';
 import { useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import type { SearchResult } from '@/hooks/useGlobalSearch';
+import { SEARCH_CATEGORY_ORDER, type SearchResult } from '@/hooks/useGlobalSearch';
 
 interface SearchBarProps {
   isOpen: boolean;
@@ -17,16 +17,17 @@ interface SearchBarProps {
   onKeyDown: (e: React.KeyboardEvent) => void;
   selectItem: (item: SearchResult) => void;
   className?: string;
+  peopleLoading?: boolean;
+  peopleError?: boolean;
 }
 
 const CATEGORY_LABELS: Record<string, string> = {
   OVERVIEW: 'Overview',
   MANAGEMENT: 'Management',
+  PEOPLE: 'Employees',
   SYSTEM: 'System',
   OTHER: 'Other',
 };
-
-const CATEGORY_ORDER = ['OVERVIEW', 'MANAGEMENT', 'SYSTEM', 'OTHER'];
 
 export const SearchBar = ({
   isOpen,
@@ -41,6 +42,8 @@ export const SearchBar = ({
   onKeyDown,
   selectItem,
   className,
+  peopleLoading,
+  peopleError,
 }: SearchBarProps) => {
   const inputRef = useRef<HTMLInputElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -115,7 +118,8 @@ export const SearchBar = ({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={onKeyDown}
-            placeholder="Search pages, features, modules..."
+            aria-label="Search pages and employees"
+            placeholder="Search pages and employees..."
             className="flex-1 bg-transparent border-none outline-none text-sm font-medium text-foreground placeholder:text-muted/60"
             autoComplete="off"
             spellCheck={false}
@@ -140,7 +144,9 @@ export const SearchBar = ({
             className="global-search-dropdown">
             {/* Results */}
             <div ref={listRef} className="global-search-results">
-              {flatResults.length === 0 && query.trim() ? (
+              {peopleLoading && <p className="px-3 py-2 text-xs text-muted">Searching employees…</p>}
+              {peopleError && <p className="px-3 py-2 text-xs text-muted">Employee search is unavailable. Page search still works.</p>}
+              {flatResults.length === 0 && query.trim() && !peopleLoading ? (
                 <div className="global-search-empty">
                   <Search size={36} className="text-muted/30 mx-auto mb-2" />
                   <p className="text-muted text-sm font-medium">
@@ -149,7 +155,7 @@ export const SearchBar = ({
                   <p className="text-muted/60 text-xs mt-1">Try a different search term</p>
                 </div>
               ) : (
-                CATEGORY_ORDER.map((cat) => {
+                SEARCH_CATEGORY_ORDER.map((cat) => {
                   const items = groupedResults[cat];
                   if (!items || items.length === 0) return null;
 

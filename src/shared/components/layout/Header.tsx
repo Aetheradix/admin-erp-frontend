@@ -1,5 +1,5 @@
 import { Avatar, Progress, Space, Tooltip } from 'antd';
-import { Menu, Settings, Sparkles } from 'lucide-react';
+import { Menu, Search, Settings, Sparkles } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { useNavigate } from 'react-router-dom';
 import { SearchBar } from '@/shared/components/ui/composed/SearchBar';
@@ -37,7 +37,7 @@ export default function Header({
             <Menu size={18} />
           </button>
         </Tooltip>
-        <div className="hidden md:block flex-1 min-w-0">
+        <div className={search.isOpen ? 'absolute left-0 top-full z-30 w-full border-b border-border-subtle bg-background p-3 md:static md:z-auto md:w-auto md:flex-1 md:min-w-0 md:border-0 md:bg-transparent md:p-0' : 'hidden md:block flex-1 min-w-0'}>
           <SearchBar
             isOpen={search.isOpen}
             open={search.open}
@@ -50,9 +50,11 @@ export default function Header({
             setActiveIndex={search.setActiveIndex}
             onKeyDown={search.onKeyDown}
             selectItem={search.selectItem}
+            peopleLoading={search.peopleLoading}
+            peopleError={search.peopleError}
           />
         </div>
-        {/* <Tooltip title="Search (Ctrl+K)" mouseEnterDelay={0.3}>
+        <Tooltip title="Search (Ctrl+K)" mouseEnterDelay={0.3}>
           <button
             type="button"
             onClick={search.open}
@@ -60,7 +62,7 @@ export default function Header({
             className="erp-icon-btn md:hidden shrink-0">
             <Search size={17} />
           </button>
-        </Tooltip> */}
+        </Tooltip>
       </div>
 
       <Space size={6} className="ml-3 shrink-0 items-center">
@@ -128,24 +130,6 @@ export default function Header({
           </button>
         </Tooltip>
       </Space>
-      {search.isOpen && (
-        <div className="absolute left-0 top-full z-30 w-full border-b border-border-subtle bg-background p-3 md:hidden">
-          <SearchBar
-            isOpen={search.isOpen}
-            open={search.open}
-            close={search.close}
-            query={search.query}
-            setQuery={search.setQuery}
-            groupedResults={search.groupedResults}
-            flatResults={search.flatResults}
-            activeIndex={search.activeIndex}
-            setActiveIndex={search.setActiveIndex}
-            onKeyDown={search.onKeyDown}
-            selectItem={search.selectItem}
-            className="max-w-none"
-          />
-        </div>
-      )}
     </header>
   );
 }
