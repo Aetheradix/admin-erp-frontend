@@ -40,6 +40,7 @@ function dataUrlToBlob(dataUrl: string): Blob | null {
 async function detectKindFromBlob(blob: Blob, fallbackHintIsPdf: boolean): Promise<PreviewKind> {
   const mime = (blob.type || '').toLowerCase();
   if (mime.includes('pdf')) return 'pdf';
+  if (mime === 'image/svg+xml' || mime.includes('html')) return 'unknown';
   if (mime.startsWith('image/')) return 'image';
 
   try {
@@ -62,7 +63,7 @@ async function detectKindFromBlob(blob: Blob, fallbackHintIsPdf: boolean): Promi
     // Ignore slice read failures
   }
 
-  return fallbackHintIsPdf ? 'pdf' : 'image';
+  return fallbackHintIsPdf ? 'pdf' : 'unknown';
 }
 
 export function ReceiptPreviewBox({
@@ -144,8 +145,12 @@ export function ReceiptPreviewBox({
           if (!response.ok) continue;
 
           const contentType = (response.headers.get('content-type') || '').toLowerCase();
-          // Guard against HTML error pages / Drive HTML interstitials
-          if (contentType.includes('text/html')) {
+          // Guard against HTML/SVG/active content pages
+          if (
+            contentType.includes('text/html') ||
+            contentType.includes('javascript') ||
+            contentType.includes('svg')
+          ) {
             continue;
           }
 
@@ -154,6 +159,9 @@ export function ReceiptPreviewBox({
             rawBlob,
             hintIsPdf || contentType.includes('pdf')
           );
+          if (kind === 'unknown') {
+            continue;
+          }
           const finalBlob =
             kind === 'pdf' && !rawBlob.type.includes('pdf')
               ? new Blob([rawBlob], { type: 'application/pdf' })
@@ -215,9 +223,9 @@ export function ReceiptPreviewBox({
         </span>
         <div className="flex items-center gap-2">
           <a
-            href={state.src || resolvedPrimary}
+            href={resolvedPrimary || state.src}
             target="_blank"
-            rel="noreferrer"
+            rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-surface-subtle text-foreground hover:bg-slate-200 transition-colors">
             <ExternalLink size={13} />
             Open Full View
@@ -259,9 +267,9 @@ export function ReceiptPreviewBox({
           </object>
         ) : (
           <a
-            href={state.src || resolvedPrimary}
+            href={resolvedPrimary || state.src}
             target="_blank"
-            rel="noreferrer"
+            rel="noopener noreferrer"
             className="block p-3 text-center">
             <img
               src={state.src}
