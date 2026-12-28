@@ -1,5 +1,5 @@
 import { Avatar, Progress, Space, Tooltip } from 'antd';
-import { Menu, Search, Settings, Sparkles } from 'lucide-react';
+import { Menu, Settings, Sparkles } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { useNavigate } from 'react-router-dom';
 import { SearchBar } from '@/shared/components/ui/composed/SearchBar';
@@ -54,15 +54,6 @@ export default function Header({
             peopleError={search.peopleError}
           />
         </div>
-        <Tooltip title="Search (Ctrl+K)" mouseEnterDelay={0.3}>
-          <button
-            type="button"
-            onClick={search.open}
-            aria-label="Search"
-            className="erp-icon-btn md:hidden shrink-0">
-            <Search size={17} />
-          </button>
-        </Tooltip>
       </div>
 
       <Space size={6} className="ml-3 shrink-0 items-center">
