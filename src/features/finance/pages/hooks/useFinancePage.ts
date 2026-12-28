@@ -3,7 +3,10 @@ import {
   useGetReimbursementsQuery,
   useCreateReimbursementMutation,
   useUpdateReimbursementStatusMutation,
+  useDeleteReimbursementMutation,
 } from '../../api/financeApiSlice';
+import { useAuth } from '@/features/auth';
+import { showConfirm } from '@/shared/components/ui/composed/ConfirmDialog.utils';
 import { filterReimbursements, computeFinanceStats } from '../reimbursements/utils';
 import { REIMBURSEMENT_ALL } from '../reimbursements/constants';
 import type { CreateReimbursementPayload, Reimbursement } from '../reimbursements/types';
@@ -19,9 +22,11 @@ export const useFinancePage = () => {
     refetch,
   } = useGetReimbursementsQuery();
 
+  const { user, roles, isSuperadmin, hasPermission } = useAuth();
   const [createReimbursement, { isLoading: isSubmitting }] = useCreateReimbursementMutation();
   const [updateReimbursementStatus, { isLoading: isUpdatingStatus }] =
     useUpdateReimbursementStatusMutation();
+  const [deleteReimbursement, { isLoading: isDeleting }] = useDeleteReimbursementMutation();
 
   const [showForm, setShowForm] = useState(false);
   const [activeCategory, setActiveCategory] = useState<string>(REIMBURSEMENT_ALL);
@@ -99,6 +104,66 @@ export const useFinancePage = () => {
     setShowDetailModal(false);
   }, []);
 
+  const isPrivilegedDeleter = useMemo(() => {
+    if (
+      isSuperadmin ||
+      hasPermission('reimbursement:delete') ||
+      hasPermission('reimbursement:manage') ||
+      hasPermission('finance:manage')
+    ) {
+      return true;
+    }
+    const adminRoles = [
+      'admin',
+      'superadmin',
+      'financeadmin',
+      'finance',
+      'hr',
+      'hradmin',
+      'manager',
+      'team lead',
+      'lead',
+      'founder',
+    ];
+    const roleLower = String(user?.role || '').toLowerCase();
+    return (
+      adminRoles.includes(roleLower) ||
+      roles.some((r) => adminRoles.includes(String(r).toLowerCase()))
+    );
+  }, [hasPermission, isSuperadmin, roles, user?.role]);
+
+  const canDeleteReimbursement = useCallback(
+    (claim: Reimbursement) => {
+      if (isPrivilegedDeleter) return true;
+      const isOwner = Number(claim.user_id) === Number(user?.id);
+      return isOwner && String(claim.status || '').toLowerCase() === 'pending';
+    },
+    [isPrivilegedDeleter, user?.id]
+  );
+
+  const handleDelete = useCallback(
+    (id: string | number) => {
+      showConfirm({
+        header: 'Delete Reimbursement Claim',
+        message:
+          'Are you sure you want to permanently delete this reimbursement claim? Any linked expense entry and uploaded receipt will also be removed.',
+        accept: async () => {
+          try {
+            await deleteReimbursement(id).unwrap();
+            notifySuccess('Reimbursement claim deleted successfully.', 'Deleted');
+            if (selectedExpense && String(selectedExpense.id) === String(id)) {
+              setSelectedExpense(null);
+              setShowDetailModal(false);
+            }
+          } catch (err) {
+            notifyError(err, 'Failed to delete reimbursement claim.', 'Delete Error');
+          }
+        },
+      });
+    },
+    [deleteReimbursement, selectedExpense]
+  );
+
   return {
     requests,
     filteredRequests,
@@ -108,6 +173,7 @@ export const useFinancePage = () => {
     isFetching,
     isSubmitting,
     isUpdatingStatus,
+    isDeleting,
     isError,
     error,
 
@@ -130,6 +196,8 @@ export const useFinancePage = () => {
     handleRequestSubmit,
     handleApprove,
     handleReject,
+    handleDelete,
+    canDeleteReimbursement,
     refetch,
   };
 };

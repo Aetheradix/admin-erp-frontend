@@ -30,6 +30,8 @@ export function FinancePage() {
     handleRequestSubmit,
     handleApprove,
     handleReject,
+    handleDelete,
+    canDeleteReimbursement,
   } = useFinancePage();
 
   if (isLoading) {
@@ -80,6 +82,8 @@ export function FinancePage() {
               request={request}
               onApprove={handleApprove}
               onReject={handleReject}
+              onDelete={handleDelete}
+              canDelete={canDeleteReimbursement(request)}
               onViewDetails={openExpenseDetail}
             />
           ))}
@@ -125,6 +129,8 @@ export function FinancePage() {
         onHide={closeExpenseDetail}
         onApprove={handleApprove}
         onReject={handleReject}
+        onDelete={handleDelete}
+        canDelete={selectedExpense ? canDeleteReimbursement(selectedExpense) : false}
       />
     </div>
   );

@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
+import { useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { message as antMessage } from 'antd';
@@ -13,6 +13,7 @@ import {
   Minus,
   Smile,
   ArrowLeft,
+  ArrowDown,
   MessageSquare,
   Lock,
 } from 'lucide-react';
@@ -174,6 +175,11 @@ export function FloatingMessagingDock() {
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [optimisticByConv, setOptimisticByConv] = useState<Record<number, DMMessage[]>>({});
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const miniContainerRef = useRef<HTMLDivElement>(null);
+  const miniContentRef = useRef<HTMLDivElement>(null);
+  const isMiniNearBottomRef = useRef(true);
+  const prevMiniScrollKeyRef = useRef<string | null>(null);
+  const [showMiniScrollDown, setShowMiniScrollDown] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const emojiToggleRef = useRef<HTMLButtonElement>(null);
 
@@ -419,12 +425,68 @@ export function FloatingMessagingDock() {
     return [...fetched, ...pending];
   }, [openConvId, messagesPage, optimisticByConv]);
 
-  const lastMiniMsgId = miniMessages.length > 0 ? miniMessages[miniMessages.length - 1].id : null;
-  useEffect(() => {
-    if (openConvId && !isMiniMinimized && lastMiniMsgId !== null) {
-      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  const scrollMiniToBottom = useCallback((behavior: ScrollBehavior = 'auto') => {
+    const el = miniContainerRef.current;
+    if (!el) return;
+    isMiniNearBottomRef.current = true;
+    el.scrollTo({ top: el.scrollHeight, behavior });
+    setShowMiniScrollDown(false);
+  }, []);
+
+  const handleMiniScroll = useCallback(() => {
+    const el = miniContainerRef.current;
+    if (!el) return;
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    const nearBottom = distanceFromBottom < 80;
+    isMiniNearBottomRef.current = nearBottom;
+    setShowMiniScrollDown(!nearBottom);
+  }, []);
+
+  const lastMiniMsg = miniMessages.length > 0 ? miniMessages[miniMessages.length - 1] : null;
+  const lastMiniMsgId = lastMiniMsg ? lastMiniMsg.id : null;
+  const lastMiniSenderId = lastMiniMsg ? lastMiniMsg.senderId : null;
+
+  useLayoutEffect(() => {
+    if (!openConvId || isMiniMinimized) {
+      prevMiniScrollKeyRef.current = null;
+      return;
     }
-  }, [openConvId, isMiniMinimized, lastMiniMsgId]);
+    if (loadingMessages || lastMiniMsgId === null) return;
+
+    const currentKey = `${openConvId}-open`;
+    const isOpening = prevMiniScrollKeyRef.current !== currentKey;
+    if (isOpening) {
+      prevMiniScrollKeyRef.current = currentKey;
+      isMiniNearBottomRef.current = true;
+      const frame = requestAnimationFrame(() => {
+        scrollMiniToBottom('auto');
+      });
+      return () => cancelAnimationFrame(frame);
+    }
+
+    if (lastMiniSenderId === myId || isMiniNearBottomRef.current) {
+      const frame = requestAnimationFrame(() => {
+        const el = miniContainerRef.current;
+        if (!el) return;
+        el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+        isMiniNearBottomRef.current = true;
+      });
+      return () => cancelAnimationFrame(frame);
+    }
+  }, [openConvId, isMiniMinimized, loadingMessages, lastMiniMsgId, lastMiniSenderId, myId, scrollMiniToBottom]);
+
+  useEffect(() => {
+    const contentEl = miniContentRef.current;
+    if (!contentEl || typeof ResizeObserver === 'undefined' || isMiniMinimized) return;
+    const observer = new ResizeObserver(() => {
+      if (isMiniNearBottomRef.current) {
+        const el = miniContainerRef.current;
+        if (el) el.scrollTop = el.scrollHeight;
+      }
+    });
+    observer.observe(contentEl);
+    return () => observer.disconnect();
+  }, [openConvId, isMiniMinimized, loadingMessages]);
 
   useEffect(() => {
     if (openConvId && !isMiniMinimized) {
@@ -753,7 +815,11 @@ export function FloatingMessagingDock() {
               {/* Chat Body */}
               {!isMiniMinimized && (
                 <div className="h-[368px] flex flex-col bg-surface-elevated relative">
-                  <div className="flex-1 overflow-y-auto px-3 py-3 space-y-2">
+                  <div
+                    ref={miniContainerRef}
+                    onScroll={handleMiniScroll}
+                    className="flex-1 overflow-y-auto px-3 py-3">
+                    <div ref={miniContentRef} className="space-y-2">
                     {loadingMessages ? (
                       <div className="h-full flex items-center justify-center text-xs text-muted">
                         Loading messages…
@@ -823,7 +889,19 @@ export function FloatingMessagingDock() {
                       })
                     )}
                     <div ref={messagesEndRef} />
+                    </div>
                   </div>
+
+                  {showMiniScrollDown && (
+                    <button
+                      type="button"
+                      onClick={() => scrollMiniToBottom('smooth')}
+                      title="Scroll to latest message"
+                      className="absolute right-3 bottom-14 z-20 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-elevated border border-primary/30 text-primary text-[11px] font-bold shadow-lg hover:bg-primary/10 transition-colors cursor-pointer">
+                      <ArrowDown size={12} />
+                      <span>Latest</span>
+                    </button>
+                  )}
 
                   {/* Emoji Library Picker */}
                   {showEmojiPicker && (

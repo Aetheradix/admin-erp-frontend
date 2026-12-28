@@ -1,4 +1,4 @@
-import { FileText, CheckCircle2, XCircle, ChevronRight, Paperclip } from 'lucide-react';
+import { FileText, CheckCircle2, XCircle, ChevronRight, Paperclip, Trash2 } from 'lucide-react';
 import { cn } from '@/utils/cn';
 import { formatCurrency } from '@/shared/utils/formatCurrency';
 import type { Reimbursement } from '../reimbursements/types';
@@ -9,6 +9,8 @@ interface ReimbursementCardProps {
   request: Reimbursement;
   onApprove: (id: string) => void;
   onReject: (id: string) => void;
+  onDelete?: (id: string) => void;
+  canDelete?: boolean;
   onViewDetails: (request: Reimbursement) => void;
 }
 
@@ -16,6 +18,8 @@ export function ReimbursementCard({
   request,
   onApprove,
   onReject,
+  onDelete,
+  canDelete = false,
   onViewDetails,
 }: ReimbursementCardProps) {
   const StatusIcon = REIMBURSEMENT_STATUS_ICONS[(request.status ?? '').toLowerCase()] ?? null;
@@ -83,17 +87,31 @@ export function ReimbursementCard({
               <span>{request.status}</span>
             </div>
 
-            <button
-              type="button"
-              onClick={() => onViewDetails(request)}
-              className="flex items-center gap-2 text-[10px] font-black text-primary uppercase tracking-widest hover:underline group/btn cursor-pointer"
-              aria-label={`View details for ${request.item} reimbursement`}>
-              View Details
-              <ChevronRight
-                size={14}
-                className="group-hover/btn:translate-x-1 transition-transform"
-              />
-            </button>
+            <div className="flex items-center gap-3">
+              {canDelete && onDelete && (
+                <button
+                  type="button"
+                  onClick={() => onDelete(String(request.id))}
+                  className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
+                  title="Delete reimbursement claim"
+                  aria-label={`Delete ${request.item} reimbursement`}>
+                  <Trash2 size={13} />
+                  Delete
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => onViewDetails(request)}
+                className="flex items-center gap-2 text-[10px] font-black text-primary uppercase tracking-widest hover:underline group/btn cursor-pointer"
+                aria-label={`View details for ${request.item} reimbursement`}>
+                View Details
+                <ChevronRight
+                  size={14}
+                  className="group-hover/btn:translate-x-1 transition-transform"
+                />
+              </button>
+            </div>
           </div>
 
           {request.status === 'Pending' && (

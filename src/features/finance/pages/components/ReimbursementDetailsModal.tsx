@@ -11,6 +11,7 @@ import {
   CheckCircle2,
   FileText,
   Paperclip,
+  Trash2,
   User,
   XCircle,
 } from 'lucide-react';
@@ -21,6 +22,8 @@ interface ReimbursementDetailsModalProps {
   onHide: () => void;
   onApprove?: (id: string) => void;
   onReject?: (id: string) => void;
+  onDelete?: (id: string) => void;
+  canDelete?: boolean;
 }
 
 export function ReimbursementDetailsModal({
@@ -29,6 +32,8 @@ export function ReimbursementDetailsModal({
   onHide,
   onApprove,
   onReject,
+  onDelete,
+  canDelete = false,
 }: ReimbursementDetailsModalProps) {
   const { data: freshClaim } = useGetReimbursementByIdQuery(request?.id ?? '', {
     skip: !visible || !request?.id,
@@ -144,7 +149,19 @@ export function ReimbursementDetailsModal({
         </div>
 
         {/* Footer Actions */}
-        <div className="flex flex-wrap items-center justify-end gap-3 pt-4 border-t border-border-subtle">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-border-subtle">
+          <div>
+            {canDelete && onDelete && (
+              <button
+                type="button"
+                onClick={() => onDelete(String(activeClaim.id))}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-black uppercase tracking-wider text-red-600 hover:bg-red-100 transition-colors cursor-pointer">
+                <Trash2 size={15} />
+                Delete Claim
+              </button>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center justify-end gap-3">
           {activeClaim.status === 'Pending' && onApprove && onReject && (
             <>
               <button
@@ -175,6 +192,7 @@ export function ReimbursementDetailsModal({
             className="rounded-xl bg-slate-100 px-5 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-200 transition-colors cursor-pointer">
             Close
           </button>
+          </div>
         </div>
       </div>
     </Dialog>

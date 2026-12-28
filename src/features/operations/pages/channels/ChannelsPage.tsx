@@ -1,4 +1,13 @@
-import { useState, useRef, useEffect, useMemo, type CSSProperties, type ChangeEvent } from 'react';
+import {
+  useState,
+  useRef,
+  useEffect,
+  useLayoutEffect,
+  useCallback,
+  useMemo,
+  type CSSProperties,
+  type ChangeEvent,
+} from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -15,6 +24,7 @@ import {
   Copy,
   Plus,
   RefreshCw,
+  ArrowDown,
   ArrowUpCircle,
   Lock,
   ShieldCheck,
@@ -778,6 +788,13 @@ export default function ChannelsPage() {
   >({});
   const [optimisticMessages, setOptimisticMessages] = useState<Record<number, DMMessage[]>>({});
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
+  const messagesContentRef = useRef<HTMLDivElement>(null);
+  const isNearBottomRef = useRef(true);
+  const prevScrollConvIdRef = useRef<number | null>(null);
+  const isPrependingOlderRef = useRef(false);
+  const [showScrollToBottom, setShowScrollToBottom] = useState(false);
+  const [hasNewBelow, setHasNewBelow] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const emojiToggleRef = useRef<HTMLButtonElement>(null);
@@ -922,13 +939,83 @@ export default function ChannelsPage() {
     };
   }, [activeConversationId, olderCursorByConv, messagesPage]);
 
-  // Scroll to bottom when latest message changes
-  const lastMessageId = messages.length > 0 ? messages[messages.length - 1].id : null;
-  useEffect(() => {
-    if (lastMessageId !== null) {
-      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  const scrollToLatest = useCallback((behavior: ScrollBehavior = 'auto') => {
+    const el = messagesContainerRef.current;
+    if (!el) return;
+    isNearBottomRef.current = true;
+    el.scrollTo({ top: el.scrollHeight, behavior });
+    setShowScrollToBottom(false);
+    setHasNewBelow(false);
+  }, []);
+
+  const handleMessagesScroll = useCallback(() => {
+    const el = messagesContainerRef.current;
+    if (!el) return;
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    const nearBottom = distanceFromBottom < 120;
+    isNearBottomRef.current = nearBottom;
+    setShowScrollToBottom(!nearBottom);
+    if (nearBottom) {
+      setHasNewBelow(false);
     }
-  }, [lastMessageId, activeConversationId]);
+  }, []);
+
+  // Scroll cleanly to the latest message on conversation open/switch and when new messages arrive
+  const lastMessage = messages.length > 0 ? messages[messages.length - 1] : null;
+  const lastMessageId = lastMessage ? lastMessage.id : null;
+  const lastMessageSenderId = lastMessage ? lastMessage.senderId : null;
+
+  useLayoutEffect(() => {
+    if (!activeConversationId) {
+      prevScrollConvIdRef.current = null;
+      return;
+    }
+    if (isLoadingMessages || lastMessageId === null) return;
+
+    const isConversationSwitch = prevScrollConvIdRef.current !== activeConversationId;
+    if (isConversationSwitch) {
+      prevScrollConvIdRef.current = activeConversationId;
+      isNearBottomRef.current = true;
+      const frame = requestAnimationFrame(() => {
+        scrollToLatest('auto');
+      });
+      return () => cancelAnimationFrame(frame);
+    }
+
+    if (isPrependingOlderRef.current) return;
+
+    if (lastMessageSenderId === myId || isNearBottomRef.current) {
+      const frame = requestAnimationFrame(() => {
+        const el = messagesContainerRef.current;
+        if (!el) return;
+        el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+        isNearBottomRef.current = true;
+      });
+      return () => cancelAnimationFrame(frame);
+    }
+
+    const notifyFrame = requestAnimationFrame(() => {
+      setHasNewBelow(true);
+      setShowScrollToBottom(true);
+    });
+    return () => cancelAnimationFrame(notifyFrame);
+  }, [activeConversationId, isLoadingMessages, lastMessageId, lastMessageSenderId, myId, scrollToLatest]);
+
+  // Keep pinned to the latest message when images or media finish loading inside the thread
+  useEffect(() => {
+    const contentEl = messagesContentRef.current;
+    if (!contentEl || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      if (isNearBottomRef.current && !isPrependingOlderRef.current) {
+        const containerEl = messagesContainerRef.current;
+        if (containerEl) {
+          containerEl.scrollTop = containerEl.scrollHeight;
+        }
+      }
+    });
+    observer.observe(contentEl);
+    return () => observer.disconnect();
+  }, [activeConversationId, isLoadingMessages]);
 
   // Mark conversation as read when opened or when new unread messages arrive
   const activeUnreadCount = activeSidebarItem?.unreadCount ?? 0;
@@ -1000,6 +1087,9 @@ export default function ChannelsPage() {
 
   const handleLoadOlder = async () => {
     if (!activeConversationId || !paginationState.nextCursor || isLoadingOlder) return;
+    const container = messagesContainerRef.current;
+    const prevScrollHeight = container ? container.scrollHeight : 0;
+    isPrependingOlderRef.current = true;
     try {
       const res = await fetchOlderMessages({
         conversationId: activeConversationId,
@@ -1023,7 +1113,14 @@ export default function ChannelsPage() {
           nextCursor: res.nextCursor,
         },
       }));
+      requestAnimationFrame(() => {
+        if (container) {
+          container.scrollTop = container.scrollHeight - prevScrollHeight;
+        }
+        isPrependingOlderRef.current = false;
+      });
     } catch (err: unknown) {
+      isPrependingOlderRef.current = false;
       antMessage.error(getErrorMessage(err, 'Failed to load older messages'));
     }
   };
@@ -1708,7 +1805,12 @@ export default function ChannelsPage() {
             </div>
 
             {/* Messages area */}
-            <div style={{ flex: 1, overflowY: 'auto', padding: '16px 0' }}>
+            <div style={{ flex: 1, minHeight: 0, position: 'relative', display: 'flex', flexDirection: 'column' }}>
+              <div
+                ref={messagesContainerRef}
+                onScroll={handleMessagesScroll}
+                style={{ flex: 1, overflowY: 'auto', padding: '16px 0' }}>
+                <div ref={messagesContentRef}>
               {paginationState.hasMore && (
                 <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 12 }}>
                   <button
@@ -1892,7 +1994,37 @@ export default function ChannelsPage() {
                   </div>
                 ))
               )}
-              <div ref={messagesEndRef} />
+                <div ref={messagesEndRef} />
+                </div>
+              </div>
+
+              {showScrollToBottom && (
+                <button
+                  type="button"
+                  onClick={() => scrollToLatest('smooth')}
+                  title="Jump to latest chat"
+                  style={{
+                    position: 'absolute',
+                    right: 22,
+                    bottom: 16,
+                    zIndex: 20,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    padding: '7px 13px',
+                    borderRadius: 999,
+                    background: 'var(--bg-card)',
+                    color: 'var(--accent)',
+                    border: '1px solid color-mix(in srgb, var(--accent) 35%, transparent)',
+                    boxShadow: '0 6px 20px rgba(0, 0, 0, 0.14)',
+                    fontSize: 12,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}>
+                  <ArrowDown size={14} />
+                  <span>{hasNewBelow ? 'New messages' : 'Latest chat'}</span>
+                </button>
+              )}
             </div>
 
             {/* Input area */}

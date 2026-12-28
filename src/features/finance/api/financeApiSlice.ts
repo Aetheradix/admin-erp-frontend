@@ -411,6 +411,7 @@ export const financeApiSlice = apiSlice.injectEndpoints({
       invalidatesTags: (_result, _error, id) => [
         { type: 'Reimbursements', id },
         { type: 'Reimbursements', id: 'LIST' },
+        'Expense',
       ],
     }),
 
