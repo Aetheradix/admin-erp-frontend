@@ -5,6 +5,8 @@ import { Textarea } from '@/shared/components/ui/primitives/Textarea';
 import { Calendar } from '@/shared/components/ui/primitives/Calendar';
 import { AlertCircle } from 'lucide-react';
 import { useState } from 'react';
+import { useGetMyBalancesQuery } from '../../../api/leaveSlice';
+import type { LeaveApplicationDraft } from './LeaveBalanceLedger';
 
 interface AttendanceRequestFormProps {
   onSubmit: (data: {
@@ -14,10 +16,12 @@ interface AttendanceRequestFormProps {
     endDate: string;
     appliedDate: string;
     status: string;
+    leave_type_id?: number;
   }) => void;
   onCancel: () => void;
   isSubmitting?: boolean;
   submissionError?: string | null;
+  draft?: LeaveApplicationDraft;
 }
 
 const REQUEST_TYPES = [
@@ -39,12 +43,14 @@ export const AttendanceRequestForm = ({
   onCancel,
   isSubmitting = false,
   submissionError = null,
+  draft,
 }: AttendanceRequestFormProps) => {
+  const { data: balances = [], isLoading } = useGetMyBalancesQuery({ year: new Date().getFullYear() });
   const [formData, setFormData] = useState({
-    type: 'Work from home',
+    type: draft?.leave_type_id ? `policy:${draft.leave_type_id}` : 'Work from home',
     reason: '',
-    startDate: null as Date | null,
-    endDate: null as Date | null,
+    startDate: draft?.start_date ? new Date(`${draft.start_date}T00:00:00`) : null,
+    endDate: draft?.end_date ? new Date(`${draft.end_date}T00:00:00`) : null,
   });
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -67,8 +73,15 @@ export const AttendanceRequestForm = ({
     const endStr = formData.endDate ? formatLocalDate(formData.endDate) : startStr;
     const todayStr = formatLocalDate(new Date());
 
+    const leaveType = balances.find((balance) => `policy:${balance.leave_type_id}` === formData.type);
+    if (formData.type.startsWith('policy:') && !leaveType) {
+      setErrorMsg('The selected leave type is unavailable. Please select another type.');
+      return;
+    }
     onSubmit({
       ...formData,
+      type: leaveType?.leave_type_name ?? formData.type,
+      leave_type_id: leaveType?.leave_type_id,
       reason: formData.reason.trim(),
       startDate: startStr,
       endDate: endStr,
@@ -85,7 +98,11 @@ export const AttendanceRequestForm = ({
         <div className="flex flex-col gap-6">
           <FormField label="Request Type" required>
             <Select
-              options={REQUEST_TYPES}
+              loading={isLoading}
+              options={[
+                ...balances.map((balance) => ({ label: `${balance.leave_type_name} (${balance.leave_type_code})`, value: `policy:${balance.leave_type_id}` })),
+                ...REQUEST_TYPES.filter((option) => balances.length === 0 || option.value === 'Work from home'),
+              ]}
               value={formData.type}
               onChange={(e) => setFormData({ ...formData, type: e.value })}
             />

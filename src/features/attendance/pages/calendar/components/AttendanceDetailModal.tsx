@@ -226,7 +226,7 @@ export function AttendanceDetailModal({
           <span className="text-[10px] font-black text-muted uppercase tracking-wider flex items-center gap-1.5">
             <ListChecks size={13} className="text-primary" /> Day-Wise Approval Status
           </span>
-          <DayWiseApprovalTable request={request} isAdmin={isAdmin} showSummary={false} />
+          <DayWiseApprovalTable request={request} isAdmin={isAdmin && !request.leave_type_id} showSummary={false} />
         </div>
 
         {/* Legacy single-request approver info (kept for backward compatibility) */}
@@ -249,7 +249,7 @@ export function AttendanceDetailModal({
         )}
 
         {/* Rejection input prompt (for single-request whole-reject fallback) */}
-        {showRejectInput && !isMultiDay && (
+        {showRejectInput && (!isMultiDay || !!request.leave_type_id) && (
           <div className="flex flex-col gap-3 p-4 rounded-2xl bg-rose-50/50 border border-rose-200 animate-in fade-in">
             <label className="text-xs font-black text-rose-800 flex items-center gap-1.5">
               <AlertCircle size={14} /> Reason for Rejection (Optional)
@@ -280,7 +280,7 @@ export function AttendanceDetailModal({
         )}
 
         {/* Admin Quick Action Footer — only for single-day requests (multi-day uses DayWiseApprovalTable) */}
-        {isAdmin && isPending && !isMultiDay && !showRejectInput && (
+        {isAdmin && isPending && (!isMultiDay || !!request.leave_type_id) && !showRejectInput && (
           <div className="flex items-center justify-end gap-3 pt-4 border-t border-border-subtle">
             <button
               type="button"
@@ -300,7 +300,7 @@ export function AttendanceDetailModal({
         )}
 
         {/* Note for multi-day: tell admin to use the table */}
-        {isAdmin && isPending && isMultiDay && (
+        {isAdmin && isPending && isMultiDay && !request.leave_type_id && (
           <div className="p-3.5 rounded-2xl bg-primary/5 border border-primary/10 text-xs font-medium text-primary flex items-center gap-2">
             <ListChecks size={14} className="shrink-0" />
             Use the day-wise table above to approve or reject each day individually.
