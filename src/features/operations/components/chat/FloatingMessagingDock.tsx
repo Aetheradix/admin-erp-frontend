@@ -14,6 +14,8 @@ import {
   Smile,
   ArrowLeft,
   ArrowDown,
+  Bell,
+  BellOff,
   MessageSquare,
   Lock,
 } from 'lucide-react';
@@ -44,6 +46,16 @@ import { ChatEmojiPicker } from './ChatEmojiPicker';
 import { encryptChatMessage, hasChatEncryptionSupport } from '@/utils/chatCrypto';
 import { ChatPresenceDot, ChatPresenceLabel, usePresenceContext } from '@/features/presence';
 import { useRealtimeDM } from '../../hooks/useRealtimeDM';
+import {
+  getBrowserNotificationPermission,
+  isChatNotificationSoundEnabled,
+  playChatNotificationChime,
+  requestBrowserNotificationPermission,
+  setChatNotificationSoundEnabled,
+  showChatBrowserNotification,
+  updateDocumentTitleUnreadCount,
+  type BrowserNotificationPermission,
+} from '../../utils/chatBrowserNotifications';
 
 const MAX_VISIBLE_NOTIFICATIONS = 4;
 const INITIAL_DISMISS_MS = 7000;
@@ -180,6 +192,10 @@ export function FloatingMessagingDock() {
   const isMiniNearBottomRef = useRef(true);
   const prevMiniScrollKeyRef = useRef<string | null>(null);
   const [showMiniScrollDown, setShowMiniScrollDown] = useState(false);
+  const [notifPermission, setNotifPermission] = useState<BrowserNotificationPermission>(() =>
+    getBrowserNotificationPermission()
+  );
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(() => isChatNotificationSoundEnabled());
   const inputRef = useRef<HTMLInputElement>(null);
   const emojiToggleRef = useRef<HTMLButtonElement>(null);
 
@@ -226,6 +242,42 @@ export function FloatingMessagingDock() {
     () => conversations.reduce((sum, c) => sum + (c.unreadCount || 0), 0),
     [conversations]
   );
+
+  useEffect(() => {
+    updateDocumentTitleUnreadCount(totalUnread);
+  }, [totalUnread]);
+
+  const handleToggleBrowserNotifications = useCallback(async () => {
+    const current = getBrowserNotificationPermission();
+    if (current === 'unsupported') {
+      antMessage.info('Browser notifications are not supported in this browser.');
+      return;
+    }
+    if (current === 'default') {
+      const next = await requestBrowserNotificationPermission();
+      setNotifPermission(next);
+      if (next === 'granted') {
+        setSoundEnabled(true);
+        setChatNotificationSoundEnabled(true);
+        playChatNotificationChime();
+        antMessage.success('Desktop browser notifications enabled for chat.');
+      } else if (next === 'denied') {
+        antMessage.warning('Notifications were blocked in browser site settings.');
+      }
+      return;
+    }
+    if (current === 'denied') {
+      antMessage.warning('Desktop notifications are blocked — allow them in browser site settings.');
+      return;
+    }
+    const nextSound = !soundEnabled;
+    setSoundEnabled(nextSound);
+    setChatNotificationSoundEnabled(nextSound);
+    if (nextSound) playChatNotificationChime();
+    antMessage.info(
+      nextSound ? 'Chat notification sound enabled' : 'Chat notification sound muted (popups stay active)'
+    );
+  }, [soundEnabled]);
 
   // Resolve open conversation & recipient
   const activeConversation = useMemo(
@@ -300,7 +352,15 @@ export function FloatingMessagingDock() {
       return;
     }
 
-    const newlyArrivedConvs: { conv: DMConversation; prevSeenId: number }[] = [];
+    const newlyArrivedConvs: {
+      conv: DMConversation;
+      prevSeenId: number;
+      showInAppToast: boolean;
+      showBrowserPush: boolean;
+    }[] = [];
+
+    const isTabFocused =
+      typeof document === 'undefined' ? true : !document.hidden && document.hasFocus();
 
     for (const conv of conversations) {
       const lastMsg = conv.lastMessage;
@@ -315,9 +375,15 @@ export function FloatingMessagingDock() {
           location.pathname === `/channels/${conv.id}` ||
           location.pathname.startsWith(`/channels/${conv.id}/`);
         const viewingInMiniDock = !isOnMessagesPage && openConvId === conv.id && !isMiniMinimized;
+        const activelyFocusedOnThread = isTabFocused && (viewingOnFullPage || viewingInMiniDock);
 
-        if (isIncoming && !viewingOnFullPage && !viewingInMiniDock) {
-          newlyArrivedConvs.push({ conv, prevSeenId });
+        if (isIncoming && (!viewingOnFullPage && !viewingInMiniDock || !activelyFocusedOnThread)) {
+          newlyArrivedConvs.push({
+            conv,
+            prevSeenId,
+            showInAppToast: !viewingOnFullPage && !viewingInMiniDock,
+            showBrowserPush: !activelyFocusedOnThread,
+          });
         }
       }
     }
@@ -328,8 +394,18 @@ export function FloatingMessagingDock() {
 
     const collectNewMessages = async () => {
       const toastBatch: Omit<IncomingMessageToast, 'expiresAt'>[] = [];
+      const browserPushBatch: Array<{
+        conversationId: number;
+        messageId: number;
+        senderName: string;
+        senderAvatar?: string | null;
+        recipient: ChatUser | null;
+        content: string;
+        type?: string;
+        createdAt: string;
+      }> = [];
 
-      for (const { conv, prevSeenId } of newlyArrivedConvs) {
+      for (const { conv, prevSeenId, showInAppToast, showBrowserPush } of newlyArrivedConvs) {
         const sender = getConversationRecipient(conv, myId);
         const senderName = sender?.username || 'New Message';
 
@@ -346,7 +422,7 @@ export function FloatingMessagingDock() {
 
             if (newMsgs.length > 0) {
               for (const m of newMsgs) {
-                toastBatch.push({
+                const entry = {
                   uid: `${conv.id}-${m.id}`,
                   conversationId: conv.id,
                   messageId: m.id,
@@ -354,8 +430,11 @@ export function FloatingMessagingDock() {
                   senderAvatar: m.senderAvatar ?? sender?.avatar,
                   recipient: sender,
                   content: m.content,
+                  type: m.type,
                   createdAt: m.createdAt,
-                });
+                };
+                if (showInAppToast) toastBatch.push(entry);
+                if (showBrowserPush) browserPushBatch.push(entry);
               }
               continue;
             }
@@ -365,7 +444,7 @@ export function FloatingMessagingDock() {
         }
 
         if (conv.lastMessage) {
-          toastBatch.push({
+          const entry = {
             uid: `${conv.id}-${conv.lastMessage.id}`,
             conversationId: conv.id,
             messageId: conv.lastMessage.id,
@@ -373,8 +452,11 @@ export function FloatingMessagingDock() {
             senderAvatar: sender?.avatar,
             recipient: sender,
             content: conv.lastMessage.content,
+            type: conv.lastMessage.type,
             createdAt: conv.lastMessage.createdAt,
-          });
+          };
+          if (showInAppToast) toastBatch.push(entry);
+          if (showBrowserPush) browserPushBatch.push(entry);
         }
       }
 
@@ -386,6 +468,33 @@ export function FloatingMessagingDock() {
           return timeDiff !== 0 ? timeDiff : a.messageId - b.messageId;
         });
         enqueueToasts(toastBatch);
+      }
+
+      if (!cancelled && browserPushBatch.length > 0) {
+        playChatNotificationChime();
+        for (const item of browserPushBatch) {
+          showChatBrowserNotification({
+            conversationId: item.conversationId,
+            messageId: item.messageId,
+            senderName: item.senderName,
+            senderAvatar: item.senderAvatar,
+            content: item.content,
+            type: item.type,
+            onClick: () => {
+              setIncomingToasts((prev) =>
+                prev.filter((t) => t.conversationId !== item.conversationId)
+              );
+              if (window.innerWidth >= 640 && !location.pathname.startsWith('/channels')) {
+                setOpenConvId(item.conversationId);
+                setOpenRecipient(item.recipient);
+                setIsMiniMinimized(false);
+                setIsListOpen(true);
+              } else {
+                navigate(`/channels/${item.conversationId}`);
+              }
+            },
+          });
+        }
       }
     };
 
@@ -403,6 +512,7 @@ export function FloatingMessagingDock() {
     isMiniMinimized,
     fetchConvMessages,
     enqueueToasts,
+    navigate,
   ]);
 
   // Mark open mini chat as read when viewed
@@ -1018,6 +1128,36 @@ export function FloatingMessagingDock() {
               <div
                 className="flex items-center gap-1 shrink-0"
                 onClick={(e) => e.stopPropagation()}>
+                {notifPermission !== 'unsupported' && (
+                  <button
+                    type="button"
+                    title={
+                      notifPermission === 'default'
+                        ? 'Enable browser desktop notifications'
+                        : notifPermission === 'denied'
+                          ? 'Desktop notifications blocked in browser settings'
+                          : soundEnabled
+                            ? 'Desktop notifications active (sound on)'
+                            : 'Desktop notifications active (sound muted)'
+                    }
+                    onClick={handleToggleBrowserNotifications}
+                    className={`p-1.5 rounded-lg transition-colors cursor-pointer relative ${
+                      notifPermission === 'default'
+                        ? 'text-primary bg-primary/10 hover:bg-primary/20'
+                        : notifPermission === 'granted' && soundEnabled
+                          ? 'text-emerald-600 hover:bg-surface-subtle'
+                          : 'text-muted hover:text-foreground hover:bg-surface-subtle'
+                    }`}>
+                    {notifPermission === 'denied' || (notifPermission === 'granted' && !soundEnabled) ? (
+                      <BellOff size={13} />
+                    ) : (
+                      <Bell size={13} />
+                    )}
+                    {notifPermission === 'default' && (
+                      <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-primary animate-ping" />
+                    )}
+                  </button>
+                )}
                 <button
                   type="button"
                   title="New message"

@@ -26,6 +26,8 @@ import {
   RefreshCw,
   ArrowDown,
   ArrowUpCircle,
+  Bell,
+  BellOff,
   Lock,
   ShieldCheck,
   KeyRound,
@@ -53,6 +55,14 @@ import {
 } from '../../api/chatSlice';
 import type { ChatUser, DMConversationSidebarItem, DMMessage } from '@/types/chat';
 import { ChatPresenceDot, ChatPresenceLabel, usePresenceContext } from '@/features/presence';
+import {
+  getBrowserNotificationPermission,
+  isChatNotificationSoundEnabled,
+  playChatNotificationChime,
+  requestBrowserNotificationPermission,
+  setChatNotificationSoundEnabled,
+  type BrowserNotificationPermission,
+} from '../../utils/chatBrowserNotifications';
 import { resolveImageUrl } from '@/utils/imageUrl';
 import {
   RichChatText,
@@ -795,6 +805,10 @@ export default function ChannelsPage() {
   const isPrependingOlderRef = useRef(false);
   const [showScrollToBottom, setShowScrollToBottom] = useState(false);
   const [hasNewBelow, setHasNewBelow] = useState(false);
+  const [notifPermission, setNotifPermission] = useState<BrowserNotificationPermission>(() =>
+    getBrowserNotificationPermission()
+  );
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(() => isChatNotificationSoundEnabled());
   const inputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const emojiToggleRef = useRef<HTMLButtonElement>(null);
@@ -1028,6 +1042,38 @@ export default function ChannelsPage() {
         });
     }
   }, [activeConversationId, activeUnreadCount, markDMRead]);
+
+  const handleToggleBrowserNotifications = async () => {
+    const current = getBrowserNotificationPermission();
+    if (current === 'unsupported') {
+      antMessage.info('Browser notifications are not supported in this browser.');
+      return;
+    }
+    if (current === 'default') {
+      const next = await requestBrowserNotificationPermission();
+      setNotifPermission(next);
+      if (next === 'granted') {
+        setSoundEnabled(true);
+        setChatNotificationSoundEnabled(true);
+        playChatNotificationChime();
+        antMessage.success('Desktop browser notifications enabled!');
+      } else if (next === 'denied') {
+        antMessage.warning('Notifications were blocked in browser site settings.');
+      }
+      return;
+    }
+    if (current === 'denied') {
+      antMessage.warning('Notifications are blocked — allow them in browser site settings.');
+      return;
+    }
+    const nextSound = !soundEnabled;
+    setSoundEnabled(nextSound);
+    setChatNotificationSoundEnabled(nextSound);
+    if (nextSound) playChatNotificationChime();
+    antMessage.info(
+      nextSound ? 'Chat notification sound enabled' : 'Chat sound muted (desktop popups stay on)'
+    );
+  };
 
   // Focus input when switching conversation
   useEffect(() => {
@@ -1438,27 +1484,92 @@ export default function ChannelsPage() {
               <MessageSquare size={18} color="var(--accent)" />
               <span style={{ fontWeight: 700, fontSize: 16, color: 'var(--text)' }}>Messages</span>
             </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              {notifPermission !== 'unsupported' && (
+                <button
+                  type="button"
+                  onClick={handleToggleBrowserNotifications}
+                  title={
+                    notifPermission === 'default'
+                      ? 'Enable browser desktop notifications'
+                      : notifPermission === 'denied'
+                        ? 'Desktop notifications blocked in browser settings'
+                        : soundEnabled
+                          ? 'Desktop notifications active (sound on)'
+                          : 'Desktop notifications active (sound muted)'
+                  }
+                  style={{
+                    background:
+                      notifPermission === 'default'
+                        ? 'color-mix(in srgb, var(--accent) 12%, transparent)'
+                        : 'color-mix(in srgb, var(--text) 6%, transparent)',
+                    border: '1px solid color-mix(in srgb, var(--text) 10%, transparent)',
+                    borderRadius: 8,
+                    cursor: 'pointer',
+                    color:
+                      notifPermission === 'granted' && soundEnabled
+                        ? '#10b981'
+                        : notifPermission === 'default'
+                          ? 'var(--accent)'
+                          : 'var(--text-muted)',
+                    padding: '6px 8px',
+                    display: 'flex',
+                    alignItems: 'center',
+                  }}>
+                  {notifPermission === 'denied' ||
+                  (notifPermission === 'granted' && !soundEnabled) ? (
+                    <BellOff size={14} />
+                  ) : (
+                    <Bell size={14} />
+                  )}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setShowNewDM(true)}
+                title="New Message"
+                style={{
+                  background: 'color-mix(in srgb, var(--accent) 15%, transparent)',
+                  border: '1px solid color-mix(in srgb, var(--accent) 30%, transparent)',
+                  borderRadius: 8,
+                  cursor: 'pointer',
+                  color: 'var(--accent)',
+                  padding: '6px 10px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 4,
+                  fontSize: 12,
+                  fontWeight: 600,
+                }}>
+                <Plus size={14} />
+                New
+              </button>
+            </div>
+          </div>
+          {notifPermission === 'default' && (
             <button
               type="button"
-              onClick={() => setShowNewDM(true)}
-              title="New Message"
+              onClick={handleToggleBrowserNotifications}
               style={{
-                background: 'color-mix(in srgb, var(--accent) 15%, transparent)',
-                border: '1px solid color-mix(in srgb, var(--accent) 30%, transparent)',
+                width: '100%',
+                marginBottom: 10,
+                padding: '7px 10px',
                 borderRadius: 8,
-                cursor: 'pointer',
+                background: 'color-mix(in srgb, var(--accent) 12%, transparent)',
+                border: '1px solid color-mix(in srgb, var(--accent) 28%, transparent)',
                 color: 'var(--accent)',
-                padding: '6px 10px',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 4,
                 fontSize: 12,
                 fontWeight: 600,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 6,
+                cursor: 'pointer',
               }}>
-              <Plus size={14} />
-              New
+              <Bell size={13} />
+              <span>Enable desktop browser notifications</span>
             </button>
-          </div>
+          )}
           {/* Search */}
           <div style={{ position: 'relative' }}>
             <Search
