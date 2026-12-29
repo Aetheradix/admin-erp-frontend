@@ -2,12 +2,11 @@ import Header from './Header';
 import { GlobalBreadcrumb } from './GlobalBreadcrumb';
 import Sidebar from './sidebar/Sidebar';
 import { AnimatePresence, motion } from 'framer-motion';
-import { useState, useEffect, useMemo } from 'react';
+import { Suspense, lazy, useState, useEffect, useMemo } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { ConfirmDialog } from '@/shared/components/ui/composed/ConfirmDialog';
 import { Toast } from '@/shared/components/ui/composed/Toast';
 
-import { GeminiAiDrawer } from '@/shared/components/ui/composed/GeminiAiDrawer';
 import { Tooltip } from 'antd';
 import { Sparkles, Calendar, ChevronRight, X, AlertTriangle } from 'lucide-react';
 import { useSessionTimeout } from '@/hooks/useSessionTimeout';
@@ -22,13 +21,20 @@ import {
   calculateCompletionPercentage,
   type ProfileCompletionData,
 } from '@/services/employeeProfileService';
-// eslint-disable-next-line no-restricted-imports -- TRANSITIONAL: shared layout composes feature widgets until this composition moves into the app layer
-import { EmployeeProfileCompletion } from '@/features/employees';
 import { NewUserWelcomeModal } from '@/shared/components/ui/composed/NewUserWelcomeModal';
 // eslint-disable-next-line no-restricted-imports -- TRANSITIONAL: shared layout composes feature widgets until this composition moves into the app layer
 import { StickyNotesManager } from '@/features/operations';
 // eslint-disable-next-line no-restricted-imports -- TRANSITIONAL: shared layout composes feature widgets until this composition moves into the app layer
 import { FloatingMessagingDock } from '@/features/operations';
+
+const GeminiAiDrawer = lazy(() =>
+  import('@/shared/components/ui/composed/GeminiAiDrawer').then((module) => ({
+    default: module.GeminiAiDrawer,
+  }))
+);
+const EmployeeProfileCompletion = lazy(() =>
+  import('@/features/employees/components/employee-profile/EmployeeProfileCompletion')
+);
 
 export default function AppLayout() {
   const navigate = useNavigate();
@@ -101,7 +107,11 @@ export default function AppLayout() {
     <div className="app-shell flex h-screen w-full bg-background text-foreground overflow-hidden selection:bg-primary selection:text-background relative font-body">
       <ConfirmDialog />
       <Toast />
-      <GeminiAiDrawer visible={isCopilotOpen} onClose={() => setIsCopilotOpen(false)} />
+      {isCopilotOpen && (
+        <Suspense fallback={null}>
+          <GeminiAiDrawer visible onClose={() => setIsCopilotOpen(false)} />
+        </Suspense>
+      )}
 
       {/* Floating Aether Copilot Trigger Button (Calm Dark single accent, no glow/scale) */}
       <Tooltip title="Aether Copilot" placement="left" mouseEnterDelay={0.3}>
@@ -232,7 +242,12 @@ export default function AppLayout() {
 
       {/* On-Demand Profile Completion Modal */}
       {isProfileModalOpen && (
-        <EmployeeProfileCompletion fullPage={false} onClose={() => setIsProfileModalOpen(false)} />
+        <Suspense fallback={null}>
+          <EmployeeProfileCompletion
+            fullPage={false}
+            onClose={() => setIsProfileModalOpen(false)}
+          />
+        </Suspense>
       )}
       {/* Global Sticky Notes / Floating Quick Notes */}
       <StickyNotesManager />
