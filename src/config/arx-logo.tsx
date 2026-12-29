@@ -76,7 +76,7 @@ export const ARXLogo: React.FC<ARXLogoProps> = ({
                   : ''
             }
             style={{
-              fill: isOnBreak ? '#EAB308' : isCheckedIn ? '#22C55E' : '#FFFFFF',
+              fill: isOnBreak ? '#EAB308' : isCheckedIn ? '#22C55E' : 'currentColor',
               fillOpacity: 1,
               strokeWidth: 0.264583,
               filter:
@@ -92,7 +92,7 @@ export const ARXLogo: React.FC<ARXLogoProps> = ({
           <path
             id="path61"
             style={{
-              fill: '#FFFFFF',
+              fill: 'currentColor',
               fillOpacity: 1,
               strokeWidth: 0.264583,
             }}
@@ -103,7 +103,7 @@ export const ARXLogo: React.FC<ARXLogoProps> = ({
           <path
             id="path62"
             style={{
-              fill: '#FFFFFF',
+              fill: 'currentColor',
               fillOpacity: 1,
               strokeWidth: 0.264583,
             }}
@@ -114,7 +114,7 @@ export const ARXLogo: React.FC<ARXLogoProps> = ({
           <path
             id="path51"
             style={{
-              fill: '#FFFFFF',
+              fill: 'currentColor',
               fillOpacity: 1,
               strokeWidth: 0.264583,
             }}
@@ -125,7 +125,7 @@ export const ARXLogo: React.FC<ARXLogoProps> = ({
           <path
             id="path65"
             style={{
-              fill: '#FFFFFF',
+              fill: 'currentColor',
               fillOpacity: 1,
               strokeWidth: 0.264583,
             }}
@@ -136,7 +136,7 @@ export const ARXLogo: React.FC<ARXLogoProps> = ({
           <path
             id="path66"
             style={{
-              fill: '#FFFFFF',
+              fill: 'currentColor',
               fillOpacity: 1,
               strokeWidth: 0.264583,
             }}

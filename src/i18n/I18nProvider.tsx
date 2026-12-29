@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
-import { useAppSelector } from '@/store/hooks';
-import { selectSettings } from '@/store/slices/settingsSlice';
+import { useAppSelector } from '@/app/store/hooks';
+import { selectSettings } from '@/app/store/slices/settingsSlice';
 import i18n, { LANGUAGE_MAP } from './i18n';
 
 export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {

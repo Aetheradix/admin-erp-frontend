@@ -72,7 +72,9 @@ export function getUltraAccuratePosition(options?: {
         } else {
           isSettled = true;
           cleanup();
-          reject(new Error('GPS acquisition timed out. Please check that Location Services are enabled.'));
+          reject(
+            new Error('GPS acquisition timed out. Please check that Location Services are enabled.')
+          );
         }
       }
     }, timeoutMs);
@@ -109,7 +111,7 @@ export function getUltraAccuratePosition(options?: {
           maximumAge: 0, // Never use cached position!
         }
       );
-    } catch (e: any) {
+    } catch {
       clearTimeout(timer);
       cleanup();
       // Fallback to single getCurrentPosition if watchPosition fails
@@ -121,4 +123,3 @@ export function getUltraAccuratePosition(options?: {
     }
   });
 }
-

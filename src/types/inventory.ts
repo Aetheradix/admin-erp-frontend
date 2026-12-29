@@ -1,11 +1,15 @@
 export type InventoryCondition = 'New' | 'Good' | 'Fair' | 'Poor';
 export type InventoryStatus = 'Available' | 'Booked' | 'Assigned' | 'Under Maintenance' | 'Retired';
+export type InventoryClassification = 'stock' | 'asset' | 'booking_resource';
+export type InventoryTabFilter = 'all' | InventoryClassification;
 
 export interface InventoryItem {
   id: number;
   name: string;
   asset_id: string;
   category: string;
+  item_type?: InventoryClassification | null;
+  resolved_item_type?: InventoryClassification | null;
   description?: string | null;
   brand_model?: string | null;
   serial_number?: string | null;
@@ -72,6 +76,9 @@ export interface InventoryStats {
   maintenanceItems: number;
   retiredItems: number;
   bookableItems: number;
+  bookingResourceItems?: number;
+  stockItems?: number;
+  assetItems?: number;
   totalValuation: number;
   totalQuantity: number;
   utilizationRate: number;
@@ -100,6 +107,7 @@ export interface InventoryQueryParams {
   search?: string;
   category?: string;
   status?: string;
+  item_type?: InventoryClassification;
   is_bookable?: boolean | string | number;
   assigned_to?: string | number;
   location?: string;

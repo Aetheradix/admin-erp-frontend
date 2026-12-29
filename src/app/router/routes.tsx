@@ -1,0 +1,35 @@
+/**
+ * Central route path map. Keep in sync with AppRouter.
+ * Feature modules own their internal sub-routes; only top-level mounts live here.
+ */
+export const APP_ROUTES = {
+  home: '/',
+  profile: '/profile',
+  org: '/org/*',
+  teams: '/teams/*',
+  users: '/users/*',
+  tasks: '/tasks/*',
+  projects: '/projects/*',
+  departments: '/departments/*',
+  inventory: '/inventory/*',
+  social: '/social',
+  socialBlogs: '/social/blogs/*',
+  socialGallery: '/social/gallery/*',
+  resourceBooking: '/resource-booking/*',
+  benefitsPerks: '/benefits-perks/*',
+  events: '/events/*',
+  careers: '/careers/*',
+  staff: '/staff/*',
+  checkin: '/checkin/*',
+  calendar: '/calendar/*',
+  finance: '/finance/*',
+  grievances: '/grievances/*',
+  analytics: '/analytics/*',
+  guestPass: '/guest-pass/*',
+  rulebook: '/rulebook/*',
+  channels: '/channels/*',
+  profileCompletion: '/profile-completion',
+  hiringTeam: '/hiring-team/*',
+  settings: '/settings/*',
+  forbidden: '/403',
+} as const;

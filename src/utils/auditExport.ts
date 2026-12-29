@@ -33,6 +33,27 @@ export function getThreeMonthsCutoff(): {
 export const getOneMonthCutoff = getThreeMonthsCutoff;
 
 /**
+ * Shape of a single audit-log entry as consumed by the CSV/Excel exporters.
+ * Fields are optional because the exporters tolerate partially populated records.
+ */
+export interface AuditLogRecord {
+  id?: string | number;
+  action?: string;
+  description?: string;
+  details?: string;
+  username?: string;
+  user?: string;
+  status?: string;
+  invoiceId?: string;
+  target?: string;
+  createdAt?: string | number | Date | null;
+  created_at?: string | number | Date | null;
+  timestamp?: string | number | Date | null;
+  date?: string | number | Date | null;
+  updatedAt?: string | number | Date | null;
+}
+
+/**
  * Filters an array of log items to only those within the last 3 months.
  */
 export function filterLogsByRetention<T>(
@@ -44,10 +65,18 @@ export function filterLogsByRetention<T>(
 
   return logs.filter((item) => {
     if (!item) return false;
-    let rawDate: any = dateGetter ? dateGetter(item) : undefined;
+    let rawDate: string | number | Date | null | undefined = dateGetter
+      ? dateGetter(item)
+      : undefined;
 
     if (!rawDate) {
-      const record = item as any;
+      const record = item as {
+        createdAt?: string | number | Date | null;
+        created_at?: string | number | Date | null;
+        timestamp?: string | number | Date | null;
+        date?: string | number | Date | null;
+        updatedAt?: string | number | Date | null;
+      };
       rawDate =
         record.createdAt ||
         record.created_at ||
@@ -76,8 +105,11 @@ export function pruneLocalStorageLogs(key: string, dateProp = 'createdAt'): void
     if (!Array.isArray(parsed)) return;
 
     const { cutoffTimestamp } = getThreeMonthsCutoff();
-    const filtered = parsed.filter((entry: any) => {
-      const d = entry?.[dateProp] || entry?.timestamp || entry?.created_at;
+    const filtered = parsed.filter((entry: unknown) => {
+      const record = entry as Record<string, unknown> | null | undefined;
+      const d = (record?.[dateProp] ||
+        record?.timestamp ||
+        record?.created_at) as string | number | undefined;
       if (!d) return true;
       const t = new Date(d).getTime();
       return isNaN(t) || t >= cutoffTimestamp;
@@ -119,7 +151,7 @@ function downloadFile(content: BlobPart, filename: string, mimeType: string) {
  * Exports data into standard RFC 4180 CSV with UTF-8 BOM so Excel opens it with proper characters.
  */
 export function exportToCsv({ filename, headers, rows }: ExportDataOptions): void {
-  const escapeCell = (val: any): string => {
+  const escapeCell = (val: string | number | boolean | null | undefined): string => {
     if (val === null || val === undefined) return '""';
     const str = String(val).replace(/"/g, '""');
     return `"${str}"`;
@@ -129,7 +161,11 @@ export function exportToCsv({ filename, headers, rows }: ExportDataOptions): voi
   const dataRows = rows.map((row) => row.map(escapeCell).join(','));
   const csvContent = '\uFEFF' + [headerRow, ...dataRows].join('\r\n');
 
-  downloadFile(csvContent, filename.endsWith('.csv') ? filename : `${filename}.csv`, 'text/csv;charset=utf-8;');
+  downloadFile(
+    csvContent,
+    filename.endsWith('.csv') ? filename : `${filename}.csv`,
+    'text/csv;charset=utf-8;'
+  );
 }
 
 /**
@@ -143,7 +179,7 @@ export function exportToExcel({
   headers,
   rows,
 }: ExportDataOptions): void {
-  const sanitize = (val: any): string => {
+  const sanitize = (val: string | number | boolean | null | undefined): string => {
     if (val === null || val === undefined) return '';
     return String(val)
       .replace(/&/g, '&amp;')
@@ -223,7 +259,7 @@ export function exportToExcel({
 /**
  * Format timestamp into clean date string.
  */
-function formatLogDate(val: any): string {
+function formatLogDate(val: string | number | Date | null | undefined): string {
   if (!val) return '---';
   const d = new Date(val);
   if (isNaN(d.getTime())) return String(val);
@@ -234,7 +270,7 @@ function formatLogDate(val: any): string {
  * Specialized exporter for Payroll Audit Logs (3-Month Window, Rolling 1-Month Cleanup).
  */
 export function exportPayrollAuditLogs(
-  logs: any[],
+  logs: AuditLogRecord[],
   format: 'excel' | 'csv' = 'excel'
 ): void {
   const filtered = filterLogsByRetention(logs);
@@ -243,7 +279,7 @@ export function exportPayrollAuditLogs(
   const { formattedLabel } = getThreeMonthsCutoff();
 
   const headers = ['Timestamp', 'Action', 'Description / Details', 'Admin / User', 'Status'];
-  const rows = filtered.map((l: any) => [
+  const rows = filtered.map((l) => [
     formatLogDate(l.createdAt || l.created_at || l.timestamp),
     l.action || 'PAYROLL_ACTION',
     l.description || l.details || 'Payroll modification recorded',
@@ -271,7 +307,7 @@ export function exportPayrollAuditLogs(
  * Specialized exporter for Invoice Audit Logs (3-Month Window, Rolling 1-Month Cleanup).
  */
 export function exportInvoiceAuditLogs(
-  logs: any[],
+  logs: AuditLogRecord[],
   format: 'excel' | 'csv' = 'excel'
 ): void {
   const filtered = filterLogsByRetention(logs);
@@ -280,7 +316,7 @@ export function exportInvoiceAuditLogs(
   const { formattedLabel } = getThreeMonthsCutoff();
 
   const headers = ['Timestamp', 'Action', 'Description / Details', 'Admin / User', 'Invoice Ref'];
-  const rows = filtered.map((l: any) => [
+  const rows = filtered.map((l) => [
     formatLogDate(l.createdAt || l.created_at || l.timestamp),
     l.action || 'INVOICE_ACTION',
     l.description || l.details || 'Invoice operation recorded',

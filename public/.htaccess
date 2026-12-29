@@ -1,12 +1,42 @@
+<IfModule mod_headers.c>
+  # Never cache HTML entrypoints or API/asset proxy responses across Hostinger versions
+  <FilesMatch "^(index\.html|manifest\.json)$">
+    Header set Cache-Control "no-cache, no-store, must-revalidate"
+    Header set Pragma "no-cache"
+    Header set Expires "0"
+    Header set X-LiteSpeed-Cache-Control "no-cache"
+  </FilesMatch>
+
+  <If "%{REQUEST_URI} =~ m#^/(api|uploads|socket\.io)/#">
+    Header set Cache-Control "no-cache, private"
+    Header set X-LiteSpeed-Cache-Control "no-cache"
+  </If>
+
+  # Only Vite content-hashed build bundles under /assets/ are immutable
+  <If "%{REQUEST_URI} =~ m#^/assets/#">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </If>
+</IfModule>
+
+<IfModule LiteSpeed>
+  CacheLookup off
+</IfModule>
+
 <IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteBase /
 
-  # If Apache mod_proxy is enabled, forward API and uploads to backend
+  # If Apache mod_proxy is enabled, forward API, uploads, and Socket.IO to backend
   <IfModule mod_proxy.c>
     RewriteRule ^api/(.*)$ http://127.0.0.1:5000/api/$1 [P,L]
     RewriteRule ^uploads/(.*)$ http://127.0.0.1:5000/uploads/$1 [P,L]
+    RewriteRule ^socket\.io/(.*)$ http://127.0.0.1:5000/socket.io/$1 [P,L]
   </IfModule>
+
+  # Never fall back missing hashed assets, API, upload, or Socket.IO routes to index.html
+  RewriteCond %{REQUEST_URI} ^/(assets|api|uploads|socket\.io)/ [NC]
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteRule ^ - [R=404,L]
 
   RewriteRule ^index\.html$ - [L]
   RewriteCond %{REQUEST_FILENAME} !-f

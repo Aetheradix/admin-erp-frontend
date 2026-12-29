@@ -1,17 +1,18 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { useAuth } from './hooks/useAuth';
-import { ErrorBoundary } from '@/components/ui/composed/ErrorBoundary';
+import { ErrorBoundary } from '@/shared/components/ui/composed/ErrorBoundary';
 import { initGlobalSyncListener } from '@/services/syncService';
+import { PageAccessGuard } from '@/app/guards/PageAccessGuard';
 
-const LoginPage = lazy(() => import('@/pages/auth/LoginPage'));
-const SignupPage = lazy(() => import('@/pages/auth/SignupPage'));
-const ForgotPasswordPage = lazy(() => import('@/pages/auth/ForgotPasswordPage'));
-const AdminApproval = lazy(() => import('@/pages/auth/AdminApproval'));
-const OnboardingPage = lazy(() => import('@/pages/auth/OnboardingPage'));
-const PostLoginOnboarding = lazy(() => import('@/pages/auth/PostLoginOnboarding'));
-const AppLayout = lazy(() => import('@/components/layout/AppLayout'));
-const AppFeature = lazy(() => import('@/pages/index'));
+const LoginPage = lazy(() => import('@/features/auth/pages/LoginPage'));
+const SignupPage = lazy(() => import('@/features/auth/pages/SignupPage'));
+const ForgotPasswordPage = lazy(() => import('@/features/auth/pages/ForgotPasswordPage'));
+const AdminApproval = lazy(() => import('@/features/auth/pages/AdminApproval'));
+const OnboardingPage = lazy(() => import('@/features/auth/pages/OnboardingPage'));
+const PostLoginOnboarding = lazy(() => import('@/features/auth/pages/PostLoginOnboarding'));
+const AppLayout = lazy(() => import('@/shared/components/layout/AppLayout'));
+const AppFeature = lazy(() => import('@/app/router/AppRouter'));
 
 const LoadingScreen = () => (
   <div className="w-full h-screen flex items-center justify-center bg-background">
@@ -45,7 +46,11 @@ const ProtectedApp = () => {
     return <Navigate to="/auth/onboarding-setup" replace />;
   }
 
-  return <AppLayout />;
+  return (
+    <PageAccessGuard>
+      <AppLayout />
+    </PageAccessGuard>
+  );
 };
 
 function App() {
@@ -62,7 +67,7 @@ function App() {
           <Route path="/auth/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/auth/approve-admin" element={<AdminApproval />} />
           <Route path="/auth/onboarding" element={<OnboardingPage />} />
-          {/* Post-login mandatory onboarding (temp password → profile) */}
+          {/* Post-login mandatory onboarding (temp password â†’ profile) */}
           <Route path="/auth/onboarding-setup" element={<PostLoginOnboarding />} />
 
           {/* Redirects for convenience */}

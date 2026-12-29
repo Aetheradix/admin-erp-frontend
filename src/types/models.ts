@@ -55,6 +55,7 @@ export interface AttendanceStatus {
 }
 
 export interface AttendanceRequest {
+  leave_type_id?: number | null;
   id: string | number;
   user_id?: number | string;
   username?: string;
@@ -185,6 +186,8 @@ export interface ERPEvent {
   title: string;
   description: string;
   event_date: string;
+  start_date?: string;
+  end_date?: string;
   time: string;
   location: string;
   category: string;
@@ -366,6 +369,9 @@ export interface Project {
   category: string;
   participants?: number;
   progress?: number;
+  progressDone?: number;
+  progressTotal?: number;
+  progressUnit?: 'tasks' | 'sprints';
   status?: string;
   leadId?: string;
   startDate?: string;
